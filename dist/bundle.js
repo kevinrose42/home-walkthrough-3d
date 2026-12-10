@@ -29078,6 +29078,232 @@
 	}
 
 	/**
+	 * Creates an one-sided polygonal geometry from one or more path shapes.
+	 *
+	 * ```js
+	 * const arcShape = new THREE.Shape()
+	 *	.moveTo( 5, 1 )
+	 *	.absarc( 1, 1, 4, 0, Math.PI * 2, false );
+	 *
+	 * const geometry = new THREE.ShapeGeometry( arcShape );
+	 * const material = new THREE.MeshBasicMaterial( { color: 0x00ff00, side: THREE.DoubleSide } );
+	 * const mesh = new THREE.Mesh( geometry, material ) ;
+	 * scene.add( mesh );
+	 * ```
+	 *
+	 * @augments BufferGeometry
+	 * @demo scenes/geometry-browser.html#ShapeGeometry
+	 */
+	class ShapeGeometry extends BufferGeometry {
+
+		/**
+		 * Constructs a new shape geometry.
+		 *
+		 * @param {Shape|Array<Shape>} [shapes] - A shape or an array of shapes.
+		 * @param {number} [curveSegments=12] - Number of segments per shape.
+		 */
+		constructor( shapes = new Shape( [ new Vector2( 0, 0.5 ), new Vector2( -0.5, -0.5 ), new Vector2( 0.5, -0.5 ) ] ), curveSegments = 12 ) {
+
+			super();
+
+			this.type = 'ShapeGeometry';
+
+			/**
+			 * Holds the constructor parameters that have been
+			 * used to generate the geometry. Any modification
+			 * after instantiation does not change the geometry.
+			 *
+			 * @type {Object}
+			 */
+			this.parameters = {
+				shapes: shapes,
+				curveSegments: curveSegments
+			};
+
+			// buffers
+
+			const indices = [];
+			const vertices = [];
+			const normals = [];
+			const uvs = [];
+
+			// helper variables
+
+			let groupStart = 0;
+			let groupCount = 0;
+
+			// allow single and array values for "shapes" parameter
+
+			if ( Array.isArray( shapes ) === false ) {
+
+				addShape( shapes );
+
+			} else {
+
+				for ( let i = 0; i < shapes.length; i ++ ) {
+
+					addShape( shapes[ i ] );
+
+					this.addGroup( groupStart, groupCount, i ); // enables MultiMaterial support
+
+					groupStart += groupCount;
+					groupCount = 0;
+
+				}
+
+			}
+
+			// build geometry
+
+			this.setIndex( indices );
+			this.setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) );
+			this.setAttribute( 'normal', new Float32BufferAttribute( normals, 3 ) );
+			this.setAttribute( 'uv', new Float32BufferAttribute( uvs, 2 ) );
+
+
+			// helper functions
+
+			function addShape( shape ) {
+
+				const indexOffset = vertices.length / 3;
+				const points = shape.extractPoints( curveSegments );
+
+				let shapeVertices = points.shape;
+				const shapeHoles = points.holes;
+
+				// check direction of vertices
+
+				if ( ShapeUtils.isClockWise( shapeVertices ) === false ) {
+
+					shapeVertices = shapeVertices.reverse();
+
+				}
+
+				for ( let i = 0, l = shapeHoles.length; i < l; i ++ ) {
+
+					const shapeHole = shapeHoles[ i ];
+
+					if ( ShapeUtils.isClockWise( shapeHole ) === true ) {
+
+						shapeHoles[ i ] = shapeHole.reverse();
+
+					}
+
+				}
+
+				const faces = ShapeUtils.triangulateShape( shapeVertices, shapeHoles );
+
+				// join vertices of inner and outer paths to a single array
+
+				for ( let i = 0, l = shapeHoles.length; i < l; i ++ ) {
+
+					const shapeHole = shapeHoles[ i ];
+					shapeVertices = shapeVertices.concat( shapeHole );
+
+				}
+
+				// vertices, normals, uvs
+
+				for ( let i = 0, l = shapeVertices.length; i < l; i ++ ) {
+
+					const vertex = shapeVertices[ i ];
+
+					vertices.push( vertex.x, vertex.y, 0 );
+					normals.push( 0, 0, 1 );
+					uvs.push( vertex.x, vertex.y ); // world uvs
+
+				}
+
+				// indices
+
+				for ( let i = 0, l = faces.length; i < l; i ++ ) {
+
+					const face = faces[ i ];
+
+					const a = face[ 0 ] + indexOffset;
+					const b = face[ 1 ] + indexOffset;
+					const c = face[ 2 ] + indexOffset;
+
+					indices.push( a, b, c );
+					groupCount += 3;
+
+				}
+
+			}
+
+		}
+
+		copy( source ) {
+
+			super.copy( source );
+
+			this.parameters = Object.assign( {}, source.parameters );
+
+			return this;
+
+		}
+
+		toJSON() {
+
+			const data = super.toJSON();
+
+			const shapes = this.parameters.shapes;
+
+			return toJSON( shapes, data );
+
+		}
+
+		/**
+		 * Factory method for creating an instance of this class from the given
+		 * JSON object.
+		 *
+		 * @param {Object} data - A JSON object representing the serialized geometry.
+		 * @param {Array<Shape>} shapes - An array of shapes.
+		 * @return {ShapeGeometry} A new instance.
+		 */
+		static fromJSON( data, shapes ) {
+
+			const geometryShapes = [];
+
+			for ( let j = 0, jl = data.shapes.length; j < jl; j ++ ) {
+
+				const shape = shapes[ data.shapes[ j ] ];
+
+				geometryShapes.push( shape );
+
+			}
+
+			return new ShapeGeometry( geometryShapes, data.curveSegments );
+
+		}
+
+	}
+
+	function toJSON( shapes, data ) {
+
+		data.shapes = [];
+
+		if ( Array.isArray( shapes ) ) {
+
+			for ( let i = 0, l = shapes.length; i < l; i ++ ) {
+
+				const shape = shapes[ i ];
+
+				data.shapes.push( shape.uuid );
+
+			}
+
+		} else {
+
+			data.shapes.push( shapes.uuid );
+
+		}
+
+		return data;
+
+	}
+
+	/**
 	 * A class for generating a sphere geometry.
 	 *
 	 * ```js
@@ -61911,42 +62137,202 @@ void main() {
 	  ridgeCylinder.position.y = 14;
 	  scene.add(ridgeCylinder);
 
-	  const groundGeo = new PlaneGeometry(180, 180, 64, 64);
+	  // =========================================================================
+	  // 2. CONTINUOUS HILLSIDE-CARVED MOUNTAIN ROAD (r_05_010s.jpg, r_25_050s.jpg, r_26_052s.jpg, r_47_094s.jpg, f_02_020s.jpg!)
+	  // Runs almost straight downhill along the LEFT (-X) side of the lot past the Victorian neighbor house,
+	  // dinosaur, spiral trees & cat mailbox ("120"), sweeps flush past the flared front-left driveway mouth,
+	  // and curves gently downhill behind/below the vintage trailer into the right ravine!
+	  // =========================================================================
+	  const roadCtrlPts = [
+	    new Vector3(30.0, -3.4, 21.5),
+	    new Vector3(18.0, -1.8, 28.0),
+	    new Vector3(6.5, -0.32, 32.2),
+	    new Vector3(-1.5, 0.0, 32.8),    // Flush y = 0.0 across front driveway mouth
+	    new Vector3(-8.4, 0.1, 30.8),    // Sweeping right past Cat Mailbox "120" & front-left driveway corner!
+	    new Vector3(-11, 0.95, 24.8),  // Climbing straight/gently past blue pots & lower spiral trees (52s!)
+	    new Vector3(-11.8, 1.95, 17.2),  // Passing wooden dinosaur & spiral trees overlooking Tesla/Rogue/Santa (74s, 94s!)
+	    new Vector3(-12.4, 2.95, 9.2),   // Passing candy canes & spiral trees above garage & shade sail (80s, 94s!)
+	    new Vector3(-13.5, 3.85, 0.5),   // Overlooking left gable end of main 2-story house (86s, 90s!)
+	    new Vector3(-15.6, 4.65, -13),
+	  ];
+	  const roadCurve = new CatmullRomCurve3(roadCtrlPts, false, 'catmullrom', 0.45);
+	  const roadWidth = 4.6;
+	  const roadHalfW = roadWidth / 2;
+	  const roadSegs = 100;
+	  const roadSamples = [];
+
+	  const rPosArr = [];
+	  const rUvArr = [];
+	  const rIdxArr = [];
+	  let accumLen = 0;
+	  let prevPt = null;
+
+	  for (let i = 0; i <= roadSegs; i++) {
+	    const t = i / roadSegs;
+	    const pt = roadCurve.getPoint(t);
+	    const tan = roadCurve.getTangent(t);
+	    const nx = -tan.z;
+	    const nz = tan.x;
+	    const nLen = Math.hypot(nx, nz) || 1;
+	    const ux = nx / nLen;
+	    const uz = nz / nLen;
+	    if (prevPt) accumLen += pt.distanceTo(prevPt);
+	    prevPt = pt;
+
+	    roadSamples.push({ x: pt.x, y: pt.y, z: pt.z, ux, uz });
+
+	    const lx = pt.x - ux * roadHalfW;
+	    const lz = pt.z - uz * roadHalfW;
+	    const rx = pt.x + ux * roadHalfW;
+	    const rz = pt.z + uz * roadHalfW;
+
+	    rPosArr.push(lx, pt.y + 0.025, lz);
+	    rPosArr.push(rx, pt.y + 0.025, rz);
+	    rUvArr.push(0, accumLen / 5.5);
+	    rUvArr.push(1, accumLen / 5.5);
+
+	    if (i < roadSegs) {
+	      const base = i * 2;
+	      rIdxArr.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+	    }
+	  }
+
+	  function getRoadInfo(x, z) {
+	    let bestDistSq = Infinity;
+	    let bestSample = roadSamples[0];
+	    for (let i = 0; i < roadSamples.length; i++) {
+	      const s = roadSamples[i];
+	      const dx = x - s.x;
+	      const dz = z - s.z;
+	      const dSq = dx * dx + dz * dz;
+	      if (dSq < bestDistSq) {
+	        bestDistSq = dSq;
+	        bestSample = s;
+	      }
+	    }
+	    return { dist: Math.sqrt(bestDistSq), y: bestSample.y, sample: bestSample };
+	  }
+
+	  // Helper to get road centerline (x, y) along the left uphill leg for any z in [-14..30]
+	  function getLeftRoadAtZ(z) {
+	    let best = roadSamples[roadSamples.length - 1];
+	    let bestDz = Infinity;
+	    for (let i = 36; i < roadSamples.length; i++) {
+	      const s = roadSamples[i];
+	      const dz = Math.abs(s.z - z);
+	      if (dz < bestDz) {
+	        bestDz = dz;
+	        best = s;
+	      }
+	    }
+	    return best;
+	  }
+
+	  // Hillside-carved ground terrain matching the flat house/driveway pad, the exact curving road grade,
+	  // the uphill left (-X) slope supporting the Victorian neighbor house, and the right (+X) redwood ravine!
+	  const groundGeo = new PlaneGeometry(180, 180, 96, 96);
 	  groundGeo.rotateX(-Math.PI / 2);
 	  const gPos = groundGeo.attributes.position;
 	  for (let i = 0; i < gPos.count; i++) {
 	    const x = gPos.getX(i);
 	    const z = gPos.getZ(i);
 	    let y = -0.04;
+
+	    // Right (+X) redwood ravine drops smoothly down
 	    if (x > 9.6) {
-	      const dx = Math.min(28, x - 9.6);
-	      y -= dx * 0.20 + Math.sin(z * 0.25 + x * 0.2) * 0.16;
+	      const dx = Math.min(30, x - 9.6);
+	      y -= dx * 0.19 + Math.sin(z * 0.22 + x * 0.18) * 0.14;
 	    }
+	    // Back (-Z) redwood forest drops gently
 	    if (z < -18.5) {
 	      const dz = Math.min(24, -18.5 - z);
-	      y -= dz * 0.14 + Math.cos(x * 0.3) * 0.15;
+	      y -= dz * 0.14 + Math.cos(x * 0.3) * 0.14;
 	    }
-	    if (z > 35.2) {
-	      const dz = Math.min(24, z - 35.2);
-	      y += dz * 0.28;
+	    // Left (-X) mountain slope: rises smoothly from house/retaining wall to road, then climbs up to Victorian neighbor house!
+	    if (x < -7.2 && z < 35.0) {
+	      const lr = getLeftRoadAtZ(z);
+	      const roadEdgeHouse = lr.x + roadHalfW;
+	      const roadEdgeHill = lr.x - roadHalfW;
+	      const zFade = z > 27.0 ? MathUtils.clamp(1 - (z - 27.0) / 7.5, 0, 1) : 1;
+	      if (x >= roadEdgeHouse) {
+	        const t = MathUtils.clamp((-7.2 - x) / Math.max(1.5, -7.2 - roadEdgeHouse), 0, 1);
+	        y = Math.max(y, (lr.y - 0.04) * t * zFade);
+	      } else if (x >= roadEdgeHill) {
+	        y = (lr.y - 0.04) * zFade;
+	      } else {
+	        const upDx = Math.min(26, roadEdgeHill - x);
+	        y = (lr.y - 0.04) * zFade + upDx * 0.24;
+	      }
 	    }
+	    // Front (+Z) hillside across the road rises smoothly up toward the wooded neighbor cabin
+	    if (z > 34.5) {
+	      const dz = Math.min(28, z - 34.5);
+	      y = Math.max(y, -0.04 + dz * 0.26);
+	    }
+
+	    // Carve roadbed cleanly along the entire curving road so terrain hugs the asphalt with zero gaps or z-fighting!
+	    const ri = getRoadInfo(x, z);
+	    if (ri.dist < roadHalfW + 2.8) {
+	      const blend = MathUtils.clamp(1 - (ri.dist - roadHalfW) / 2.8, 0, 1);
+	      const smoothB = blend * blend * (3 - 2 * blend);
+	      const targetRoadGround = ri.y - 0.05;
+	      y = y * (1 - smoothB) + targetRoadGround * smoothB;
+	    }
+
 	    gPos.setY(i, y);
 	  }
 	  groundGeo.computeVertexNormals();
 	  exportRoot.add(addShadow(new Mesh(groundGeo, forestFloorMat), false, true));
 
-	  // Long Stamped Ashlar Concrete Driveway (+Z: 13.4 .. 28.2) + Flush Road-Mouth Apron (+Z: 28.0 .. 31.8)
-	  // Matches real driveway depth in f_00_002s.jpg, d_03_043s.jpg, fe_30_280s.jpg, f_08_074s.jpg, d_09_114s.jpg!
+	  const curvedRoadGeo = new BufferGeometry();
+	  curvedRoadGeo.setAttribute('position', new Float32BufferAttribute(rPosArr, 3));
+	  curvedRoadGeo.setAttribute('uv', new Float32BufferAttribute(rUvArr, 2));
+	  curvedRoadGeo.setIndex(rIdxArr);
+	  curvedRoadGeo.computeVertexNormals();
+	  const roadAsphaltMat = new MeshStandardMaterial({
+	    map: createAsphaltTexture(1, 1),
+	    roughness: 0.92,
+	    side: DoubleSide,
+	  });
+	  exportRoot.add(addShadow(new Mesh(curvedRoadGeo, roadAsphaltMat), false, true));
+
+	  minimapFeatures.push({
+	    type: 'roadCurve',
+	    width: roadWidth,
+	    points: roadSamples.filter((_, idx) => idx % 3 === 0).map((s) => ({ x: s.x, z: s.z })),
+	  });
+
+	  // Long Stamped Ashlar Concrete Driveway (+Z: 13.4 .. 28.2) + Smooth Flared Polygonal Road-Mouth Apron!
+	  // Matches real driveway length & diagonal left-front merge into the mountain road (r_25_050s.jpg, r_47_094s.jpg!)
 	  const driveway = createWorldTiledBox(14.0, 0.08, 15.0, paverMat, 1.75, 1.75);
 	  driveway.position.set(0.45, -0.02, 20.8);
 	  exportRoot.add(driveway);
 	  minimapFeatures.push({ type: 'driveway', x: 0.45, z: 20.8, w: 14.0, d: 15.0 });
 
-	  // Seamless concrete driveway mouth extending flush right under the curving asphalt road edge at z = 30.5..33.0!
-	  const driveApron = createWorldTiledBox(11.4, 0.08, 5.0, paverMat, 1.75, 1.75);
-	  driveApron.position.set(-1.55, -0.02, 30.5);
+	  // Custom flared concrete driveway apron curving smoothly into the road edge with zero boxy overhang!
+	  const apronShape = new Shape();
+	  apronShape.moveTo(-6.55, -27.6);
+	  apronShape.lineTo(4.0, -27.6);
+	  apronShape.lineTo(4.3, -30.8);
+	  apronShape.lineTo(2.4, -31.8);
+	  apronShape.lineTo(-1.5, -32.1);
+	  apronShape.lineTo(-6.2, -31.3);
+	  apronShape.lineTo(-8.4, -29.8);
+	  apronShape.lineTo(-7.2, -28.1);
+	  apronShape.closePath();
+	  const apronGeo = new ShapeGeometry(apronShape);
+	  // Rotate from XY to XZ with +Y upward normal: (x, y, 0) -> (x, 0, -y)
+	  apronGeo.rotateX(-Math.PI / 2);
+	  const aPos = apronGeo.attributes.position;
+	  const aUv = apronGeo.attributes.uv;
+	  for (let i = 0; i < aPos.count; i++) {
+	    aUv.setXY(i, aPos.getX(i) / 1.75, aPos.getZ(i) / 1.75);
+	  }
+	  aUv.needsUpdate = true;
+	  const driveApron = addShadow(new Mesh(apronGeo, paverMat), false, true);
+	  driveApron.position.y = 0.022;
 	  exportRoot.add(driveApron);
-	  minimapFeatures.push({ type: 'driveway', x: -1.55, z: 30.5, w: 11.4, d: 5.0 });
+	  minimapFeatures.push({ type: 'driveway', x: -1.6, z: 29.7, w: 11.4, d: 4.2 });
 
 	  // Left-side stamped concrete walkway (shed alley)
 	  const leftWalk = createWorldTiledBox(4.0, 0.08, 24.0, paverMat, 1.75, 1.75);
@@ -62004,148 +62390,120 @@ void main() {
 	  }
 
 	  // =========================================================================
-	  // CONTINUOUS CURVING UPHILL MOUNTAIN ROAD (f_01_011s.jpg, f_02_020s.jpg, f_05_047s.jpg, f_06_056s.jpg, f_07_065s.jpg!)
-	  // Climbs uphill from the right ravine (+X, lower) past the trailer, joins FLUSH with the driveway mouth at y = 0,
-	  // then sweeps smoothly around the left ivy embankment past the spiral trees & dinosaur up behind the house!
+	  // ICONIC BLACK-AND-WHITE TUXEDO CAT MAILBOX ("120") + TWO BLUE CERAMIC POTS!
+	  // Stands RIGHT at the front-left corner of the driveway by the uphill road edge (r_25_050s.jpg!)
 	  // =========================================================================
-	  const roadCtrlPts = [
-	    new Vector3(30.0, -3, 24.5),
-	    new Vector3(18.5, -1.5, 29.2),
-	    new Vector3(7.0, -0.05, 32.5),
-	    new Vector3(-1.5, 0.0, 32.9),   // Completely flush y=0.0 across entire driveway mouth!
-	    new Vector3(-8.4, 0.08, 31.5),  // Gentle transition around front-left driveway corner
-	    new Vector3(-13.4, 1.15, 25.6), // Climbing past lower ivy bank & blue pots (f_05_047s.jpg)
-	    new Vector3(-14.4, 2.25, 17.5), // Passing spiral holiday trees & candy-cane stakes (f_06_056s.jpg, f_07_065s.jpg)
-	    new Vector3(-14.6, 3.20, 9.5),  // Passing right behind/above wooden dinosaur overlooking driveway (f_08_074s.jpg)
-	    new Vector3(-16, 4.10, 0.5),  // Overlooking left side of main house & shed alley (f_09_083s.jpg, f_11_101s.jpg)
-	    new Vector3(-18.2, 4.75, -13),
-	  ];
-	  const roadCurve = new CatmullRomCurve3(roadCtrlPts, false, 'catmullrom', 0.45);
-	  const roadWidth = 4.6;
-	  const roadHalfW = roadWidth / 2;
-	  const roadSegs = 96;
-	  const roadSamples = [];
-
-	  const rPosArr = [];
-	  const rUvArr = [];
-	  const rIdxArr = [];
-	  const skirtPosArr = [];
-	  const skirtIdxArr = [];
-	  let accumLen = 0;
-	  let prevPt = null;
-
-	  for (let i = 0; i <= roadSegs; i++) {
-	    const t = i / roadSegs;
-	    const pt = roadCurve.getPoint(t);
-	    const tan = roadCurve.getTangent(t);
-	    // Horizontal normal perpendicular to road tangent
-	    const nx = -tan.z;
-	    const nz = tan.x;
-	    const nLen = Math.hypot(nx, nz) || 1;
-	    const ux = nx / nLen;
-	    const uz = nz / nLen;
-	    if (prevPt) accumLen += pt.distanceTo(prevPt);
-	    prevPt = pt;
-
-	    roadSamples.push({ x: pt.x, y: pt.y, z: pt.z, ux, uz });
-
-	    const lx = pt.x - ux * roadHalfW;
-	    const lz = pt.z - uz * roadHalfW;
-	    const rx = pt.x + ux * roadHalfW;
-	    const rz = pt.z + uz * roadHalfW;
-
-	    rPosArr.push(lx, pt.y + 0.025, lz);
-	    rPosArr.push(rx, pt.y + 0.025, rz);
-	    rUvArr.push(0, accumLen / 5.5);
-	    rUvArr.push(1, accumLen / 5.5);
-
-	    // Earthy shoulder skirts extending down into terrain so sloped road never floats!
-	    // Suppress inner skirt right across the flat concrete driveway mouth so zero brown wedge peeks through.
-	    const inDrivewayMouth = pt.x > -8.6 && pt.x < 5.0 && pt.z > 29.0;
-	    const lDrop = inDrivewayMouth ? 0.0 : 2.4;
-	    const rDrop = inDrivewayMouth ? 0.0 : 2.4;
-	    skirtPosArr.push(lx, pt.y + 0.015, lz);
-	    skirtPosArr.push(lx - ux * 1.1, pt.y - lDrop, lz - uz * 1.1);
-	    skirtPosArr.push(rx, pt.y + 0.015, rz);
-	    skirtPosArr.push(rx + ux * 1.1, pt.y - rDrop, rz + uz * 1.1);
-
-	    if (i < roadSegs) {
-	      const base = i * 2;
-	      rIdxArr.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-	      if (!inDrivewayMouth) {
-	        const sb = i * 4;
-	        skirtIdxArr.push(sb, sb + 4, sb + 1, sb + 1, sb + 4, sb + 5);
-	        skirtIdxArr.push(sb + 2, sb + 3, sb + 6, sb + 3, sb + 7, sb + 6);
-	      }
-	    }
-	  }
-
-	  const curvedRoadGeo = new BufferGeometry();
-	  curvedRoadGeo.setAttribute('position', new Float32BufferAttribute(rPosArr, 3));
-	  curvedRoadGeo.setAttribute('uv', new Float32BufferAttribute(rUvArr, 2));
-	  curvedRoadGeo.setIndex(rIdxArr);
-	  curvedRoadGeo.computeVertexNormals();
-	  const roadAsphaltMat = new MeshStandardMaterial({
-	    map: createAsphaltTexture(1, 1),
-	    roughness: 0.92,
-	    side: DoubleSide,
-	  });
-	  const curvedRoadMesh = addShadow(new Mesh(curvedRoadGeo, roadAsphaltMat), false, true);
-	  exportRoot.add(curvedRoadMesh);
-
-	  const skirtGeo = new BufferGeometry();
-	  skirtGeo.setAttribute('position', new Float32BufferAttribute(skirtPosArr, 3));
-	  skirtGeo.setIndex(skirtIdxArr);
-	  skirtGeo.computeVertexNormals();
-	  exportRoot.add(addShadow(new Mesh(skirtGeo, new MeshStandardMaterial({ color: 0x4b4135, roughness: 0.96, side: DoubleSide })), false, true));
-
-	  minimapFeatures.push({
-	    type: 'roadCurve',
-	    width: roadWidth,
-	    points: roadSamples.filter((_, idx) => idx % 3 === 0).map((s) => ({ x: s.x, z: s.z })),
-	  });
-
-	  // Cute Cat-Shaped Mailbox standing right at the front-right mouth of the driveway where it meets the road (f_01_011s.jpg!)
 	  const mailbox = new Group();
-	  const mbPost = addShadow(new Mesh(new BoxGeometry(0.1, 1.18, 0.1), woodPostMat));
-	  mbPost.position.y = 0.59;
+	  const catBlackMat = new MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.55 });
+	  const catWhiteMat = new MeshStandardMaterial({ color: 0xe9e8e2, roughness: 0.7 });
+	  const mbPost = addShadow(new Mesh(new BoxGeometry(0.11, 1.15, 0.11), woodPostMat));
+	  mbPost.position.y = 0.575;
 	  mailbox.add(mbPost);
-	  const mbBox = addShadow(new Mesh(new BoxGeometry(0.24, 0.24, 0.48), darkMetalMat));
+	  // Crisp vertical "1 2 0" plaque on front of mailbox post + white leaning "1 2 0" sign at base (r_25_050s.jpg!)
+	  const mbNumCanvas = document.createElement('canvas');
+	  mbNumCanvas.width = 64; mbNumCanvas.height = 192;
+	  const mbNctx = mbNumCanvas.getContext('2d');
+	  mbNctx.fillStyle = '#e7e6e0';
+	  mbNctx.fillRect(0, 0, 64, 192);
+	  mbNctx.fillStyle = '#22262c';
+	  mbNctx.font = '700 44px Georgia, serif';
+	  mbNctx.textAlign = 'center';
+	  mbNctx.textBaseline = 'middle';
+	  mbNctx.fillText('1', 32, 38);
+	  mbNctx.fillText('2', 32, 96);
+	  mbNctx.fillText('0', 32, 154);
+	  const mbNumTex = new CanvasTexture(mbNumCanvas);
+	  mbNumTex.colorSpace = SRGBColorSpace;
+	  const mbNumMat = new MeshStandardMaterial({ map: mbNumTex, roughness: 0.65 });
+	  const postSign = new Mesh(new PlaneGeometry(0.11, 0.44), mbNumMat);
+	  postSign.position.set(0.058, 0.68, 0);
+	  postSign.rotation.y = Math.PI / 2;
+	  mailbox.add(postSign);
+	  const leanSign = addShadow(new Mesh(new BoxGeometry(0.03, 0.48, 0.16), mbNumMat));
+	  leanSign.position.set(0.14, 0.24, 0.08);
+	  leanSign.rotation.z = -0.22;
+	  mailbox.add(leanSign);
+
+	  // Tuxedo cat mailbox body, head with ears, curved upright tail, 4 legs with white socks, red flag!
+	  const mbBox = addShadow(new Mesh(new BoxGeometry(0.24, 0.25, 0.54), catBlackMat));
 	  mbBox.position.set(0, 1.24, 0);
 	  mailbox.add(mbBox);
-	  const mbCatHead = new Mesh(new SphereGeometry(0.11, 10, 8), new MeshStandardMaterial({ color: 0x1e2024, roughness: 0.6 }));
-	  mbCatHead.position.set(0, 1.44, 0.16);
-	  mailbox.add(mbCatHead);
-	  const mbFlag = new Mesh(new BoxGeometry(0.03, 0.18, 0.08), new MeshStandardMaterial({ color: 0xc83232, roughness: 0.5 }));
-	  mbFlag.position.set(0.14, 1.28, -0.05);
+	  const mbHead = addShadow(new Mesh(new SphereGeometry(0.12, 10, 8), catBlackMat));
+	  mbHead.position.set(0, 1.45, 0.2);
+	  mailbox.add(mbHead);
+	  for (const ex of [-0.06, 0.06]) {
+	    const ear = new Mesh(new ConeGeometry(0.045, 0.1, 4), catBlackMat);
+	    ear.position.set(ex, 1.56, 0.2);
+	    mailbox.add(ear);
+	  }
+	  const mbTail = addShadow(new Mesh(new CylinderGeometry(0.025, 0.035, 0.46, 8), catBlackMat));
+	  mbTail.position.set(0, 1.52, -0.29);
+	  mbTail.rotation.x = -0.22;
+	  mailbox.add(mbTail);
+	  for (const [lx, lz] of [[-0.08, 0.18], [0.08, 0.18], [-0.08, -0.18], [0.08, -0.18]]) {
+	    const leg = new Mesh(new BoxGeometry(0.04, 0.24, 0.06), catBlackMat);
+	    leg.position.set(lx, 1.04, lz);
+	    mailbox.add(leg);
+	    const paw = new Mesh(new BoxGeometry(0.045, 0.07, 0.09), catWhiteMat);
+	    paw.position.set(lx, 0.91, lz + 0.02);
+	    mailbox.add(paw);
+	  }
+	  const mbFlag = new Mesh(new BoxGeometry(0.03, 0.18, 0.07), new MeshStandardMaterial({ color: 0xc83232, roughness: 0.5 }));
+	  mbFlag.position.set(0.14, 1.26, 0.14);
 	  mailbox.add(mbFlag);
-	  mailbox.position.set(3.85, 0, 30.9);
-	  mailbox.rotation.y = 0.22;
+
+	  // Two large cobalt-blue glazed ceramic pots beside the cat mailbox (one upright, one tipped! r_25_050s.jpg!)
+	  const cobaltPotMat = new MeshStandardMaterial({ color: 0x3b4aa8, roughness: 0.35, metalness: 0.12 });
+	  const potRimMat = new MeshStandardMaterial({ color: 0x9b8e76, roughness: 0.78 });
+	  function createBluePot() {
+	    const p = new Group();
+	    const body = addShadow(new Mesh(new CylinderGeometry(0.24, 0.19, 0.46, 14), cobaltPotMat));
+	    body.position.y = 0.23;
+	    p.add(body);
+	    const rim = new Mesh(new CylinderGeometry(0.25, 0.24, 0.08, 14), potRimMat);
+	    rim.position.y = 0.46;
+	    p.add(rim);
+	    return p;
+	  }
+	  const bluePot1 = createBluePot();
+	  bluePot1.position.set(0.48, 0, -0.02);
+	  mailbox.add(bluePot1);
+	  const bluePot2 = createBluePot();
+	  bluePot2.position.set(0.32, 0.21, -0.62);
+	  bluePot2.rotation.z = Math.PI / 2 - 0.12;
+	  bluePot2.rotation.y = 0.35;
+	  mailbox.add(bluePot2);
+
+	  mailbox.position.set(-7.65, 0.02, 27.9);
+	  mailbox.rotation.y = -0.35;
 	  exportRoot.add(mailbox);
 
-	  // Steep Ivy-Covered Uphill Embankment hugging the inside of the curving mountain road along Left (-X)
-	  const hillGeo = new PlaneGeometry(14, 48, 22, 28);
+	  // Lush Green Ivy-Covered Uphill Embankment floating cleanly +0.18m over the bare brown terrain slope with zero z-fighting!
+	  const hillGeo = new PlaneGeometry(10.5, 44, 24, 44);
 	  hillGeo.rotateX(-Math.PI / 2);
 	  const hPos = hillGeo.attributes.position;
 	  for (let i = 0; i < hPos.count; i++) {
 	    const lx = hPos.getX(i);
 	    const lz = hPos.getZ(i);
-	    const wx = lx - 13.8;
-	    const wz = lz + 5.0;
-	    // Rise smoothly from left retaining wall (wx ≈ -6.8) up to the curving uphill road (wx ≈ -14.5)
-	    const t = MathUtils.clamp((-6.8 - wx) / 8.5, 0, 1);
-	    const roadFade = wz > 22 ? MathUtils.clamp(1 - (wz - 22) / 8.5, 0, 1) : 1;
-	    const zClimb = MathUtils.clamp((28 - wz) / 28, 0, 1);
-	    const targetH = (0.9 + zClimb * 3.55) * (t * t * 0.45 + t * 0.55) * roadFade;
-	    const h = targetH + Math.sin(wz * 0.35 + wx * 0.5) * 0.12 * t * roadFade;
-	    hPos.setY(i, h);
+	    const wx = lx - 10.8;
+	    const wz = lz + 7.5;
+	    const lr = getLeftRoadAtZ(wz);
+	    const wallX = wz > 13.8 ? -6.75 : -8.75;
+	    const roadEdgeX = lr.x + roadHalfW + 0.05;
+	    const t = MathUtils.clamp((wallX - wx) / Math.max(1.2, wallX - roadEdgeX), 0, 1);
+	    const zFade = wz > 25.0 ? MathUtils.clamp(1 - (wz - 25.0) / 3.8, 0, 1) : 1;
+	    // Tuck cleanly below asphalt when past roadEdgeX; lift +0.20m on the ivy slope so lush green ivy blankets the bank cleanly!
+	    const inRoad = wx < roadEdgeX ? (roadEdgeX - wx) * 0.45 : 0;
+	    const ivyBlanket = (wx <= wallX + 0.15 && wx >= roadEdgeX) ? 0.20 * Math.sin(t * Math.PI * 0.85 + 0.15) : 0;
+	    const y = (lr.y - 0.02) * (t * 0.72 + t * t * 0.28) * zFade + ivyBlanket * zFade - inRoad + Math.sin(wz * 0.4 + wx * 0.5) * 0.06 * t * zFade;
+	    hPos.setY(i, y);
 	  }
 	  hillGeo.computeVertexNormals();
 	  const ivyHill = addShadow(new Mesh(hillGeo, ivyMat), false, true);
-	  ivyHill.position.set(-13.8, 0.0, 5.0);
+	  ivyHill.position.set(-10.8, 0.0, 7.5);
 	  exportRoot.add(ivyHill);
 
-	  // Wooden Dinosaur Skeleton overlooking the Tesla, Rogue, firewood logs & Santa from the ivy bank (f_08_074s.jpg, d_03_043s.jpg!)
+	  // Wooden Dinosaur Skeleton overlooking the Tesla, Rogue, firewood logs & Santa from the ivy bank (f_08_074s.jpg, r_47_094s.jpg!)
 	  const dinoGroup = new Group();
 	  const woodCutMat = new MeshStandardMaterial({ color: 0xc2b196, roughness: 0.85 });
 	  const spine = addShadow(new Mesh(new BoxGeometry(0.12, 0.24, 2.35), woodCutMat));
@@ -62165,74 +62523,161 @@ void main() {
 	    leg.position.set(sx, 0.52, -0.2);
 	    dinoGroup.add(leg);
 	  }
-	  dinoGroup.position.set(-11.4, 2.05, 16.0);
+	  const dinoRoad = getLeftRoadAtZ(16.8);
+	  dinoGroup.position.set(dinoRoad.x + roadHalfW + 0.85, dinoRoad.y - 0.12, 16.8);
 	  dinoGroup.rotation.y = 0.72;
 	  exportRoot.add(dinoGroup);
 
-	  // White Spiral Holiday Trees + Red/White Candy-Cane Stakes lining the exact curved uphill road shoulder (f_05_047s.jpg, f_06_056s.jpg, f_07_065s.jpg!)
-	  const whiteSpiralMat = new MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0xffe4b0, emissiveIntensity: 0.28, wireframe: true });
-	  const candyRedMat = new MeshStandardMaterial({ color: 0xc83232, roughness: 0.5 });
-	  const spiralSpots = [
-	    [-11.1, 1.35, 25.2],
-	    [-11.8, 1.85, 21.6],
-	    [-12.1, 2.35, 17.8],
-	    [-12.2, 2.85, 13.8],
-	    [-12.4, 3.25, 9.8],
-	  ];
-	  spiralSpots.forEach(([sx, sy, sz], i) => {
+	  // 5 White Spiral Holiday Trees with Star Toppers + Hooked Red/White/Green Garland Candy Canes lining the uphill ivy verge (r_26_052s.jpg, r_47_094s.jpg!)
+	  const whiteSpiralMat = new MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0xffe4b0, emissiveIntensity: 0.3, wireframe: true });
+	  const starWhiteMat = new MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c4, emissiveIntensity: 0.5, roughness: 0.4 });
+	  const candyRedMat = new MeshStandardMaterial({ color: 0xc22b2b, roughness: 0.52 });
+	  const candyGreenMat = new MeshStandardMaterial({ color: 0x266b38, roughness: 0.58 });
+	  const candyWhiteMat = new MeshStandardMaterial({ color: 0xf4f5f8, roughness: 0.62 });
+	  const spiralZs = [24.2, 20.6, 16.8, 12.6, 8.4];
+	  spiralZs.forEach((sz) => {
+	    const lr = getLeftRoadAtZ(sz);
+	    const sx = lr.x + roadHalfW + 0.52;
+	    const sy = lr.y;
 	    const sp = new Mesh(new ConeGeometry(0.38, 1.85, 8, 5, true), whiteSpiralMat);
-	    sp.position.set(sx, sy + 0.9, sz);
+	    sp.position.set(sx, sy + 0.76, sz);
 	    exportRoot.add(sp);
-	    const post = new Mesh(new CylinderGeometry(0.055, 0.055, 1.05, 8), i % 2 === 0 ? candyRedMat : trimMat);
-	    post.position.set(sx - 0.55, sy + 0.5, sz + 1.1);
-	    exportRoot.add(post);
+	    const star = new Mesh(new OctahedronGeometry(0.16, 0), starWhiteMat);
+	    star.scale.set(1, 1, 0.3);
+	    star.position.set(sx, sy + 1.78, sz);
+	    exportRoot.add(star);
+
+	    // Hooked red/white/green garland candy cane seated cleanly on the ivy verge beside each spiral tree (r_47_094s.jpg, 88s!)
+	    const cc = new Group();
+	    const ccMats = [candyRedMat, candyWhiteMat, candyGreenMat];
+	    for (let seg = 0; seg < 6; seg++) {
+	      const cyl = new Mesh(new CylinderGeometry(0.058, 0.058, 0.19, 8), ccMats[seg % 3]);
+	      cyl.position.y = 0.06 + seg * 0.19;
+	      cc.add(cyl);
+	    }
+	    const hook = new Mesh(new TorusGeometry(0.125, 0.055, 8, 12, Math.PI), candyRedMat);
+	    hook.position.set(0.125, 1.11, 0);
+	    cc.add(hook);
+	    cc.position.set(sx + 0.25, sy - 0.14, sz + 1.25);
+	    cc.rotation.y = 0.55;
+	    exportRoot.add(cc);
 	  });
 
-	  // Contextual Neighbor Victorian/Craftsman House perched across the uphill road (f_01_011s.jpg, f_32_290s.jpg!)
+	  // =========================================================================
+	  // NEIGHBOR HOUSE NEXT DOOR: VICTORIAN / CRAFTSMAN HOME ACROSS THE LEFT (-X) ROAD!
+	  // Verified in r_05_010s.jpg, 12s, and 291s (seen directly across the uphill road to the LEFT of the driveway & Tesla!)
+	  // =========================================================================
 	  const neighborHouse = new Group();
 	  const nbBrownMat = new MeshStandardMaterial({ color: 0x6e473b, roughness: 0.86 });
 	  const nbFoundMat = new MeshStandardMaterial({ color: 0x563930, roughness: 0.92 });
-	  // Lower hillside foundation wall extending cleanly into sloped ground so it never floats!
-	  const nbFound = addShadow(new Mesh(new BoxGeometry(11.1, 3.0, 9.8), nbFoundMat));
-	  nbFound.position.set(0, -0.45, -0.9);
+	  const nbCreamMat = new MeshStandardMaterial({ color: 0xe6e1cf, roughness: 0.72 });
+	  // Deep hillside brick/stone foundation extending into the sloped left bank under house AND porch!
+	  const nbFound = addShadow(new Mesh(new BoxGeometry(11.6, 4.4, 10.6), nbFoundMat));
+	  nbFound.position.set(0, -1.2, -1.1);
 	  neighborHouse.add(nbFound);
-	  const nbBody = addShadow(new Mesh(new BoxGeometry(11.0, 6.4, 7.8), nbBrownMat));
-	  nbBody.position.y = 3.2;
+	  const nbBody = addShadow(new Mesh(new BoxGeometry(11.4, 6.2, 8.0), nbBrownMat));
+	  nbBody.position.y = 3.1;
 	  neighborHouse.add(nbBody);
-	  // Cream wrap-around front porch & railing visible in f_01_011s.jpg & f_32_290s.jpg!
-	  const nbPorchFloor = addShadow(new Mesh(new BoxGeometry(11.4, 0.22, 2.1), trimMat));
-	  nbPorchFloor.position.set(0, 1.65, -4.6);
+	  // Warm lit windows along the porch-facing facade
+	  for (const wx of [-3.4, -0.6, 2.2]) {
+	    const nw = new Mesh(new BoxGeometry(1.45, 1.45, 0.08), nbCreamMat);
+	    nw.position.set(wx, 2.75, -4.02);
+	    neighborHouse.add(nw);
+	    const ng = new Mesh(new BoxGeometry(1.25, 1.25, 0.1), glassMat);
+	    ng.position.set(wx, 2.75, -4.03);
+	    neighborHouse.add(ng);
+	  }
+	  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Under-Porch Piers & Vertical Spindle Balusters (r_05_010s.jpg!)
+	  const nbPorchFloor = addShadow(new Mesh(new BoxGeometry(12.0, 0.22, 2.4), nbCreamMat));
+	  nbPorchFloor.position.set(0, 1.65, -5.1);
 	  neighborHouse.add(nbPorchFloor);
-	  const nbPorchRoof = addShadow(new Mesh(new BoxGeometry(11.6, 0.2, 2.3), trimMat));
-	  nbPorchRoof.position.set(0, 4.15, -4.6);
+	  const nbPorchRoof = addShadow(new Mesh(new BoxGeometry(12.4, 0.24, 2.7), nbCreamMat));
+	  nbPorchRoof.position.set(0, 4.25, -5.15);
 	  neighborHouse.add(nbPorchRoof);
-	  for (let p = -5.2; p <= 5.2; p += 2.6) {
-	    const col = new Mesh(new BoxGeometry(0.16, 2.5, 0.16), trimMat);
-	    col.position.set(p, 2.9, -5.5);
+	  // Curved corner turret veranda bay on the right (-Z) uphill end (r_05_010s.jpg!)
+	  const nbTurretRoof = addShadow(new Mesh(new CylinderGeometry(1.45, 1.55, 0.24, 14), nbCreamMat));
+	  nbTurretRoof.position.set(-5.4, 4.25, -4.6);
+	  neighborHouse.add(nbTurretRoof);
+	  for (let p = -5.6; p <= 5.6; p += 1.86) {
+	    const col = new Mesh(new CylinderGeometry(0.075, 0.09, 2.6, 8), nbCreamMat);
+	    col.position.set(p, 2.95, -6.15);
 	    neighborHouse.add(col);
-	    const pier = new Mesh(new BoxGeometry(0.24, 3.2, 0.24), nbFoundMat);
-	    pier.position.set(p, 0.0, -5.5);
+	    // Grounded under-porch foundation piers reaching solidly into the hillside slope!
+	    const pier = addShadow(new Mesh(new BoxGeometry(0.24, 4.0, 0.24), nbFoundMat));
+	    pier.position.set(p, -0.35, -6.05);
 	    neighborHouse.add(pier);
 	  }
-	  const nbRail = new Mesh(new BoxGeometry(11.2, 0.85, 0.08), trimMat);
-	  nbRail.position.set(0, 2.15, -5.52);
-	  neighborHouse.add(nbRail);
+	  neighborHouse.add(createBalusterRailing({
+	    x1: -5.8, z1: -6.15, x2: 5.8, z2: -6.15,
+	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
+	  }));
+	  // Upper gable roof + proper gable dormer with windows + tall reddish-brown brick chimney (r_05_010s.jpg, 291s!)
 	  const nbRoof = createGableRoof({
-	    span: 7.8, length: 11.0, rise: 2.3, eaveOverhang: 0.45, gableOverhang: 0.35,
-	    roofMat, trimMat, addGutters: false, exposedRafters: false,
+	    span: 8.2, length: 11.6, rise: 2.5, eaveOverhang: 0.5, gableOverhang: 0.4,
+	    roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
 	  });
 	  nbRoof.rotation.y = Math.PI / 2;
-	  nbRoof.position.y = 6.4;
+	  nbRoof.position.y = 6.2;
 	  neighborHouse.add(nbRoof);
+
+	  const nbDormerGroup = new Group();
+	  const nbDormBody = addShadow(new Mesh(new BoxGeometry(3.1, 1.35, 2.4), nbBrownMat));
+	  nbDormBody.position.set(0, 0.68, 0);
+	  nbDormerGroup.add(nbDormBody);
+	  const nbDormRoof = createGableRoof({
+	    span: 3.1, length: 2.5, rise: 0.95, eaveOverhang: 0.22, gableOverhang: 0.22,
+	    roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
+	  });
+	  nbDormRoof.position.set(0, 1.35, 0);
+	  nbDormerGroup.add(nbDormRoof);
+	  for (const dx of [-0.65, 0.65]) {
+	    const dw = new Mesh(new BoxGeometry(0.95, 0.85, 0.08), nbCreamMat);
+	    dw.position.set(dx, 0.72, -1.22);
+	    nbDormerGroup.add(dw);
+	    const dg = new Mesh(new BoxGeometry(0.78, 0.68, 0.1), glassMat);
+	    dg.position.set(dx, 0.72, -1.23);
+	    nbDormerGroup.add(dg);
+	  }
+	  nbDormerGroup.position.set(2.4, 5.75, -2.9);
+	  neighborHouse.add(nbDormerGroup);
+
 	  const nbChimney = addShadow(new Mesh(
-	    new BoxGeometry(1.0, 8.8, 0.9),
-	    new MeshStandardMaterial({ color: 0x945242, roughness: 0.9 })
+	    new BoxGeometry(1.05, 9.6, 0.95),
+	    new MeshStandardMaterial({ color: 0x9b5748, roughness: 0.88 })
 	  ));
-	  nbChimney.position.set(-5.6, 3.8, -1.2);
+	  nbChimney.position.set(-2.4, 4.6, -4.1);
 	  neighborHouse.add(nbChimney);
-	  neighborHouse.position.set(-5.5, 2.0, 44.0);
-	  neighborHouse.rotation.y = 0.12;
+	  // Positioned across the uphill mountain road on the LEFT (-X) hillside facing +X toward your driveway & Tesla!
+	  neighborHouse.position.set(-23.2, 2.75, 21.0);
+	  neighborHouse.rotation.y = -Math.PI / 2 + 0.14;
 	  exportRoot.add(neighborHouse);
+
+	  // Second smaller wooded neighbor cabin perched on the hillside across the front (+Z) bend of the road (14s!)
+	  const frontCabin = new Group();
+	  const fcFound = addShadow(new Mesh(new BoxGeometry(8.25, 5.2, 6.05), nbFoundMat));
+	  fcFound.position.y = -2.4;
+	  frontCabin.add(fcFound);
+	  const fcBody = addShadow(new Mesh(new BoxGeometry(8.2, 4.6, 6.0), nbBrownMat));
+	  fcBody.position.y = 2.3;
+	  frontCabin.add(fcBody);
+	  const fcRoof = createGableRoof({
+	    span: 6.0, length: 8.2, rise: 1.8, eaveOverhang: 0.4, gableOverhang: 0.3,
+	    roofMat, trimMat, addGutters: false, exposedRafters: false,
+	  });
+	  fcRoof.rotation.y = Math.PI / 2;
+	  fcRoof.position.y = 4.6;
+	  frontCabin.add(fcRoof);
+	  for (const wx of [-1.4, 0, 1.4]) {
+	    const fw = new Mesh(new BoxGeometry(1.05, 1.15, 0.08), trimMat);
+	    fw.position.set(wx, 2.6, -3.02);
+	    frontCabin.add(fw);
+	    const fg = new Mesh(new BoxGeometry(0.9, 1.0, 0.1), glassMat);
+	    fg.position.set(wx, 2.6, -3.03);
+	    frontCabin.add(fg);
+	  }
+	  frontCabin.position.set(-2, 1.35, 44.5);
+	  frontCabin.rotation.y = 0.08;
+	  exportRoot.add(frontCabin);
 
 	  // Detailed Vintage 1970s/80s Travel Trailer + Raised "H E R B S" Wooden Planter Box
 	  // Parked perpendicular at the far front-right edge of the long stamped concrete driveway (z ≈ 28.0),
@@ -64070,16 +64515,63 @@ void main() {
 	    return g;
 	  }
 
+	  // Shed-alley real-world props from road_sheet_3.jpg (294s-312s): domed black trash bin outside gate, grey wheelbarrow inside gate, black lamp post by house wall!
+	  const domedBin = new Group();
+	  const dbBase = addShadow(new Mesh(new CylinderGeometry(0.24, 0.21, 0.68, 12), darkMetalMat));
+	  dbBase.position.y = 0.34;
+	  domedBin.add(dbBase);
+	  const dbTop = addShadow(new Mesh(new SphereGeometry(0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkMetalMat));
+	  dbTop.position.y = 0.68;
+	  domedBin.add(dbTop);
+	  domedBin.position.set(-6.15, 0.02, 13.95);
+	  exportRoot.add(domedBin);
+
+	  const wb = new Group();
+	  const wbMat = new MeshStandardMaterial({ color: 0x767c82, roughness: 0.72 });
+	  const wbTub = addShadow(new Mesh(new BoxGeometry(0.58, 0.28, 0.82), wbMat));
+	  wbTub.position.set(0, 0.44, 0);
+	  wb.add(wbTub);
+	  const wbWheel = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), darkMetalMat);
+	  wbWheel.rotation.z = Math.PI / 2;
+	  wbWheel.position.set(0, 0.16, 0.46);
+	  wb.add(wbWheel);
+	  for (const hx of [-0.22, 0.22]) {
+	    const handle = new Mesh(new BoxGeometry(0.04, 0.04, 0.7), woodPostMat);
+	    handle.position.set(hx, 0.42, -0.58);
+	    wb.add(handle);
+	    const leg = new Mesh(new BoxGeometry(0.04, 0.34, 0.04), darkMetalMat);
+	    leg.position.set(hx, 0.17, -0.25);
+	    wb.add(leg);
+	  }
+	  wb.position.set(-7.35, 0.02, 10.6);
+	  wb.rotation.y = 0.45;
+	  exportRoot.add(wb);
+
+	  const alleyLamp = new Group();
+	  const alPole = addShadow(new Mesh(new CylinderGeometry(0.035, 0.045, 1.55, 8), darkMetalMat));
+	  alPole.position.y = 0.78;
+	  alleyLamp.add(alPole);
+	  const alHead = new Mesh(new CylinderGeometry(0.14, 0.1, 0.24, 6), darkMetalMat);
+	  alHead.position.y = 1.62;
+	  alleyLamp.add(alHead);
+	  const alGlow = new Mesh(new SphereGeometry(0.07, 8, 8), stringBulbMat);
+	  alGlow.position.y = 1.6;
+	  alleyLamp.add(alGlow);
+	  alleyLamp.position.set(-5.3, 0.02, 4.2);
+	  exportRoot.add(alleyLamp);
+
 	  const redwoods = [
 	    { x: -8.6, z: -10.8, h: 27, r: 0.64, holds: true },
-	    { x: -10.8, z: -6.5, h: 25, r: 0.52 },
-	    { x: -11.6, z: -1.6, h: 28, r: 0.58 },
-	    { x: -11.4, z: 3.0, h: 24, r: 0.48 },
-	    { x: -10.4, z: 12.6, h: 25, r: 0.48 },
-	    { x: -20.8, z: 16.5, h: 28, r: 0.58 },
-	    { x: -22.2, z: 4.5, h: 27, r: 0.56 },
+	    { x: -10.2, z: -6.5, h: 25, r: 0.52 },
+	    { x: -10, z: -1.6, h: 28, r: 0.54 },
+	    { x: -9.8, z: 3.0, h: 24, r: 0.46 },
+	    { x: -8.9, z: 13.0, h: 25, r: 0.42 },
+	    // Twin giant redwoods right beside the Victorian neighbor house across the left uphill road (r_05_010s.jpg!)
+	    { x: -19.2, z: 13.6, h: 30, r: 0.66 },
+	    { x: -20.2, z: 11.1, h: 29, r: 0.62 },
+	    { x: -21.8, z: 3.2, h: 28, r: 0.58 },
 	    { x: -22.5, z: -5.5, h: 30, r: 0.66 },
-	    { x: -13.6, z: -15.5, h: 26, r: 0.52 },
+	    { x: -13.6, z: -16.5, h: 26, r: 0.52 },
 	    { x: -10.5, z: -19.5, h: 28, r: 0.58 },
 	    { x: -6.2, z: -20.8, h: 26, r: 0.54 },
 	    { x: -1.8, z: -21.5, h: 30, r: 0.62 },
@@ -64096,18 +64588,18 @@ void main() {
 	    { x: 18.5, z: 2.5, h: 30, r: 0.64 },
 	    { x: 18.0, z: -8, h: 27, r: 0.56 },
 	    { x: 21.5, z: 19.0, h: 27, r: 0.55 },
-	    // Twin giant redwoods & hillside forest across the curving mountain road (f_01_011s.jpg!)
+	    // Wooded hillside trees across the front bend of the road
 	    { x: -12.5, z: 39.2, h: 28, r: 0.58 },
-	    { x: 1.2, z: 38.8, h: 29, r: 0.62 },
-	    { x: 3.1, z: 39.2, h: 28, r: 0.58 },
+	    { x: 3.4, z: 39.4, h: 28, r: 0.58 },
 	    { x: 13.8, z: 37.8, h: 29, r: 0.6 },
 	  ];
 
 	  redwoods.forEach((t, idx) => {
 	    const rw = createCoastRedwood(t.h, t.r, idx + 1, !!t.holds);
 	    let ty = 0;
-	    if (t.z > 35.2) ty = (t.z - 35.2) * 0.28;
-	    else if (t.x < -10) ty = Math.min(4.4, (-10 - t.x) * 0.42);
+	    if (t.z > 34.8) ty = (t.z - 34.8) * 0.25;
+	    else if (t.x < -14) ty = getLeftRoadAtZ(t.z).y + (-14 - t.x) * 0.22;
+	    else if (t.x < -8.2 && t.z > -12) ty = Math.max(0, getLeftRoadAtZ(t.z).y * 0.45);
 	    else if (t.x > 10.0) ty = -(t.x - 9.4) * 0.2;
 	    rw.position.set(t.x, ty, t.z);
 	    exportRoot.add(rw);
@@ -64131,7 +64623,7 @@ void main() {
 
 	  const shrubPositions = [
 	    [-10.2, -8.5], [-10.2, -2.5], [9.8, -3.5], [9.9, -9.8],
-	    [-4.5, -18.8], [1.5, -19], [5.8, -18.6], [-10.2, 17.5],
+	    [-4.5, -18.8], [1.5, -19], [5.8, -18.6],
 	  ];
 	  shrubPositions.forEach(([sx, sz], i) => {
 	    const sh = createShrub({ radius: 0.85, height: 0.95, leafMats: shrubLeafMats, seed: 80 + i });
@@ -64142,22 +64634,6 @@ void main() {
 	  // =========================================================================
 	  // 11. WALKABLE ELEVATION (INCLUDING CURVING MOUNTAIN ROAD, FRONT DECK & STEPS!), ZONES & WAYPOINTS
 	  // =========================================================================
-	  function getRoadInfo(x, z) {
-	    let bestDistSq = Infinity;
-	    let bestY = 0;
-	    for (let i = 0; i < roadSamples.length; i++) {
-	      const s = roadSamples[i];
-	      const dx = x - s.x;
-	      const dz = z - s.z;
-	      const dSq = dx * dx + dz * dz;
-	      if (dSq < bestDistSq) {
-	        bestDistSq = dSq;
-	        bestY = s.y;
-	      }
-	    }
-	    return { dist: Math.sqrt(bestDistSq), y: bestY };
-	  }
-
 	  function getGroundHeight(x, z) {
 	    // Walkable Raised Front Entry Deck (x = 3.6..6.45, z = 3.9..7.35 -> y = 0.68m!)
 	    if (x >= fdMinX && x <= fdMaxX && z >= fdMinZ && z <= fdMaxZ) {
@@ -64180,7 +64656,7 @@ void main() {
 	    const rInfo = getRoadInfo(x, z);
 	    if (rInfo.dist <= roadHalfW + 0.8) {
 	      // Flat stamped concrete driveway apron stays level up to the road shoulder
-	      if (x >= -6.6 && x <= 3.8 && z >= 13.4 && z <= 31.2) return 0;
+	      if (x >= -6.6 && x <= 4.0 && z >= 13.4 && z <= 31.2) return 0;
 	      return rInfo.y;
 	    }
 	    return 0;
@@ -64196,8 +64672,8 @@ void main() {
 	  }
 
 	  function getZoneName(x, z) {
-	    if (getRoadInfo(x, z).dist <= roadHalfW + 0.6 && (x < -8 || z > 31.4)) {
-	      return x < -10 ? 'Uphill Mountain Road Overlook' : 'Neighborhood Mountain Road';
+	    if (getRoadInfo(x, z).dist <= roadHalfW + 0.6 && (x < -7.8 || z > 31.4)) {
+	      return x < -9.5 ? 'Uphill Mountain Road Overlook' : 'Neighborhood Mountain Road';
 	    }
 	    if (x >= 3.5 && x <= 9.6 && z >= 23.5) return 'Front Driveway — Trailer & Holiday Display';
 	    if (z > 13.4) return 'Front Driveway & Garage';
@@ -64251,15 +64727,15 @@ void main() {
 	    {
 	      label: 'Hillside Overlook',
 	      refImg: 'assets/refs/aerial.jpg',
-	      pos: [-14.7, 3.3, 9.2],
-	      lookAt: [-1.2, 2.6, 12.5],
+	      pos: [-12.5, 3.0, 8.8],
+	      lookAt: [1.5, 1.4, 22.0],
 	    },
 	    {
 	      label: 'Aerial Drone',
 	      refImg: 'assets/refs/aerial.jpg',
 	      mode: 'drone',
-	      target: [-0.4, 2.0, 12.2],
-	      radius: 39.0,
+	      target: [-1.2, 2.0, 13.2],
+	      radius: 40.5,
 	      theta: 0.72,
 	      phi: 0.74,
 	    },
