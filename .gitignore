@@ -1,0 +1,5 @@
+node_modules/
+assets/frames/
+dist/standalone.html
+.DS_Store
+*.log

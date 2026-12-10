@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Home Exterior Walkthrough</title>
+  <meta name="description" content="Interactive 3D architectural exterior walkthrough reconstructed from video." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23233427'/><path d='M6 16L16 7l10 9v10H6z' fill='%23adb8c9' stroke='%23f1f3f5' stroke-width='1.5'/><rect x='13' y='19' width='6' height='7' fill='%233b4254'/></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+
+  <div class="hud">
+    <div class="hud-top">
+      <header class="panel title-card">
+        <h1 id="home-title">3D Home Exterior Walkthrough</h1>
+        <div class="zone-label">
+          <span id="zone-name">Front Yard</span>
+          <span id="coords" class="coords">X 0.0 · Z 0.0</span>
+        </div>
+      </header>
+
+      <nav class="panel toolbar" aria-label="Walkthrough controls">
+        <div class="segmented" role="group" aria-label="Camera mode">
+          <button id="btn-walk" class="btn active" type="button">Walk</button>
+          <button id="btn-drone" class="btn" type="button">Drone</button>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <div class="segmented" role="group" aria-label="Time of day">
+          <button class="btn time-btn" data-time="morning" type="button">Morning</button>
+          <button class="btn time-btn active" data-time="midday" type="button">Midday</button>
+          <button class="btn time-btn" data-time="golden" type="button">Golden</button>
+          <button class="btn time-btn" data-time="dusk" type="button">Evening</button>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <button id="btn-lock" class="btn btn-outline" type="button" title="Engage first-person FPS mouse look (Esc to exit)">FPS Look</button>
+        <button id="btn-sound" class="btn btn-outline" type="button" title="Toggle forest ambience and footsteps">Sound: Off</button>
+        <button id="btn-ref" class="btn btn-outline" type="button" title="Compare with actual video frame">Video Ref</button>
+        <button id="btn-export-glb" class="btn btn-outline" type="button" title="Download 3D model (.glb)">Export 3D (.glb)</button>
+        <button id="btn-reset" class="btn btn-outline" type="button" title="Reset starting position">Reset</button>
+      </nav>
+    </div>
+
+    <aside id="ref-panel" class="panel ref-panel hidden" aria-label="Video reference comparison">
+      <div class="ref-header">
+        <span id="ref-caption">Video Reference</span>
+        <button id="btn-ref-close" class="ref-close" type="button" aria-label="Close reference">✕</button>
+      </div>
+      <img id="ref-img" src="assets/refs/front.jpg" alt="Reference frame from walkthrough video" />
+    </aside>
+
+    <div class="hud-bottom">
+      <div class="bottom-left">
+        <div id="waypoints" class="panel waypoints" role="group" aria-label="Quick viewpoints"></div>
+        <div class="panel controls-bar">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span>
+          <span><kbd>Shift</kbd> Sprint</span>
+          <span><kbd>Space</kbd> Jump</span>
+          <span><kbd>Drag</kbd> Look</span>
+          <span><kbd>Tab</kbd> Drone</span>
+          <span><kbd>1</kbd>–<kbd>9</kbd> Viewpoints</span>
+        </div>
+      </div>
+
+      <div class="panel mobile-pad" aria-label="Movement controls">
+        <div></div>
+        <button class="pad-btn" data-move="fwd" type="button">▲</button>
+        <div></div>
+        <button class="pad-btn" data-move="left" type="button">◀</button>
+        <button class="pad-btn" data-move="back" type="button">▼</button>
+        <button class="pad-btn" data-move="right" type="button">▶</button>
+      </div>
+
+      <aside class="panel minimap-card" aria-label="Lot minimap">
+        <canvas id="minimap"></canvas>
+        <span class="minimap-caption">Click map to walk there</span>
+      </aside>
+    </div>
+  </div>
+
+  <div id="intro-overlay" class="intro-overlay">
+    <div class="intro-card">
+      <h2 id="intro-title">Explore Your Home in 3D</h2>
+      <p>Walk freely around the entire exterior of your home in first person, switch to aerial drone view, or adjust the sun from morning to evening.</p>
+      <div class="intro-grid">
+        <div><strong>Move</strong>WASD or Arrow keys · Shift to sprint</div>
+        <div><strong>Look Around</strong>Click to lock cursor, or drag anywhere</div>
+        <div><strong>Aerial View</strong>Press Tab or click Drone to orbit</div>
+        <div><strong>Quick Jump</strong>Press 1–6 or click the minimap</div>
+      </div>
+      <button id="btn-start" class="btn-primary" type="button">Start Walking Around</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
