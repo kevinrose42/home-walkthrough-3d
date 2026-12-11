@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { computeSolarPosition } from './solar.js';
 
-// Real-world orientation from North-up satellite view:
-//   +X = North (~2° true bearing — front entry deck & stepping-stone path)
-//   +Z = East  (~92° true bearing — front garage & driveway)
-//   -X = South (~182° true bearing — left shed alley & mountain road)
-//   -Z = West  (~272° true bearing — backyard deck & play lawn)
-export const HOUSE_NORTH_BEARING_DEG = 2;
+// Real-world orientation measured from USGS 3DEP LiDAR 4-plane roof fit (2.5–3.5 cm RMSE):
+//   +X = North (+2.16° true bearing — front entry deck & stepping-stone path)
+//   +Z = East  (+92.16° true bearing — front garage & driveway)
+//   -X = South (+182.16° true bearing — left shed alley & mountain road)
+//   -Z = West  (+272.16° true bearing — backyard deck & play lawn)
+export const HOUSE_NORTH_BEARING_DEG = 2.16;
 
 // Legacy preset fallbacks (used when ?time=morning|midday|golden|dusk URL param is passed)
 export const TIME_PRESETS = {
@@ -206,21 +206,23 @@ export function createEnvironment(scene, renderer) {
   hemiLight.position.set(0, 40, 0);
   scene.add(hemiLight);
 
-  // Main Sun (or soft night Moon) DirectionalLight with tight frustum centered over house & yard
+  // Main Sun (or soft night Moon) DirectionalLight sized to capture shadows from 40–66 m LiDAR Coast Redwoods
+  const isCoarseMobile = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const shadowSize = isCoarseMobile ? 1024 : 1536;
   const sunLight = new THREE.DirectionalLight(0xfff8eb, 3.05);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 1024;
-  sunLight.shadow.mapSize.height = 1024;
+  sunLight.shadow.mapSize.width = shadowSize;
+  sunLight.shadow.mapSize.height = shadowSize;
   sunLight.shadow.camera.near = 6;
-  sunLight.shadow.camera.far = 105;
-  const d = 27;
+  sunLight.shadow.camera.far = 230;
+  const d = 46;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.028;
-  sunLight.target.position.set(0, 0, 4);
+  sunLight.shadow.bias = -0.00045;
+  sunLight.shadow.normalBias = 0.032;
+  sunLight.target.position.set(0, 4, 2);
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -240,7 +242,7 @@ export function createEnvironment(scene, renderer) {
     nightFactor: { value: 0.0 },
   };
 
-  const skyGeo = new THREE.SphereGeometry(190, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(240, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -380,7 +382,7 @@ export function createEnvironment(scene, renderer) {
       lightDir = lowSunDir.lerp(moonDir, moonBlend).normalize();
     }
 
-    sunLight.position.copy(sunLight.target.position).addScaledVector(lightDir, 48);
+    sunLight.position.copy(sunLight.target.position).addScaledVector(lightDir, 115);
     sunLight.color.copy(atm.sunColor);
     sunLight.intensity = atm.sunIntensity;
 
@@ -400,7 +402,7 @@ export function createEnvironment(scene, renderer) {
     skyUniforms.nightFactor.value = atm.nightFactor;
 
     scene.fog.color.copy(atm.fogColor);
-    scene.fog.density = atm.fogDensity;
+    scene.fog.density = atm.fogDensity * 0.82;
 
     renderer.toneMappingExposure = atm.exposure;
     rebuildEnvMap(forceEnv);

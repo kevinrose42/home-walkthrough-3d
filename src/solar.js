@@ -1,12 +1,12 @@
 /**
  * Real-world astronomical solar position & sunrise/noon/sunset calculator
- * for 120 Redwood Grove (Santa Cruz Mountains, CA: ~37.13°N, 122.09°W, America/Los_Angeles).
+ * for 120 Redwood Grove (Santa Cruz County, CA: 37.096858°N, 121.992753°W, America/Los_Angeles).
  *
  * Uses the USNO / NOAA low-precision solar ephemeris (~0.01° accuracy from 1950 to 2050).
  */
 
-export const SITE_LAT = 37.13;
-export const SITE_LON = -122.09; // West is negative
+export const SITE_LAT = 37.096858;
+export const SITE_LON = -121.992753; // West is negative
 export const SITE_TIMEZONE = 'America/Los_Angeles';
 
 const DEG2RAD = Math.PI / 180;

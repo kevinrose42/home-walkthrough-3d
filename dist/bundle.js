@@ -59696,13 +59696,13 @@ void main() {
 
 	/**
 	 * Real-world astronomical solar position & sunrise/noon/sunset calculator
-	 * for 120 Redwood Grove (Santa Cruz Mountains, CA: ~37.13°N, 122.09°W, America/Los_Angeles).
+	 * for 120 Redwood Grove (Santa Cruz County, CA: 37.096858°N, 121.992753°W, America/Los_Angeles).
 	 *
 	 * Uses the USNO / NOAA low-precision solar ephemeris (~0.01° accuracy from 1950 to 2050).
 	 */
 
-	const SITE_LAT = 37.13;
-	const SITE_LON = -122.09; // West is negative
+	const SITE_LAT = 37.096858;
+	const SITE_LON = -121.992753; // West is negative
 	const SITE_TIMEZONE = 'America/Los_Angeles';
 
 	const DEG2RAD = Math.PI / 180;
@@ -59879,12 +59879,12 @@ void main() {
 	  return `${months[(month - 1) % 12]} ${day}`;
 	}
 
-	// Real-world orientation from North-up satellite view:
-	//   +X = North (~2° true bearing — front entry deck & stepping-stone path)
-	//   +Z = East  (~92° true bearing — front garage & driveway)
-	//   -X = South (~182° true bearing — left shed alley & mountain road)
-	//   -Z = West  (~272° true bearing — backyard deck & play lawn)
-	const HOUSE_NORTH_BEARING_DEG = 2;
+	// Real-world orientation measured from USGS 3DEP LiDAR 4-plane roof fit (2.5–3.5 cm RMSE):
+	//   +X = North (+2.16° true bearing — front entry deck & stepping-stone path)
+	//   +Z = East  (+92.16° true bearing — front garage & driveway)
+	//   -X = South (+182.16° true bearing — left shed alley & mountain road)
+	//   -Z = West  (+272.16° true bearing — backyard deck & play lawn)
+	const HOUSE_NORTH_BEARING_DEG = 2.16;
 
 	// Legacy preset fallbacks (used when ?time=morning|midday|golden|dusk URL param is passed)
 	const TIME_PRESETS = {
@@ -60084,21 +60084,23 @@ void main() {
 	  hemiLight.position.set(0, 40, 0);
 	  scene.add(hemiLight);
 
-	  // Main Sun (or soft night Moon) DirectionalLight with tight frustum centered over house & yard
+	  // Main Sun (or soft night Moon) DirectionalLight sized to capture shadows from 40–66 m LiDAR Coast Redwoods
+	  const isCoarseMobile = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+	  const shadowSize = isCoarseMobile ? 1024 : 1536;
 	  const sunLight = new DirectionalLight(0xfff8eb, 3.05);
 	  sunLight.castShadow = true;
-	  sunLight.shadow.mapSize.width = 1024;
-	  sunLight.shadow.mapSize.height = 1024;
+	  sunLight.shadow.mapSize.width = shadowSize;
+	  sunLight.shadow.mapSize.height = shadowSize;
 	  sunLight.shadow.camera.near = 6;
-	  sunLight.shadow.camera.far = 105;
-	  const d = 27;
+	  sunLight.shadow.camera.far = 230;
+	  const d = 46;
 	  sunLight.shadow.camera.left = -d;
 	  sunLight.shadow.camera.right = d;
 	  sunLight.shadow.camera.top = d;
 	  sunLight.shadow.camera.bottom = -d;
-	  sunLight.shadow.bias = -5e-4;
-	  sunLight.shadow.normalBias = 0.028;
-	  sunLight.target.position.set(0, 0, 4);
+	  sunLight.shadow.bias = -45e-5;
+	  sunLight.shadow.normalBias = 0.032;
+	  sunLight.target.position.set(0, 4, 2);
 	  scene.add(sunLight);
 	  scene.add(sunLight.target);
 
@@ -60118,7 +60120,7 @@ void main() {
 	    nightFactor: { value: 0.0 },
 	  };
 
-	  const skyGeo = new SphereGeometry(190, 32, 20);
+	  const skyGeo = new SphereGeometry(240, 32, 20);
 	  const skyMat = new ShaderMaterial({
 	    side: BackSide,
 	    depthWrite: false,
@@ -60258,7 +60260,7 @@ void main() {
 	      lightDir = lowSunDir.lerp(moonDir, moonBlend).normalize();
 	    }
 
-	    sunLight.position.copy(sunLight.target.position).addScaledVector(lightDir, 48);
+	    sunLight.position.copy(sunLight.target.position).addScaledVector(lightDir, 115);
 	    sunLight.color.copy(atm.sunColor);
 	    sunLight.intensity = atm.sunIntensity;
 
@@ -60278,7 +60280,7 @@ void main() {
 	    skyUniforms.nightFactor.value = atm.nightFactor;
 
 	    scene.fog.color.copy(atm.fogColor);
-	    scene.fog.density = atm.fogDensity;
+	    scene.fog.density = atm.fogDensity * 0.82;
 
 	    renderer.toneMappingExposure = atm.exposure;
 	    rebuildEnvMap(forceEnv);
@@ -60511,6 +60513,661 @@ void main() {
 
 	    ctx.restore();
 	  }
+	}
+
+	/**
+	 * Merges a set of geometries into a single instance. All geometries must have compatible attributes.
+	 *
+	 * @param {Array<BufferGeometry>} geometries - The geometries to merge.
+	 * @param {boolean} [useGroups=false] - Whether to use groups or not.
+	 * @return {?BufferGeometry} The merged geometry. Returns `null` if the merge does not succeed.
+	 */
+	function mergeGeometries( geometries, useGroups = false ) {
+
+		const isIndexed = geometries[ 0 ].index !== null;
+
+		const attributesUsed = new Set( Object.keys( geometries[ 0 ].attributes ) );
+		const morphAttributesUsed = new Set( Object.keys( geometries[ 0 ].morphAttributes ) );
+
+		const attributes = {};
+		const morphAttributes = {};
+
+		const morphTargetsRelative = geometries[ 0 ].morphTargetsRelative;
+
+		const mergedGeometry = new BufferGeometry();
+		mergedGeometry.morphTargetsRelative = morphTargetsRelative;
+
+		let offset = 0;
+
+		for ( let i = 0; i < geometries.length; ++ i ) {
+
+			const geometry = geometries[ i ];
+			let attributesCount = 0;
+			let morphAttributesCount = 0;
+
+			// ensure that all geometries are indexed, or none
+
+			if ( isIndexed !== ( geometry.index !== null ) ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. All geometries must have compatible attributes; make sure index attribute exists among all geometries, or in none of them.' );
+				return null;
+
+			}
+
+			// gather attributes, exit early if they're different
+
+			for ( const name in geometry.attributes ) {
+
+				if ( ! attributesUsed.has( name ) ) {
+
+					console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. All geometries must have compatible attributes; make sure "' + name + '" attribute exists among all geometries, or in none of them.' );
+					return null;
+
+				}
+
+				if ( attributes[ name ] === undefined ) attributes[ name ] = [];
+
+				attributes[ name ].push( geometry.attributes[ name ] );
+
+				attributesCount ++;
+
+			}
+
+			// ensure geometries have the same number of attributes
+
+			if ( attributesCount !== attributesUsed.size ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. Make sure all geometries have the same number of attributes.' );
+				return null;
+
+			}
+
+			// gather morph attributes, exit early if they're different
+
+			if ( morphTargetsRelative !== geometry.morphTargetsRelative ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. .morphTargetsRelative must be consistent throughout all geometries.' );
+				return null;
+
+			}
+
+			for ( const name in geometry.morphAttributes ) {
+
+				if ( ! morphAttributesUsed.has( name ) ) {
+
+					console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '.  .morphAttributes must be consistent throughout all geometries.' );
+					return null;
+
+				}
+
+				if ( geometry.morphAttributes[ name ].length !== geometries[ 0 ].morphAttributes[ name ].length ) {
+
+					console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. All geometries must have the same number of morph targets for the "' + name + '" morph attribute.' );
+					return null;
+
+				}
+
+				if ( morphAttributes[ name ] === undefined ) morphAttributes[ name ] = [];
+
+				morphAttributes[ name ].push( geometry.morphAttributes[ name ] );
+
+				morphAttributesCount ++;
+
+			}
+
+			// ensure geometries have the same number of morph attributes
+
+			if ( morphAttributesCount !== morphAttributesUsed.size ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. Make sure all geometries have the same number of morph attributes.' );
+				return null;
+
+			}
+
+			if ( useGroups ) {
+
+				let count;
+
+				if ( isIndexed ) {
+
+					count = geometry.index.count;
+
+				} else if ( geometry.attributes.position !== undefined ) {
+
+					count = geometry.attributes.position.count;
+
+				} else {
+
+					console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index ' + i + '. The geometry must have either an index or a position attribute' );
+					return null;
+
+				}
+
+				mergedGeometry.addGroup( offset, count, i );
+
+				offset += count;
+
+			}
+
+		}
+
+		// merge indices
+
+		if ( isIndexed ) {
+
+			let indexOffset = 0;
+			const mergedIndex = [];
+
+			for ( let i = 0; i < geometries.length; ++ i ) {
+
+				const index = geometries[ i ].index;
+
+				for ( let j = 0; j < index.count; ++ j ) {
+
+					mergedIndex.push( index.getX( j ) + indexOffset );
+
+				}
+
+				indexOffset += geometries[ i ].attributes.position.count;
+
+			}
+
+			mergedGeometry.setIndex( mergedIndex );
+
+		}
+
+		// merge attributes
+
+		for ( const name in attributes ) {
+
+			const mergedAttribute = mergeAttributes( attributes[ name ] );
+
+			if ( ! mergedAttribute ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the ' + name + ' attribute.' );
+				return null;
+
+			}
+
+			mergedGeometry.setAttribute( name, mergedAttribute );
+
+		}
+
+		// merge morph attributes
+
+		for ( const name in morphAttributes ) {
+
+			const numMorphTargets = morphAttributes[ name ][ 0 ].length;
+			if ( numMorphTargets === 0 ) continue;
+
+			mergedGeometry.morphAttributes = mergedGeometry.morphAttributes || {};
+			mergedGeometry.morphAttributes[ name ] = [];
+
+			for ( let i = 0; i < numMorphTargets; ++ i ) {
+
+				const morphAttributesToMerge = [];
+
+				for ( let j = 0; j < morphAttributes[ name ].length; ++ j ) {
+
+					morphAttributesToMerge.push( morphAttributes[ name ][ j ][ i ] );
+
+				}
+
+				const mergedMorphAttribute = mergeAttributes( morphAttributesToMerge );
+
+				if ( ! mergedMorphAttribute ) {
+
+					console.error( 'THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the ' + name + ' morphAttribute.' );
+					return null;
+
+				}
+
+				mergedGeometry.morphAttributes[ name ].push( mergedMorphAttribute );
+
+			}
+
+		}
+
+		return mergedGeometry;
+
+	}
+
+	/**
+	 * Merges a set of attributes into a single instance. All attributes must have compatible properties and types.
+	 * Instances of {@link InterleavedBufferAttribute} are not supported.
+	 *
+	 * @param {Array<BufferAttribute>} attributes - The attributes to merge.
+	 * @return {?BufferAttribute} The merged attribute. Returns `null` if the merge does not succeed.
+	 */
+	function mergeAttributes( attributes ) {
+
+		let TypedArray;
+		let itemSize;
+		let normalized;
+		let gpuType = -1;
+		let arrayLength = 0;
+
+		for ( let i = 0; i < attributes.length; ++ i ) {
+
+			const attribute = attributes[ i ];
+
+			if ( TypedArray === undefined ) TypedArray = attribute.array.constructor;
+			if ( TypedArray !== attribute.array.constructor ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.array must be of consistent array types across matching attributes.' );
+				return null;
+
+			}
+
+			if ( itemSize === undefined ) itemSize = attribute.itemSize;
+			if ( itemSize !== attribute.itemSize ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.itemSize must be consistent across matching attributes.' );
+				return null;
+
+			}
+
+			if ( normalized === undefined ) normalized = attribute.normalized;
+			if ( normalized !== attribute.normalized ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.normalized must be consistent across matching attributes.' );
+				return null;
+
+			}
+
+			if ( gpuType === -1 ) gpuType = attribute.gpuType;
+			if ( gpuType !== attribute.gpuType ) {
+
+				console.error( 'THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.gpuType must be consistent across matching attributes.' );
+				return null;
+
+			}
+
+			arrayLength += attribute.count * itemSize;
+
+		}
+
+		const array = new TypedArray( arrayLength );
+		const result = new BufferAttribute( array, itemSize, normalized );
+		let offset = 0;
+
+		for ( let i = 0; i < attributes.length; ++ i ) {
+
+			const attribute = attributes[ i ];
+			if ( attribute.isInterleavedBufferAttribute ) {
+
+				const tupleOffset = offset / itemSize;
+				for ( let j = 0, l = attribute.count; j < l; j ++ ) {
+
+					for ( let c = 0; c < itemSize; c ++ ) {
+
+						const value = attribute.getComponent( j, c );
+						result.setComponent( j + tupleOffset, c, value );
+
+					}
+
+				}
+
+			} else {
+
+				array.set( attribute.array, offset );
+
+			}
+
+			offset += attribute.count * itemSize;
+
+		}
+
+		if ( gpuType !== undefined ) {
+
+			result.gpuType = gpuType;
+
+		}
+
+		return result;
+
+	}
+
+	/**
+	 * Surveyed USGS 3DEP Airborne LiDAR dataset for 120 Redwood Grove
+	 * Source: CA_SantaCruzCounty_2020 (QL1+, 43.2 pts/m², flown 2020-04-14)
+	 * Cross-checked against Santa Cruz County 2025 7.6 cm aerial orthoimagery
+	 * (4 trees overhanging/south of the roof in April 2020 were cleared before 2025).
+	 *
+	 * World Coordinate System (1 unit = 1 meter, origin on 2-story roof ridge):
+	 *   +X = House North (+2.16° true compass bearing)
+	 *   +Z = House East  (+92.16° true compass bearing)
+	 *   +Y = Elevation relative to stamped concrete driveway (258.16 m NAVD88)
+	 */
+
+	const LIDAR_META = {
+	  "pointDensityPtsM2": 43.2};
+
+	const LIDAR_SOLAR_ANALYSIS = {
+	  "south_garage": {
+	    "label": "Garage South",
+	    "tiltDeg": 17.3,
+	    "aspectDeg": 182.9,
+	    "annualAccessPct": 25.6,
+	    "avgSunHrs": 1.76,
+	    "summerHrs": 4.72,
+	    "winterHrs": 0.0,
+	    "estKwhPerKwYr": 363,
+	    "unshadedKwhPerKwYr": 1414,
+	    "monthly": [
+	      {
+	        "m": "Jan",
+	        "hrs": 0.0,
+	        "pct": 2.3
+	      },
+	      {
+	        "m": "Feb",
+	        "hrs": 0.0,
+	        "pct": 2.6
+	      },
+	      {
+	        "m": "Mar",
+	        "hrs": 0.1,
+	        "pct": 4.1
+	      },
+	      {
+	        "m": "Apr",
+	        "hrs": 1.69,
+	        "pct": 20.2
+	      },
+	      {
+	        "m": "May",
+	        "hrs": 4.98,
+	        "pct": 53.3
+	      },
+	      {
+	        "m": "Jun",
+	        "hrs": 5.45,
+	        "pct": 56.8
+	      },
+	      {
+	        "m": "Jul",
+	        "hrs": 5.33,
+	        "pct": 56.4
+	      },
+	      {
+	        "m": "Aug",
+	        "hrs": 3.13,
+	        "pct": 34.6
+	      },
+	      {
+	        "m": "Sep",
+	        "hrs": 0.33,
+	        "pct": 6.5
+	      },
+	      {
+	        "m": "Oct",
+	        "hrs": 0.01,
+	        "pct": 2.8
+	      },
+	      {
+	        "m": "Nov",
+	        "hrs": 0.0,
+	        "pct": 2.4
+	      },
+	      {
+	        "m": "Dec",
+	        "hrs": 0.0,
+	        "pct": 2.3
+	      }
+	    ]
+	  },
+	  "north_garage": {
+	    "label": "Garage North",
+	    "tiltDeg": 17.5,
+	    "aspectDeg": 1.2,
+	    "annualAccessPct": 35.5,
+	    "avgSunHrs": 2.09,
+	    "summerHrs": 5.09,
+	    "winterHrs": 0.0,
+	    "estKwhPerKwYr": 358,
+	    "unshadedKwhPerKwYr": 1010,
+	    "monthly": [
+	      {
+	        "m": "Jan",
+	        "hrs": 0.0,
+	        "pct": 7.2
+	      },
+	      {
+	        "m": "Feb",
+	        "hrs": 0.01,
+	        "pct": 5.6
+	      },
+	      {
+	        "m": "Mar",
+	        "hrs": 0.32,
+	        "pct": 8.2
+	      },
+	      {
+	        "m": "Apr",
+	        "hrs": 3.23,
+	        "pct": 35.9
+	      },
+	      {
+	        "m": "May",
+	        "hrs": 5.13,
+	        "pct": 51.5
+	      },
+	      {
+	        "m": "Jun",
+	        "hrs": 5.47,
+	        "pct": 53.0
+	      },
+	      {
+	        "m": "Jul",
+	        "hrs": 5.26,
+	        "pct": 51.8
+	      },
+	      {
+	        "m": "Aug",
+	        "hrs": 4.5,
+	        "pct": 46.9
+	      },
+	      {
+	        "m": "Sep",
+	        "hrs": 0.97,
+	        "pct": 14.6
+	      },
+	      {
+	        "m": "Oct",
+	        "hrs": 0.05,
+	        "pct": 5.8
+	      },
+	      {
+	        "m": "Nov",
+	        "hrs": 0.0,
+	        "pct": 6.6
+	      },
+	      {
+	        "m": "Dec",
+	        "hrs": 0.0,
+	        "pct": 8.0
+	      }
+	    ]
+	  },
+	  "east_2story": {
+	    "label": "2-Story East",
+	    "tiltDeg": 18.2,
+	    "aspectDeg": 91.2,
+	    "annualAccessPct": 32.5,
+	    "avgSunHrs": 1.96,
+	    "summerHrs": 4.62,
+	    "winterHrs": 0.0,
+	    "estKwhPerKwYr": 398,
+	    "unshadedKwhPerKwYr": 1223,
+	    "monthly": [
+	      {
+	        "m": "Jan",
+	        "hrs": 0.0,
+	        "pct": 3.5
+	      },
+	      {
+	        "m": "Feb",
+	        "hrs": 0.0,
+	        "pct": 3.5
+	      },
+	      {
+	        "m": "Mar",
+	        "hrs": 0.29,
+	        "pct": 7.1
+	      },
+	      {
+	        "m": "Apr",
+	        "hrs": 3.44,
+	        "pct": 41.4
+	      },
+	      {
+	        "m": "May",
+	        "hrs": 4.68,
+	        "pct": 53.0
+	      },
+	      {
+	        "m": "Jun",
+	        "hrs": 4.77,
+	        "pct": 52.7
+	      },
+	      {
+	        "m": "Jul",
+	        "hrs": 4.75,
+	        "pct": 53.0
+	      },
+	      {
+	        "m": "Aug",
+	        "hrs": 4.28,
+	        "pct": 49.9
+	      },
+	      {
+	        "m": "Sep",
+	        "hrs": 1.13,
+	        "pct": 16.8
+	      },
+	      {
+	        "m": "Oct",
+	        "hrs": 0.01,
+	        "pct": 3.7
+	      },
+	      {
+	        "m": "Nov",
+	        "hrs": 0.0,
+	        "pct": 3.5
+	      },
+	      {
+	        "m": "Dec",
+	        "hrs": 0.0,
+	        "pct": 3.5
+	      }
+	    ]
+	  },
+	  "west_2story": {
+	    "label": "2-Story West",
+	    "tiltDeg": 18.0,
+	    "aspectDeg": 273.5,
+	    "annualAccessPct": 19.9,
+	    "avgSunHrs": 1.67,
+	    "summerHrs": 3.98,
+	    "winterHrs": 0.0,
+	    "estKwhPerKwYr": 240,
+	    "unshadedKwhPerKwYr": 1207,
+	    "monthly": [
+	      {
+	        "m": "Jan",
+	        "hrs": 0.0,
+	        "pct": 3.6
+	      },
+	      {
+	        "m": "Feb",
+	        "hrs": 0.0,
+	        "pct": 3.6
+	      },
+	      {
+	        "m": "Mar",
+	        "hrs": 0.19,
+	        "pct": 4.7
+	      },
+	      {
+	        "m": "Apr",
+	        "hrs": 2.91,
+	        "pct": 22.3
+	      },
+	      {
+	        "m": "May",
+	        "hrs": 4.05,
+	        "pct": 31.8
+	      },
+	      {
+	        "m": "Jun",
+	        "hrs": 4.09,
+	        "pct": 33.8
+	      },
+	      {
+	        "m": "Jul",
+	        "hrs": 4.07,
+	        "pct": 32.7
+	      },
+	      {
+	        "m": "Aug",
+	        "hrs": 3.7,
+	        "pct": 28.4
+	      },
+	      {
+	        "m": "Sep",
+	        "hrs": 0.9,
+	        "pct": 8.9
+	      },
+	      {
+	        "m": "Oct",
+	        "hrs": 0.0,
+	        "pct": 3.6
+	      },
+	      {
+	        "m": "Nov",
+	        "hrs": 0.0,
+	        "pct": 3.6
+	      },
+	      {
+	        "m": "Dec",
+	        "hrs": 0.0,
+	        "pct": 3.6
+	      }
+	    ]
+	  }
+	};
+
+	// 125 real standing Coast Redwoods & conifers within 95 m of the house:
+	// Each tuple: [x, baseY, z, height, crownRadius, trunkRadius] (meters, sorted nearest-first)
+	const LIDAR_TREES = [[-15.17, 4.24, -4.42, 40.0, 7.6, 0.65], [16.83, -3.65, -5.13, 39.5, 7.4, 0.64], [16.2, -4.78, 17.91, 55.0, 7.7, 0.84], [-12.16, 1.48, -17.54, 60.4, 8.2, 0.91], [-24.13, 5.68, 9.93, 48.0, 8.2, 0.75], [20.52, -5.45, -13.27, 44.7, 7.8, 0.71], [6.12, -2.6, -23.74, 44.3, 7.7, 0.7], [-29.39, 6.19, 3.13, 47.1, 8.1, 0.74], [16.59, -5.23, 28.41, 40.2, 7.6, 0.65], [15.05, -4.71, -25.57, 46.0, 8.2, 0.72], [-22.77, 2.67, -20.14, 51.0, 8.2, 0.79], [-27.08, 3.02, -14.97, 50.7, 8.2, 0.78], [7.35, 0.13, 35.26, 43.5, 6.4, 0.69], [-17.81, 4.88, 31.71, 43.7, 7.3, 0.69], [-33.13, 8.32, 10.27, 45.1, 8.1, 0.71], [31.65, -7.68, 16.33, 66.2, 8.0, 0.99], [-12.14, 3.49, -30.05, 46.6, 7.6, 0.73], [36.0, -6.65, -0.85, 41.4, 6.8, 0.66], [15.83, -6.1, -31.61, 48.2, 8.2, 0.75], [2.68, -2.13, -35.11, 53.8, 8.2, 0.82], [12.99, -3.69, 39.05, 56.5, 7.1, 0.86], [-8.34, 0.13, 43.86, 18.4, 5.5, 0.38], [-13.46, 5.31, -38.51, 40.8, 7.8, 0.66], [-33.97, 5.15, -25.22, 26.8, 7.6, 0.47], [-21.86, 7.35, -35.69, 36.9, 7.2, 0.61], [42.62, -7.69, -11.1, 22.3, 7.3, 0.41], [-34.14, 7.15, -29.72, 22.7, 7.9, 0.42], [14.83, -5.37, -44.58, 55.6, 8.0, 0.85], [49.41, -9.65, 9.65, 13.3, 3.2, 0.38], [28.55, -6.37, -39.09, 62.3, 7.8, 0.93], [-47.14, 5.39, -16.22, 37.4, 8.2, 0.61], [-31.91, 8.7, -36.81, 21.9, 7.9, 0.41], [-1.84, 0.17, -48.95, 28.0, 7.9, 0.49], [38.77, -7.89, -33.48, 55.5, 8.1, 0.85], [33.22, -8.53, 44.79, 66.1, 7.5, 0.98], [33.03, -7.11, -39.76, 60.8, 8.2, 0.92], [19.09, -5.54, 54.83, 24.0, 7.0, 0.44], [45.36, -10.67, 34.82, 69.9, 8.2, 1.03], [-46.13, 7.98, -29.27, 59.5, 7.9, 0.9], [11.71, -3.76, 58.11, 17.9, 7.2, 0.38], [38.76, -9.21, 45.58, 63.9, 8.2, 0.96], [-57.91, 10.5, 3.2, 36.8, 7.3, 0.6], [-57.72, 11.58, 8.2, 36.2, 7.1, 0.6], [-53.75, 8.38, -18.97, 43.3, 8.2, 0.69], [-56.92, 9.82, -10.34, 58.0, 7.7, 0.88], [-14.6, 5.02, -55.48, 43.9, 7.8, 0.7], [56.16, -12.05, 29.41, 57.2, 8.2, 0.87], [45.75, -9.86, 45.32, 67.0, 7.9, 1.0], [21.41, -6.25, -55.84, 59.0, 8.2, 0.89], [-39.28, 9.31, -46.54, 22.4, 6.3, 0.42], [32.72, -7.82, 57.82, 44.6, 7.6, 0.7], [-14.52, 2.39, 65.61, 39.9, 6.0, 0.64], [-64.54, 11.45, -0.05, 38.6, 8.0, 0.63], [1.58, -0.8, 68.0, 50.6, 6.8, 0.78], [-62.18, 9.85, -17.15, 54.0, 8.2, 0.83], [-51.45, 10.88, -37.57, 47.0, 8.2, 0.74], [-4.85, 0.7, -62.35, 41.4, 8.1, 0.66], [27.37, -6.89, -57.06, 58.0, 8.1, 0.88], [-58.78, 13.21, 33.26, 15.8, 6.0, 0.38], [-65.95, 10.66, -11, 49.6, 7.9, 0.77], [-48.64, 9.29, 49.89, 37.5, 8.0, 0.61], [-67.92, 14.35, 3.08, 38.5, 8.2, 0.63], [42.23, -8.75, 57.96, 56.8, 8.2, 0.86], [-67.21, 15.63, 22.07, 41.0, 8.2, 0.66], [70.39, -11.36, 8.86, 57.9, 8.2, 0.88], [-57.48, 11.54, -38.34, 48.7, 8.2, 0.76], [-14.51, 4.58, -66.49, 53.3, 7.2, 0.82], [-50.31, 10.77, -47.12, 45.5, 7.2, 0.72], [67.17, -13.58, 29.5, 52.4, 7.9, 0.81], [-50.95, 10.1, 54.98, 41.3, 7.4, 0.66], [48.22, -8.76, 57.73, 58.6, 7.9, 0.89], [-67.06, 10.45, -26.97, 28.4, 8.2, 0.49], [-59.79, 12.76, 46.3, 48.9, 7.4, 0.76], [13.39, -2.99, 76.06, 49.9, 8.1, 0.77], [-40.54, 7.3, 65.59, 26.1, 6.5, 0.46], [74.78, -14.57, 5.69, 54.9, 8.1, 0.84], [4.8, -2.3, -71.72, 39.4, 7.5, 0.64], [59.39, -9.99, 48.8, 32.1, 7.4, 0.54], [-74.85, 18.64, 18.35, 44.3, 8.2, 0.7], [-73.07, 17.41, 25.79, 43.2, 8.1, 0.69], [23.86, -7.43, -70.44, 40.8, 7.5, 0.66], [32.8, -6.81, 73.33, 66.2, 7.9, 0.99], [-77.53, 13.79, 0.44, 46.0, 8.2, 0.72], [43.11, -7.25, 67.93, 60.8, 8.2, 0.91], [74.55, -16.11, 26.22, 56.0, 8.0, 0.85], [-67.97, 13.17, -37.95, 47.3, 7.6, 0.74], [-63.26, 12.49, -45.63, 36.0, 7.8, 0.59], [-0.4, -0.9, -77.03, 33.4, 7.6, 0.56], [-75.44, 12.28, -23.65, 29.2, 8.2, 0.5], [62.08, -10.23, 53.71, 33.6, 7.0, 0.56], [49.12, -6.19, 68.21, 64.7, 8.2, 0.97], [73.82, -15.07, -32.8, 55.7, 7.4, 0.85], [26.09, -5.93, 81.09, 60.9, 8.2, 0.92], [-80.58, 12.09, -13.95, 49.6, 8.1, 0.77], [70.56, -16.54, -39.68, 58.3, 7.9, 0.88], [-17.45, 4.4, -77.88, 33.4, 5.1, 0.56], [14.71, -4.91, 84.52, 56.1, 8.2, 0.85], [-13.81, 1.33, 84.59, 40.7, 7.8, 0.65], [-37.07, 7.62, 77.97, 32.6, 8.0, 0.55], [-84.12, 13.94, -1.81, 46.0, 8.2, 0.72], [20.53, -7.24, -79.32, 39.8, 8.0, 0.64], [-26.85, 5.8, 83.59, 48.5, 7.9, 0.76], [-62.14, 12.14, -55.68, 31.0, 6.6, 0.53], [-53.9, 11.26, 69.6, 53.9, 8.2, 0.83], [-9.64, 0.24, 88.94, 36.8, 7.8, 0.6], [85.11, -13.58, -12.21, 21.0, 7.6, 0.4], [86.56, -18.96, -0.26, 41.5, 7.4, 0.66], [35.68, -4.03, 83.22, 72.0, 8.2, 1.05], [77.25, -12.9, 44.63, 16.7, 3.8, 0.38], [26.32, -5.2, 87.08, 60.2, 8.2, 0.91], [8.94, -2.16, 90.74, 52.2, 8.0, 0.8], [-54.54, 9.71, -66.47, 35.1, 6.6, 0.58], [-61.33, 11.64, -60.71, 25.5, 7.1, 0.46], [51.44, -10.95, -68.98, 15.9, 6.1, 0.38], [-20.61, 3.58, 89.86, 45.6, 7.9, 0.72], [0.74, -2.75, -86.58, 52.5, 8.1, 0.81], [-89.87, 18.57, 4.91, 48.6, 7.8, 0.76], [28.41, -8.65, -82.62, 47.8, 7.5, 0.75], [-43.42, 9.04, 82.21, 20.7, 7.4, 0.39], [-84.7, 21.85, 35.74, 48.6, 6.9, 0.76], [-29.13, 5.8, 89.68, 50.3, 8.2, 0.78], [-81.6, 15.08, -40.93, 42.7, 6.0, 0.68], [66.73, -17.59, -61.55, 59.6, 8.1, 0.9], [68.55, -9.04, 65.97, 20.3, 7.5, 0.39], [0.16, -1.11, 96.58, 46.0, 8.2, 0.72]];
+
+	// Surveyed bare-earth DEM grid covering [-92m .. +92m] at 4.0m resolution (47x47)
+	const LIDAR_DEM = {
+	  ext: 92.0,
+	  step: 4.0,
+	  n: 47,
+	  values: [17.3, 17.8, 17.9, 18.1, 19.0, 19.1, 19.0, 19.0, 19.0, 19.1, 19.2, 19.3, 19.4, 19.2, 19.1, 17.1, 15.3, 13.9, 13.7, 13.4, 13.3, 13.2, 13.3, 16.1, 19.2, 21.1, 22.3, 22.2, 22.2, 21.9, 21.8, 22.4, 22.8, 23.5, 23.7, 22.9, 22.7, 22.3, 21.4, 20.7, 21.1, 21.5, 21.9, 22.2, 22.6, 22.0, 20.8, 15.4, 16.1, 16.2, 16.2, 17.9, 18.8, 18.9, 18.9, 18.8, 18.8, 18.7, 18.7, 18.0, 16.0, 15.2, 14.6, 14.1, 13.8, 13.5, 13.2, 13.0, 12.9, 13.5, 14.2, 17.7, 19.1, 20.7, 21.7, 21.3, 21.5, 21.6, 21.8, 22.5, 22.7, 22.7, 22.1, 21.0, 19.9, 20.0, 20.4, 20.9, 21.3, 21.7, 21.5, 21.4, 21.0, 20.1, 13.8, 14.9, 14.8, 15.0, 15.6, 16.6, 17.8, 18.7, 18.7, 18.5, 18.1, 17.3, 16.6, 15.4, 14.4, 14.1, 14.0, 14.0, 13.0, 12.5, 12.5, 12.4, 13.0, 14.9, 15.5, 17.6, 19.1, 20.7, 21.0, 21.1, 21.4, 21.6, 21.8, 21.7, 21.3, 20.3, 18.7, 19.2, 19.6, 20.0, 20.5, 19.4, 18.9, 18.9, 19.9, 19.7, 18.3, 12.3, 13.8, 13.6, 13.8, 14.2, 14.6, 15.4, 16.6, 16.6, 16.2, 16.5, 16.2, 15.5, 14.0, 14.0, 14.1, 14.3, 14.1, 12.1, 11.8, 12.1, 12.0, 12.0, 14.1, 15.9, 16.7, 18.2, 19.4, 20.0, 20.8, 21.1, 20.5, 20.4, 19.9, 18.8, 18.0, 18.5, 18.9, 19.2, 19.2, 19.0, 18.6, 18.2, 17.7, 17.3, 17.0, 16.6, 11.3, 11.4, 12.5, 12.8, 12.9, 13.1, 13.7, 14.2, 14.3, 14.5, 14.4, 14.0, 13.4, 13.7, 13.9, 14.3, 13.5, 12.6, 11.7, 11.3, 11.8, 11.7, 11.6, 13.6, 15.9, 17.1, 17.8, 18.8, 19.2, 19.3, 19.0, 18.6, 18.5, 17.0, 17.3, 17.7, 18.0, 17.3, 17.5, 17.3, 17.3, 17.1, 17.2, 17.1, 16.6, 16.1, 15.7, 10.8, 10.8, 11.0, 11.0, 11.4, 11.7, 11.9, 12.4, 12.6, 12.3, 12.6, 12.9, 13.2, 13.5, 13.9, 12.9, 12.2, 11.1, 10.7, 10.8, 11.4, 11.3, 11.3, 12.6, 15.2, 16.3, 16.9, 17.4, 17.2, 17.0, 17.1, 16.9, 15.9, 16.4, 16.9, 17.2, 16.5, 15.8, 15.5, 15.4, 15.8, 16.0, 16.0, 15.8, 15.8, 15.2, 14.8, 10.8, 10.9, 10.9, 11.1, 11.1, 11.3, 11.4, 11.6, 11.9, 12.2, 12.5, 12.8, 13.2, 13.6, 12.7, 11.9, 10.9, 10.1, 10.6, 10.6, 10.8, 10.9, 10.9, 12.4, 14.7, 15.5, 15.7, 15.9, 15.9, 15.8, 15.3, 15.0, 15.6, 16.0, 16.4, 15.4, 14.6, 14.5, 14.6, 14.3, 14.4, 13.7, 13.5, 13.2, 13.4, 13.6, 13.7, 10.7, 10.8, 10.8, 10.9, 11.1, 11.2, 11.4, 11.6, 11.9, 12.3, 12.3, 12.6, 12.4, 12.3, 11.9, 11.3, 10.2, 9.4, 10.2, 10.2, 10.6, 10.6, 10.6, 11.7, 14.1, 14.7, 14.9, 15.0, 14.3, 13.7, 14.3, 14.8, 15.3, 14.5, 14.4, 13.7, 13.3, 13.2, 12.9, 13.0, 13.0, 12.9, 12.9, 13.1, 13.0, 12.9, 12.9, 9.5, 9.9, 9.4, 9.5, 10.3, 10.2, 10.7, 11.1, 11.2, 11.6, 12.2, 12.2, 11.8, 11.8, 11.6, 10.5, 9.4, 9.2, 9.8, 9.5, 10.6, 10.2, 10.2, 10.2, 12.9, 13.6, 13.1, 12.5, 12.8, 13.4, 13.9, 14.0, 13.3, 12.9, 12.9, 12.4, 12.4, 12.2, 12.2, 12.3, 12.4, 12.4, 12.5, 12.6, 12.9, 12.9, 12.8, 8.8, 8.8, 8.8, 8.8, 9.2, 9.4, 9.9, 9.9, 10.3, 10.9, 11.6, 11.6, 11.3, 11.4, 11.3, 10.1, 9.0, 8.7, 9.2, 9.0, 9.3, 9.8, 9.9, 9.9, 10.2, 10.7, 11.3, 11.9, 12.5, 13.0, 13.3, 12.5, 11.8, 11.4, 11.4, 11.1, 11.1, 11.0, 10.9, 11.6, 11.9, 11.9, 11.6, 11.6, 11.7, 12.7, 12.7, 8.3, 8.2, 8.1, 8.2, 8.5, 8.9, 9.0, 9.4, 9.8, 10.4, 10.9, 11.1, 11.0, 11.0, 10.5, 9.5, 8.3, 7.9, 7.8, 7.5, 9.0, 9.3, 9.5, 9.7, 10.1, 10.5, 11.0, 11.6, 12.1, 12.1, 11.9, 11.3, 11.0, 10.6, 10.4, 10.4, 10.0, 10.2, 9.8, 10.5, 10.8, 10.9, 10.6, 10.4, 10.1, 9.9, 9.7, 7.6, 7.6, 7.3, 7.3, 7.6, 7.9, 8.2, 8.6, 9.0, 9.6, 10.0, 10.4, 10.5, 10.7, 10.6, 9.1, 7.6, 5.5, 5.1, 6.2, 8.3, 8.9, 9.1, 9.4, 9.7, 10.0, 10.5, 11.0, 11.1, 11.1, 11.0, 10.3, 9.6, 9.4, 9.4, 9.2, 9.1, 9.2, 8.8, 9.6, 9.6, 10.0, 9.9, 9.8, 9.8, 9.8, 9.6, 7.1, 7.0, 6.7, 6.9, 6.9, 7.0, 7.1, 7.9, 8.3, 8.6, 9.1, 9.9, 10.1, 10.0, 10.0, 8.7, 7.4, 4.8, 4.5, 4.8, 6.7, 7.8, 8.7, 8.9, 9.0, 9.8, 10.3, 10.3, 10.3, 9.8, 9.5, 9.1, 8.4, 8.0, 7.5, 6.6, 6.3, 6.2, 6.1, 8.2, 8.7, 8.9, 9.1, 9.2, 9.4, 9.1, 9.0, 6.3, 6.3, 6.3, 6.7, 7.0, 6.9, 6.9, 7.0, 7.6, 7.7, 8.5, 9.3, 9.6, 9.7, 9.5, 8.2, 7.1, 5.0, 3.8, 4.1, 6.1, 8.1, 8.1, 8.2, 8.4, 9.2, 9.5, 9.4, 9.1, 8.7, 8.4, 7.3, 6.6, 6.4, 6.4, 6.4, 6.3, 6.3, 6.3, 6.2, 7.7, 7.8, 8.1, 8.3, 8.3, 8.1, 7.7, 6.0, 6.1, 6.2, 6.2, 7.0, 6.8, 6.9, 6.9, 6.9, 7.0, 7.8, 8.7, 9.1, 9.4, 9.1, 7.8, 6.4, 4.5, 4.0, 4.1, 5.2, 7.6, 7.6, 7.4, 8.0, 8.4, 8.8, 8.7, 8.1, 7.5, 7.0, 6.6, 6.6, 6.5, 6.5, 6.4, 6.5, 6.5, 6.2, 6.0, 6.5, 7.0, 7.3, 7.5, 7.5, 7.4, 7.0, 5.6, 6.1, 6.1, 6.1, 6.2, 6.3, 6.5, 6.7, 6.7, 6.8, 7.1, 8.2, 8.6, 8.8, 8.7, 7.3, 6.1, 4.2, 3.1, 3.7, 4.0, 6.3, 7.0, 6.8, 7.3, 7.9, 8.0, 8.0, 7.6, 7.2, 6.8, 6.6, 6.6, 6.5, 6.5, 6.5, 6.5, 6.2, 5.9, 5.9, 5.9, 6.3, 6.6, 6.8, 6.9, 6.8, 6.2, 4.8, 5.3, 5.8, 6.0, 6.1, 6.3, 6.3, 6.6, 6.6, 6.7, 6.9, 7.4, 8.0, 8.2, 8.2, 7.0, 5.8, 3.8, 3.0, 3.2, 4.5, 5.1, 6.6, 6.2, 5.8, 6.4, 7.0, 7.1, 6.8, 6.6, 6.5, 6.4, 6.1, 5.9, 5.8, 6.4, 6.2, 5.5, 5.1, 4.9, 5.2, 5.3, 5.7, 6.1, 6.3, 5.7, 5.2, 4.3, 4.6, 5.1, 5.8, 6.0, 6.0, 6.2, 6.4, 6.5, 6.6, 6.8, 7.0, 7.7, 7.8, 7.5, 6.5, 5.7, 3.2, 2.6, 2.4, 3.5, 3.5, 6.2, 5.8, 5.3, 5.3, 6.1, 6.4, 6.3, 6.3, 6.3, 5.9, 5.6, 5.3, 4.4, 4.3, 4.5, 4.5, 4.4, 4.3, 4.4, 4.5, 4.7, 4.9, 4.8, 4.6, 4.0, 3.7, 4.1, 4.6, 4.7, 5.0, 5.5, 5.7, 6.4, 6.4, 6.6, 6.6, 6.8, 7.0, 7.1, 7.2, 6.4, 4.7, 3.0, 2.5, 2.0, 2.4, 3.1, 4.9, 5.7, 5.1, 4.6, 4.2, 4.5, 4.8, 5.1, 5.6, 5.4, 5.1, 4.9, 4.6, 4.6, 4.2, 4.1, 4.1, 3.9, 3.9, 3.9, 3.8, 3.9, 3.9, 3.7, 3.1, 3.1, 3.6, 3.8, 4.0, 4.5, 4.8, 5.0, 5.2, 5.3, 5.4, 5.7, 5.7, 5.9, 6.3, 6.2, 5.3, 3.9, 2.6, 1.5, 1.6, 2.1, 2.3, 4.4, 5.2, 5.1, 4.5, 4.0, 3.6, 3.2, 2.8, 3.2, 3.4, 4.3, 4.5, 4.2, 4.2, 4.0, 3.9, 3.6, 3.1, 3.3, 3.0, 2.8, 2.8, 2.9, 3.0, 2.0, 1.9, 2.6, 3.1, 3.1, 3.4, 3.3, 3.4, 3.6, 3.6, 4.0, 4.6, 4.5, 4.6, 4.7, 4.7, 4.1, 2.5, 1.4, 1.2, 1.6, 1.5, 2.5, 3.8, 4.2, 4.3, 3.8, 3.7, 3.4, 2.9, 2.5, 2.1, 1.7, 1.4, 1.8, 3.2, 3.2, 3.2, 3.2, 2.2, 1.7, 1.8, 1.8, 1.4, 1.5, 1.2, 1.4, 1.0, 0.6, 0.8, 0.9, 1.6, 2.1, 2.2, 1.9, 2.4, 2.3, 2.3, 2.7, 2.8, 3.0, 3.0, 2.8, 2.0, 0.8, -0.5, 0.7, 0.9, 1.2, 2.0, 2.4, 2.8, 2.3, 2.2, 2.2, 2.7, 2.5, 2.7, 2.1, 1.4, 1.0, 0.5, 0.1, 0.7, 1.5, 1.4, 1.1, 0.8, 0.8, 0.7, 0.5, 0.5, 0.3, 0.0, 0.1, -0.8, -0.3, -0, 0.4, 0.9, 1.0, 0.8, 0.5, 0.7, 0.8, 1.0, 1.2, 1.4, 1.0, 0.9, 0.2, -0.6, -1.4, -0.4, -0.1, 0.2, -0.1, -0.4, -0.3, 0.1, -0, -0.2, -0.2, -0.1, 0.2, 0.9, 0.8, 0.5, 0.2, -0.3, -0.9, -1.2, -0.2, 0.0, -0.2, -0.1, -0.1, -0.1, 0.0, -0, -0.1, -0.2, -3.2, -2.2, -2.4, -2.1, -0.3, -0.4, -0.7, -0.5, -0.6, -0.8, -0.5, -0.5, -0.7, -1, -0.6, -1.4, -2.4, -1.4, -0.8, -0.7, -0.5, -0.3, -0.5, -0.4, 0.0, -0.2, -0.2, -0.2, -0.2, -0.1, 0.1, 0.3, 0.4, 0.6, -0.3, -1.2, -1.7, -2.1, -2.4, -1, -0.6, -0.6, -0.6, -0.4, -0.3, -0.3, -0.2, -5.9, -5, -4.3, -4.5, -2, -1.9, -1.7, -1.9, -2.2, -2.4, -2.2, -2.5, -2.8, -2.6, -2.6, -3.1, -3.3, -2.4, -1.6, -1.2, -0.8, -0.7, -0.7, -0.7, -0.6, -0.3, -0.2, -0.2, -0.2, -0.1, 0.1, 0.3, 0.4, 0.5, 0.1, -0.9, -2.2, -2.6, -3, -2.9, -1.5, -1.4, -1.1, -0.8, -0.6, -0.6, -0.9, -7.1, -7, -7, -6.9, -5.9, -4.5, -6.2, -3.4, -3.9, -4.2, -4.1, -4.2, -4.3, -4.1, -3.7, -4.6, -3.7, -2.7, -2.7, -2.5, -2, -1.4, -1.2, -0.8, -0.7, -0.7, -0.9, -0.5, -0.6, -1.1, -1, -0.9, -0.2, -0, -0.5, -0.8, -1.5, -3.2, -3.5, -3.8, -3.5, -2.6, -1.8, -1.1, -1.2, -2.2, -1.9, -7.1, -7, -7, -6.9, -6.9, -6.9, -6.8, -6.8, -6, -5.7, -5.5, -5.3, -4.9, -4.6, -6, -5.5, -5, -3.8, -3.2, -2.9, -3, -2.8, -2.6, -2.1, -2.3, -2.4, -3, -3, -3.1, -2.9, -3, -3.2, -3.6, -2.1, -2.6, -1.9, -1.7, -2.8, -4.2, -4.3, -4.5, -3.8, -2.8, -2, -3.9, -2.4, -2.2, -6.9, -6.9, -6.8, -6.9, -6.9, -6.8, -6.8, -6.8, -6.8, -6.8, -6.7, -6.7, -6, -5.9, -7.5, -6.1, -5.1, -3.4, -3.3, -3.3, -3.3, -3.5, -3.5, -3.4, -3.6, -4.1, -4.4, -4.5, -4.9, -5.3, -4.8, -5.1, -5.6, -4.9, -4.7, -4.2, -3.2, -3.6, -5, -4.9, -4.9, -4.8, -3.8, -5.4, -5, -3.2, -2.6, -7.1, -7.1, -7.1, -7.1, -7, -6.9, -6.8, -6.6, -6.6, -6.3, -6.6, -6.6, -6.6, -6.6, -6.6, -6.4, -6.3, -5.5, -5.7, -5.3, -4, -4.2, -5.1, -4.4, -4.8, -5.5, -6, -6.1, -6.1, -6, -5.9, -5.9, -5.8, -5.8, -5.8, -5.7, -5.6, -5.6, -5.5, -5.4, -5.3, -5.3, -5.2, -5.2, -5.2, -5.1, -5, -7.5, -7.4, -7.5, -7.5, -7.6, -7.5, -7.2, -6.9, -6.6, -6.5, -6.4, -6.4, -6.4, -6.4, -6.5, -6.4, -6.4, -6.3, -6.3, -6.3, -6.3, -6.2, -6.2, -6.2, -6.1, -6.1, -6.1, -6.1, -6.1, -6, -5.9, -5.9, -5.9, -5.8, -5.8, -5.7, -5.6, -5.6, -5.6, -5.5, -5.5, -5.4, -5.4, -5.3, -5.3, -5.2, -5.2, -9.4, -9.1, -8.5, -8.1, -7.8, -7.8, -7.9, -7.5, -7.4, -6.9, -6.8, -6.8, -6.9, -6.3, -6.3, -6.3, -6.3, -6.2, -6.2, -6.1, -6.1, -6.1, -6.1, -6.1, -6, -6.1, -6.1, -6.1, -6.1, -6.2, -6, -6, -6.2, -5.9, -5.8, -5.7, -5.7, -5.5, -5.7, -5.5, -5.3, -5.2, -5.4, -6, -4.6, -4.3, -4.1, -10.3, -10, -9.8, -9.4, -9.1, -8.7, -8.2, -8, -7.7, -7.7, -7.4, -7.4, -7.3, -6.9, -6.5, -6.8, -6.8, -6.6, -6.5, -6.3, -6.4, -6.4, -6.3, -6.1, -7.1, -8, -8.3, -7.7, -7.8, -8.1, -8.3, -8.7, -8.9, -8.6, -7.9, -7.5, -7.6, -7.5, -7.8, -7.4, -7.2, -7, -6.6, -5.6, -4.6, -4.1, -4, -10.7, -10.2, -10.1, -9.9, -9.7, -9.4, -9.1, -8.7, -8.3, -8.2, -8.2, -7.9, -7.7, -7.5, -7.4, -7.3, -7.3, -7.1, -6.8, -6.6, -7, -6.4, -6.7, -6.7, -8, -8.7, -9.1, -9.1, -9.5, -9.6, -9.6, -9.7, -9.6, -9.4, -9.1, -8.9, -8.6, -8.2, -8.4, -8, -7.7, -6.9, -6.1, -5.2, -4.1, -4.3, -4.6, -10.9, -10.7, -10.4, -10.1, -9.9, -9.8, -9.6, -9.3, -9, -8.8, -8.4, -7.5, -7.8, -7.8, -8, -7.9, -7.8, -7.4, -7.2, -7.8, -7.6, -6.7, -7, -7.2, -8.3, -8.7, -9.3, -9.6, -9.6, -9.7, -9.7, -9.7, -9.7, -9.7, -9.4, -9.3, -9.1, -8.7, -8.6, -8.1, -7.7, -6.9, -5.7, -4.6, -4.6, -4.8, -5, -11.2, -11, -11, -10.8, -10.7, -10.5, -10.3, -10, -9.6, -9.2, -8.4, -7.8, -7.8, -7.9, -8.5, -8, -7.9, -7.8, -7.4, -7.7, -7.6, -7.2, -7.4, -7.7, -8.3, -9, -9.5, -9.6, -9.8, -10, -10, -10, -10, -10.1, -9.7, -9.7, -9.9, -9.2, -8.8, -7.8, -7.1, -7, -6.1, -5.7, -5.7, -5.7, -5.9, -11.6, -11.5, -11.4, -11.4, -11.2, -11.1, -10.6, -10.3, -10.1, -9.6, -9.3, -9.4, -9.1, -9, -9.1, -9.6, -7.9, -7.8, -7.3, -7.3, -7.8, -7.6, -7.7, -8, -8.7, -9.4, -9.7, -9.8, -10, -10.2, -10.2, -10.4, -11, -10.8, -10.2, -10.1, -9.6, -9.2, -8.2, -6.6, -6.3, -5.9, -5.9, -5.9, -6, -6, -6, -12.1, -11.4, -11.4, -11.4, -11.4, -11.1, -11, -11, -10.4, -10, -9.9, -10.1, -10.1, -9.8, -9.7, -9.6, -9.1, -8.7, -7.9, -7.5, -8, -7.9, -8.1, -8.3, -9.2, -9.9, -9.9, -9.9, -10, -10.1, -10.5, -10.8, -12, -11.3, -10.4, -9.9, -9.2, -8.5, -8.1, -7.7, -6.3, -6.3, -6.6, -6.5, -6.3, -6, -6, -12.5, -12.1, -11.8, -11.6, -11.8, -11.8, -11.5, -11.3, -12.4, -12.2, -11.4, -11.3, -10.7, -10.2, -9.9, -9.5, -9.1, -9, -8.3, -8.4, -8.4, -8.4, -8.5, -8.8, -9.6, -10.2, -10.3, -10.2, -10.3, -10.8, -11.8, -12.3, -11.9, -11, -10.2, -9.8, -9, -9.1, -8.9, -8.4, -7.7, -7.5, -7.1, -6.8, -6.6, -6.2, -5.9, -13.4, -13.4, -13.2, -12.9, -12.6, -12, -11.9, -13.1, -13.5, -13.5, -12.9, -12.1, -11.2, -10.4, -10, -9.7, -9.2, -9.1, -8.8, -8.8, -8.7, -8.8, -8.8, -9.1, -9.7, -10.7, -10.7, -11.1, -11.5, -12.7, -13, -13, -12.2, -11.6, -10.6, -10.1, -9.8, -9.8, -9.4, -8.8, -8.3, -7.8, -7.6, -7.1, -7.1, -5.6, -5.6, -14.5, -14, -13.7, -13.3, -12.5, -12.8, -13.3, -15.3, -15.5, -13.1, -12.6, -12.1, -11.1, -10.3, -10, -10, -10, -9.5, -9.2, -9, -9.1, -8.9, -8.9, -9.4, -9.8, -10.9, -11.9, -13.3, -12.9, -13.4, -13.6, -13.1, -12.5, -12, -11.4, -10.8, -10.4, -10, -9.5, -9, -8.5, -8, -7.6, -7.3, -7, -6.2, -6, -14.9, -14.6, -14.2, -14.2, -14.2, -16.7, -17.6, -18.7, -17.2, -16.8, -16.2, -16, -14.9, -12.1, -11, -10.2, -10.2, -10, -9.7, -9.4, -9.4, -8.6, -9.3, -9.5, -10, -11, -12.2, -14.4, -13.6, -14.7, -14.1, -13.2, -12.6, -12.1, -11.4, -11, -10.8, -10.3, -9.7, -9.2, -8.5, -8.1, -7.7, -7.2, -6.9, -6.5, -6.1, -16.6, -15.4, -16.5, -19, -20.2, -20.7, -20.7, -20.5, -20.3, -19.8, -19.4, -19.2, -18.8, -17.6, -15.1, -11.8, -10.4, -10.3, -10.3, -10, -9.8, -8.8, -9.8, -10.1, -11.8, -12.5, -14.9, -16, -15.9, -16, -14.8, -13.9, -13.1, -12.4, -11.8, -11.4, -11, -10.8, -10.2, -9.5, -8.9, -8.3, -7.8, -7.2, -6.7, -6.4, -6.1, -18.4, -20.2, -20.7, -20.5, -20.2, -20, -20, -20.3, -20.4, -20.5, -20.1, -19.8, -20, -19.3, -19.7, -16.8, -12.7, -11.9, -11.3, -10.6, -9.9, -9.6, -11.1, -12.4, -14.6, -17, -17, -16.8, -17.4, -16.7, -15.5, -15.1, -14, -13.3, -12.6, -12, -11.5, -10.9, -10.6, -9.9, -9, -8.7, -8.2, -7.7, -7.1, -6.6, -6.4, -20.5, -20.7, -20.1, -19.4, -18.5, -18.5, -18.4, -18.1, -19.4, -20.2, -20.2, -20.5, -20.3, -20.2, -20.4, -20.1, -18, -15.7, -13.3, -12.1, -11, -11.7, -14.8, -16.2, -17, -17.5, -17.3, -17.8, -17.5, -16.7, -16.5, -16, -15.4, -14.5, -13.6, -12.8, -12, -11.6, -11.1, -10.5, -9.8, -9.3, -9, -8.4, -7.9, -7.3, -7, -20.9, -20.4, -19.1, -18.6, -18.1, -18.2, -17.9, -17.7, -17.6, -17.5, -20.2, -20.5, -20.4, -20.4, -20.2, -20.2, -20.4, -17.3, -16.1, -13.8, -13, -13.9, -17, -17.9, -18.9, -19.3, -18, -17.6, -17.2, -17, -16.7, -16.4, -16.1, -15.6, -14.6, -13.6, -12.7, -12.2, -11.6, -11.4, -10.5, -9.9, -9.8, -9.5, -9, -8.6, -8.2, -19.7, -18.1, -17.8, -17.8, -17.7, -17.4, -17.3, -17.3, -17, -16.6, -17.4, -19.1, -19.1, -18, -18.4, -19.9, -20.4, -18, -17.2, -15.5, -14.4, -16, -18.9, -19.1, -19.6, -19.6, -19, -18.4, -17.3, -17.3, -16.8, -16.6, -16.5, -16, -15.7, -14.6, -13.8, -13.1, -12.5, -12.3, -11.6, -10.7, -10.2, -10.4, -10.2, -10.3, -12.9, -17.2, -17, -16.7, -16.6, -16.3, -16.2, -16.6, -16.3, -16.3, -16.1, -16.4, -17.4, -17.2, -17, -17.8, -20, -20, -19.5, -17, -16.4, -15.6, -18.8, -19.5, -19.6, -19.2, -18.8, -19.5, -19.5, -18.7, -17.7, -16.7, -16.6, -16.4, -16.4, -15.9, -15.5, -14.6, -14.2, -13.8, -13.3, -12.4, -12.2, -12, -12, -12.2, -14.2, -16.5],
+	};
+
+	/**
+	 * Bilinear sample of surveyed USGS 3DEP bare-earth elevation (meters relative to driveway).
+	 */
+	function sampleLidarDem(x, z) {
+	  const { ext, step, n, values } = LIDAR_DEM;
+	  const fx = (x + ext) / step;
+	  const fz = (z + ext) / step;
+	  const ix0 = Math.max(0, Math.min(n - 2, Math.floor(fx)));
+	  const iz0 = Math.max(0, Math.min(n - 2, Math.floor(fz)));
+	  const tx = Math.max(0, Math.min(1, fx - ix0));
+	  const tz = Math.max(0, Math.min(1, fz - iz0));
+	  const v00 = values[ix0 * n + iz0];
+	  const v01 = values[ix0 * n + iz0 + 1];
+	  const v10 = values[(ix0 + 1) * n + iz0];
+	  const v11 = values[(ix0 + 1) * n + iz0 + 1];
+	  const a = v00 + (v01 - v00) * tz;
+	  const b = v10 + (v11 - v10) * tz;
+	  return a + (b - a) * tx;
 	}
 
 	/**
@@ -62937,7 +63594,7 @@ void main() {
 	  const ridgeTex = createMountainRidgeTexture();
 	  ridgeTex.repeat.set(3, 1);
 	  const ridgeCylinder = new Mesh(
-	    new CylinderGeometry(86, 86, 40, 48, 1, true),
+	    new CylinderGeometry(126, 126, 68, 48, 1, true),
 	    new MeshBasicMaterial({
 	      map: ridgeTex,
 	      transparent: true,
@@ -62946,7 +63603,7 @@ void main() {
 	      fog: true,
 	    })
 	  );
-	  ridgeCylinder.position.y = 14;
+	  ridgeCylinder.position.y = 22;
 	  scene.add(ridgeCylinder);
 
 	  // =========================================================================
@@ -63040,14 +63697,9 @@ void main() {
 	    return best;
 	  }
 
-	  // Hillside-carved ground terrain matching the flat house/driveway pad, the exact curving road grade,
-	  // the uphill left (-X) slope supporting the Victorian neighbor house, and the right (+X) redwood ravine!
-	  const groundGeo = new PlaneGeometry(180, 180, 96, 96);
-	  groundGeo.rotateX(-Math.PI / 2);
-	  const gPos = groundGeo.attributes.position;
-	  for (let i = 0; i < gPos.count; i++) {
-	    const x = gPos.getX(i);
-	    const z = gPos.getZ(i);
+	  // Unified hillside height function: preserves the exact flat house/driveway/patio pad & carved roadbed
+	  // inside the walked lot, then blends smoothly into real USGS 3DEP bare-earth LiDAR topography outside!
+	  function computeSceneGroundY(x, z) {
 	    let y = -0.04;
 
 	    // Right (+X) redwood ravine drops smoothly down
@@ -63083,6 +63735,17 @@ void main() {
 	      y = Math.max(y, -0.04 + dz * 0.26);
 	    }
 
+	    // Outside the inner walked lot & neighboring house pads, blend smoothly into real USGS 3DEP LiDAR DEM!
+	    const outX = Math.max(0, -19.5 - x, x - 13.5);
+	    const outZ = Math.max(0, -21 - z, z - 38.0);
+	    const outDist = Math.hypot(outX, outZ);
+	    if (outDist > 0) {
+	      const tDem = MathUtils.clamp(outDist / 12.0, 0, 1);
+	      const smoothDem = tDem * tDem * (3 - 2 * tDem);
+	      const lidarY = sampleLidarDem(x, z);
+	      y = y * (1 - smoothDem) + lidarY * smoothDem;
+	    }
+
 	    // Carve roadbed cleanly along the entire curving road so terrain hugs the asphalt with zero gaps or z-fighting!
 	    const ri = getRoadInfo(x, z);
 	    if (ri.dist < roadHalfW + 2.8) {
@@ -63092,7 +63755,16 @@ void main() {
 	      y = y * (1 - smoothB) + targetRoadGround * smoothB;
 	    }
 
-	    gPos.setY(i, y);
+	    return y;
+	  }
+
+	  // Hillside-carved ground terrain matching the flat house/driveway pad, the exact curving road grade,
+	  // and surveyed USGS 3DEP Santa Cruz Mountain hillside & ravine topography!
+	  const groundGeo = new PlaneGeometry(224, 224, 112, 112);
+	  groundGeo.rotateX(-Math.PI / 2);
+	  const gPos = groundGeo.attributes.position;
+	  for (let i = 0; i < gPos.count; i++) {
+	    gPos.setY(i, computeSceneGroundY(gPos.getX(i), gPos.getZ(i)));
 	  }
 	  groundGeo.computeVertexNormals();
 	  exportRoot.add(addShadow(new Mesh(groundGeo, forestFloorMat), false, true));
@@ -63845,11 +64517,12 @@ void main() {
 	  exportRoot.add(houseGroup);
 
 	  // Main 2-story footprint: x = -5.6 .. +6.4 (width 12.0m, centered at x = +0.4), z = -3.9 .. +3.9
+	  // Roof height & pitch calibrated to USGS 3DEP LiDAR (~3.9:12 pitch, 7.6m ridge above 2-story pad)
 	  const mainW = 12.0;
 	  const mainCx = 0.4;
 	  const mainD = 7.8;
-	  const mainH = 6.3;
-	  const mainRise = 1.82;
+	  const mainH = 6.14;
+	  const mainRise = 1.44;
 	  const mainMinX = mainCx - mainW / 2; // -5.6
 	  const mainMaxX = mainCx + mainW / 2; // +6.4
 
@@ -63980,7 +64653,7 @@ void main() {
 	  const ovW = 2.86;    // x = +3.54 .. +6.40
 	  const ovCx = 4.97;
 	  const ovD = 1.12;    // projects forward from z = +3.90 to z = +5.02
-	  const ovH = 3.0;     // y = 3.30 .. 6.30
+	  const ovH = mainH - 3.3;
 	  const overhangBox = createWorldTiledBox(ovW, ovH, ovD, sidingMat, 2.35, 2.35);
 	  overhangBox.position.set(ovCx, 3.3 + ovH / 2, mainD / 2 + ovD / 2);
 	  houseGroup.add(overhangBox);
@@ -63997,11 +64670,11 @@ void main() {
 	  }
 	  // Roof extension covering the cantilevered overhang
 	  const ovRoof = createWorldTiledBox(ovW + 0.55, 0.14, ovD + 0.58, roofMat, 1.85, 1.85);
-	  ovRoof.position.set(ovCx + 0.12, 6.26, mainD / 2 + ovD / 2 + 0.12);
+	  ovRoof.position.set(ovCx + 0.12, mainH - 0.04, mainD / 2 + ovD / 2 + 0.12);
 	  ovRoof.rotation.x = 0.22;
 	  houseGroup.add(ovRoof);
 	  const ovFascia = addShadow(new Mesh(new BoxGeometry(ovW + 0.6, 0.18, 0.06), trimMat));
-	  ovFascia.position.set(ovCx + 0.12, 6.1, mainD / 2 + ovD + 0.4);
+	  ovFascia.position.set(ovCx + 0.12, mainH - 0.2, mainD / 2 + ovD + 0.4);
 	  houseGroup.add(ovFascia);
 
 	  // Flush Black Entry Ceiling Lantern mounted under the cantilevered overhang (fe_20_260s.jpg!)
@@ -64527,10 +65200,11 @@ void main() {
 	  exportRoot.add(frontWing);
 
 	  // Single-story wing: x = -4.8 .. +3.6 (width 8.4m, center x = -0.6), z = +3.9 .. +13.4 (9.5m long)
+	  // Calibrated to USGS 3DEP LiDAR 17.4° (3.8:12) roof pitch
 	  const garW = 8.4;
 	  const garCx = -0.6;
 	  const garH = 2.86;
-	  const garRise = 1.44;
+	  const garRise = 1.31;
 	  const wingZStart = 3.9;
 	  const wingZEnd = 13.4;
 	  const wingLen = wingZEnd - wingZStart; // 9.5m
@@ -64941,7 +65615,7 @@ void main() {
 	  // Twin Symmetrical Rectangular Skylight Domes straddling the front wing roof ridge (matching satellite view & interior porch skylight!)
 	  const skylightGlassMat = new MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 });
 	  const skylightSpecs = [
-	    { x: garCx - 1.9, y: garH + 0.88, z: 6.4, rz: porchSlopeAngle },
+	    { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * (garRise / (garW / 2)) + 0.14, z: 6.4, rz: porchSlopeAngle },
 	    { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
 	  ];
 	  for (const sk of skylightSpecs) {
@@ -66595,81 +67269,8 @@ void main() {
 	  exportRoot.add(cordReel);
 
 	  // =========================================================================
-	  // 10. FEATHERY COAST REDWOOD FOREST & SWORD FERNS
+	  // 10. USGS 3DEP LIDAR-SURVEYED COAST REDWOOD FOREST (125 REAL TREES, 3 DRAW CALLS)
 	  // =========================================================================
-	  function createCoastRedwood(height = 25, trunkRadius = 0.48, seed = 1, hasClimbingHolds = false) {
-	    const g = new Group();
-	    let s = (seed * 7919 + 104729) % 233280;
-	    const rand = () => {
-	      s = (s * 9301 + 49297) % 233280;
-	      return s / 233280;
-	    };
-
-	    const trunk = addShadow(new Mesh(
-	      new CylinderGeometry(trunkRadius * 0.24, trunkRadius * 1.05, height * 0.94, 10),
-	      redwoodBarkMat
-	    ));
-	    trunk.position.y = height * 0.47;
-	    g.add(trunk);
-
-	    const rootFlare = addShadow(new Mesh(
-	      new CylinderGeometry(trunkRadius * 0.98, trunkRadius * 1.48, 4.6, 10),
-	      redwoodBarkMat
-	    ));
-	    rootFlare.position.y = -0.1;
-	    g.add(rootFlare);
-
-	    if (hasClimbingHolds) {
-	      const holdColors = [0xd9483b, 0x3b7dd9, 0xe3b838, 0x45a858];
-	      for (let h = 0; h < 12; h++) {
-	        const ang = (h * 1.15) % (Math.PI * 2);
-	        const hy = 0.95 + h * 0.34;
-	        const hold = new Mesh(
-	          new DodecahedronGeometry(0.095, 0),
-	          new MeshStandardMaterial({ color: holdColors[h % holdColors.length], roughness: 0.7 })
-	        );
-	        hold.position.set(Math.cos(ang) * (trunkRadius * 1.04), hy, Math.sin(ang) * (trunkRadius * 1.04));
-	        g.add(hold);
-	      }
-	    }
-
-	    // Lush 11-tier overlapping drooping California Coast Redwood bough whorls (f_04_038s.jpg!)
-	    const startY = height * 0.27;
-	    const tiers = 11;
-	    for (let i = 0; i < tiers; i++) {
-	      const t = i / (tiers - 1);
-	      const y = startY + t * (height * 0.69);
-	      const boughSpan = (6.8 + rand() * 1.8) * (1.14 - t * 0.72);
-	      const frondGeo = new PlaneGeometry(boughSpan, boughSpan);
-	      const baseAz = rand() * Math.PI * 2;
-
-	      // 3 organically drooping radial frond cards staggered around the trunk for soft needle silhouettes from every angle
-	      for (let k = 0; k < 3; k++) {
-	        const az = baseAz + k * ((Math.PI * 2) / 3) + (rand() - 0.5) * 0.35;
-	        const droop = 0.22 + rand() * 0.28 + (k === 2 ? 0.16 : 0);
-	        const pivot = new Group();
-	        pivot.position.set((rand() - 0.5) * 0.45, y - k * 0.34, (rand() - 0.5) * 0.45);
-	        pivot.rotation.y = az;
-
-	        const card = new Mesh(frondGeo, redwoodFrondMat);
-	        card.rotation.x = -Math.PI / 2 + droop;
-	        card.rotation.z = rand() * Math.PI * 2;
-	        pivot.add(card);
-	        g.add(pivot);
-	      }
-	    }
-
-	    // Tapered crossed conifer crown spire at top of redwood
-	    for (let c = 0; c < 2; c++) {
-	      const topCard = new Mesh(new PlaneGeometry(3.2, 4.4), redwoodFrondMat);
-	      topCard.position.y = height * 0.96;
-	      topCard.rotation.y = c * (Math.PI / 2) + rand() * 0.5;
-	      g.add(topCard);
-	    }
-
-	    return g;
-	  }
-
 	  // Shed-alley real-world props from road_sheet_3.jpg (294s-312s): domed black trash bin outside gate, grey wheelbarrow inside gate, black lamp post by house wall!
 	  const domedBin = new Group();
 	  const dbBase = addShadow(new Mesh(new CylinderGeometry(0.24, 0.21, 0.68, 12), darkMetalMat));
@@ -66749,65 +67350,152 @@ void main() {
 	  alleyLamp.position.set(-5.3, 0.02, 4.2);
 	  exportRoot.add(alleyLamp);
 
-	  const redwoods = [
-	    { x: -8.6, z: -10.8, h: 27, r: 0.64, holds: true },
-	    { x: -10.2, z: -6.5, h: 25, r: 0.52 },
-	    { x: -10, z: -1.6, h: 28, r: 0.54 },
-	    { x: -9.8, z: 3.0, h: 24, r: 0.46 },
-	    { x: -8.9, z: 13.0, h: 25, r: 0.42 },
-	    // Twin giant redwoods right beside the Victorian neighbor house across the left uphill road (r_05_010s.jpg!)
-	    { x: -19.2, z: 13.6, h: 30, r: 0.66 },
-	    { x: -20.2, z: 11.1, h: 29, r: 0.62 },
-	    { x: -21.8, z: 3.2, h: 28, r: 0.58 },
-	    { x: -22.5, z: -5.5, h: 30, r: 0.66 },
-	    { x: -13.6, z: -16.5, h: 26, r: 0.52 },
-	    { x: -10.5, z: -19.5, h: 28, r: 0.58 },
-	    { x: -6.2, z: -20.8, h: 26, r: 0.54 },
-	    { x: -1.8, z: -21.5, h: 30, r: 0.62 },
-	    { x: 2.8, z: -20.4, h: 27, r: 0.56 },
-	    { x: 7.4, z: -19.2, h: 29, r: 0.6 },
-	    { x: -3.5, z: -26, h: 31, r: 0.65 },
-	    { x: 4.5, z: -26.5, h: 28, r: 0.58 },
-	    { x: 13.5, z: -22, h: 29, r: 0.58 },
-	    { x: 10.6, z: -12.5, h: 26, r: 0.55 },
-	    { x: 11.0, z: -6.2, h: 28, r: 0.6 },
-	    { x: 11.8, z: -0.2, h: 25, r: 0.5 },
-	    { x: 13.2, z: 6.2, h: 26, r: 0.54 },
-	    { x: 18.0, z: 12.0, h: 28, r: 0.58 },
-	    { x: 18.5, z: 2.5, h: 30, r: 0.64 },
-	    { x: 18.0, z: -8, h: 27, r: 0.56 },
-	    { x: 21.5, z: 19.0, h: 27, r: 0.55 },
-	    // Wooded hillside trees framing the front bend, front cabin, Victorian neighbor & right ravine
-	    { x: -12.5, z: 39.2, h: 28, r: 0.58 },
-	    { x: -8.2, z: 43.0, h: 27, r: 0.54 },
-	    { x: 3.4, z: 39.4, h: 28, r: 0.58 },
-	    { x: 8.6, z: 42.5, h: 29, r: 0.6 },
-	    { x: 13.8, z: 37.8, h: 29, r: 0.6 },
-	    { x: 19.2, z: 34.5, h: 27, r: 0.54 },
-	    { x: -18.5, z: 34.0, h: 28, r: 0.56 },
-	    { x: -27.5, z: 28.5, h: 30, r: 0.64 },
-	    { x: -30, z: 16.0, h: 29, r: 0.62 },
-	    { x: -28, z: 6.5, h: 28, r: 0.58 },
-	    { x: 22.5, z: 8.0, h: 28, r: 0.56 },
-	    { x: 24.0, z: -16.5, h: 29, r: 0.6 },
-	    { x: 31.0, z: -4, h: 30, r: 0.62 },
+	  // Merge all 125 real USGS 3DEP LiDAR Coast Redwoods (+ backyard climbing-hold redwood) into 3 batched meshes
+	  // so 130–236 ft surveyed redwoods cast true alpha-tested canopy shadows onto the roof at 60 FPS!
+	  const trunkGeos = [];
+	  const shadowFrondGeos = [];
+	  const farFrondGeos = [];
+	  const pivotObj = new Object3D();
+	  const cardObj = new Object3D();
+	  pivotObj.add(cardObj);
+
+	  // Combine foreground backyard climbing-hold redwood (video-verified right beside play-yard fence) + 125 surveyed LiDAR trees
+	  const allForestTrees = [
+	    { x: -8.6, baseY: 0, z: -10.8, h: 31.5, cr: 4.4, tr: 0.64, holds: true, forceKeep: true },
+	    ...LIDAR_TREES.map(([x, baseY, z, h, cr, tr]) => ({ x, baseY, z, h, cr, tr, holds: false })),
 	  ];
 
-	  redwoods.forEach((t, idx) => {
-	    const rw = createCoastRedwood(t.h, t.r, idx + 1, !!t.holds);
-	    let ty = 0;
-	    if (t.holds) ty = 0;
-	    else if (t.z > 34.8) ty = (t.z - 34.8) * 0.25;
-	    else if (t.x < -14) ty = getLeftRoadAtZ(t.z).y + (-14 - t.x) * 0.22;
-	    else if (t.x < -9.2 && t.z > -12) ty = Math.max(0, getLeftRoadAtZ(t.z).y * 0.45);
-	    else if (t.x > 10.0) ty = -(t.x - 9.4) * 0.2;
-	    rw.position.set(t.x, ty, t.z);
-	    exportRoot.add(rw);
-	    if (Math.abs(t.x) < 12 && t.z > -19 && t.z < 23) {
-	      addCollider(t.x - t.r, t.x + t.r, t.z - t.r, t.z + t.r, 10);
-	      minimapFeatures.push({ type: 'tree', x: t.x, z: t.z, r: Math.max(1.2, t.r * 2.5) });
+	  allForestTrees.forEach((t, idx) => {
+	    let tx = t.x;
+	    let tz = t.z;
+
+	    // Keep trunks cleanly off the paved asphalt mountain road ribbon
+	    if (!t.forceKeep) {
+	      const ri = getRoadInfo(tx, tz);
+	      if (ri.dist < roadHalfW + 0.9) {
+	        const push = roadHalfW + 1.4 - ri.dist;
+	        const side = (tx - ri.sample.x) * ri.sample.ux + (tz - ri.sample.z) * ri.sample.uz >= 0 ? 1 : -1;
+	        tx += ri.sample.ux * push * side;
+	        tz += ri.sample.uz * push * side;
+	      }
+	    }
+
+	    const distFromHouse = Math.hypot(tx, tz - 3.0);
+	    const sceneY = computeSceneGroundY(tx, tz);
+	    // Anchor trunk solidly below both the LiDAR DEM and rendered hillside mesh while preserving EXACT LiDAR treetop elevation!
+	    const topY = t.baseY + t.h;
+	    const footY = t.holds ? 0 : Math.min(t.baseY, sceneY);
+	    const buriedBaseY = footY - 1.4;
+	    const trunkH = Math.max(11.0, topY - buriedBaseY);
+
+	    let s = ((idx + 1) * 7919 + 104729) % 233280;
+	    const rand = () => {
+	      s = (s * 9301 + 49297) % 233280;
+	      return s / 233280;
+	    };
+
+	    const segs = distFromHouse < 48 ? 8 : 6;
+	    const trunkGeo = new CylinderGeometry(t.tr * 0.22, t.tr * 1.05, trunkH * 0.96, segs);
+	    trunkGeo.translate(tx, buriedBaseY + trunkH * 0.48, tz);
+	    trunkGeos.push(trunkGeo);
+
+	    const flareGeo = new CylinderGeometry(t.tr * 0.96, t.tr * 1.48, 4.4, segs);
+	    flareGeo.translate(tx, footY + 0.6, tz);
+	    trunkGeos.push(flareGeo);
+
+	    if (t.holds) {
+	      const holdColors = [0xd9483b, 0x3b7dd9, 0xe3b838, 0x45a858];
+	      for (let h = 0; h < 12; h++) {
+	        const ang = (h * 1.15) % (Math.PI * 2);
+	        const hy = 0.95 + h * 0.34;
+	        const hold = new Mesh(
+	          new DodecahedronGeometry(0.095, 0),
+	          new MeshStandardMaterial({ color: holdColors[h % holdColors.length], roughness: 0.7 })
+	        );
+	        hold.position.set(tx + Math.cos(ang) * (t.tr * 1.04), hy, tz + Math.sin(ang) * (t.tr * 1.04));
+	        exportRoot.add(hold);
+	      }
+	    }
+
+	    // Authentic Coast Redwood canopy proportions: bare reddish lower trunk (~28%), dense feathery boughs up to exact LiDAR topY!
+	    // Tuned tier/card counts keep feathered shadows crisp while slashing GPU alpha-test overdraw by >60% for smooth mobile 60 FPS!
+	    const castCanopyShadow = distFromHouse <= 62.0;
+	    const targetFronds = castCanopyShadow ? shadowFrondGeos : farFrondGeos;
+	    const tiers = castCanopyShadow ? 6 : 4;
+	    const cardsPerTier = 2;
+	    const canopyStartY = Math.max(footY + t.h * 0.28, t.holds ? 8.5 : footY + 7.5);
+	    const canopySpanY = Math.max(8.0, topY - canopyStartY);
+	    const crownDiam = Math.max(5.6, t.cr * 2.05);
+
+	    for (let i = 0; i < tiers; i++) {
+	      const frac = i / Math.max(1, tiers - 1);
+	      const y = canopyStartY + frac * (canopySpanY * 0.94);
+	      const boughSpan = crownDiam * (1.04 - frac * 0.64) * (0.92 + rand() * 0.16);
+	      const baseAz = rand() * Math.PI * 2;
+
+	      for (let k = 0; k < cardsPerTier; k++) {
+	        const az = baseAz + k * Math.PI + (rand() - 0.5) * 0.45;
+	        const droop = 0.24 + rand() * 0.26;
+
+	        pivotObj.position.set(tx + (rand() - 0.5) * 0.5, y - k * 0.45, tz + (rand() - 0.5) * 0.5);
+	        pivotObj.rotation.set(0, az, 0);
+	        cardObj.position.set(0, 0, 0);
+	        cardObj.rotation.set(-Math.PI / 2 + droop, 0, rand() * Math.PI * 2);
+	        pivotObj.updateMatrixWorld(true);
+
+	        const fg = new PlaneGeometry(boughSpan, boughSpan);
+	        fg.applyMatrix4(cardObj.matrixWorld);
+	        targetFronds.push(fg);
+	      }
+	    }
+
+	    // Tapered crossed conifer crown spire reaching exact LiDAR topY
+	    const spireW = Math.max(2.8, crownDiam * 0.34);
+	    const spireH = Math.max(4.5, t.h * 0.13);
+	    const spireCards = castCanopyShadow ? 2 : 1;
+	    for (let c = 0; c < spireCards; c++) {
+	      pivotObj.position.set(tx, topY - spireH * 0.42, tz);
+	      pivotObj.rotation.set(0, c * (Math.PI / 2) + rand() * 0.5, 0);
+	      cardObj.position.set(0, 0, 0);
+	      cardObj.rotation.set(0, 0, 0);
+	      pivotObj.updateMatrixWorld(true);
+
+	      const topGeo = new PlaneGeometry(spireW, spireH);
+	      topGeo.applyMatrix4(cardObj.matrixWorld);
+	      targetFronds.push(topGeo);
+	    }
+
+	    if (Math.abs(tx) < 28 && tz > -28 && tz < 38) {
+	      if (Math.abs(tx) < 16 && tz > -20 && tz < 28) {
+	        addCollider(tx - t.tr, tx + t.tr, tz - t.tr, tz + t.tr, 10);
+	      }
+	      minimapFeatures.push({ type: 'tree', x: tx, z: tz, r: Math.max(1.3, t.cr * 0.38) });
 	    }
 	  });
+
+	  if (trunkGeos.length > 0) {
+	    const mergedTrunks = mergeGeometries(trunkGeos, false);
+	    trunkGeos.forEach((g) => g.dispose());
+	    const trunksMesh = addShadow(new Mesh(mergedTrunks, redwoodBarkMat), true, true);
+	    trunksMesh.name = 'LidarRedwoodTrunks';
+	    exportRoot.add(trunksMesh);
+	  }
+	  if (shadowFrondGeos.length > 0) {
+	    const mergedInnerFronds = mergeGeometries(shadowFrondGeos, false);
+	    shadowFrondGeos.forEach((g) => g.dispose());
+	    const innerCanopy = addShadow(new Mesh(mergedInnerFronds, redwoodFrondMat), true, true);
+	    innerCanopy.name = 'LidarRedwoodCanopyNear';
+	    exportRoot.add(innerCanopy);
+	  }
+	  if (farFrondGeos.length > 0) {
+	    const mergedFarFronds = mergeGeometries(farFrondGeos, false);
+	    farFrondGeos.forEach((g) => g.dispose());
+	    const farCanopy = new Mesh(mergedFarFronds, redwoodFrondMat);
+	    farCanopy.castShadow = false;
+	    farCanopy.receiveShadow = false;
+	    farCanopy.name = 'LidarRedwoodCanopyFar';
+	    exportRoot.add(farCanopy);
+	  }
 
 	  // Weathered Wooden Utility Poles with Crossarms, Insulators & Sagging Overhead Power Lines along the Mountain Road (road_sheet_0.jpg 6s-18s, 65s!)
 	  const poleMat = new MeshStandardMaterial({ color: 0x5c4a3a, roughness: 0.92 });
@@ -67011,10 +67699,10 @@ void main() {
 	      label: 'Aerial Drone',
 	      refImg: 'assets/refs/aerial.jpg',
 	      mode: 'drone',
-	      target: [-1.2, 2.0, 13.2],
-	      radius: 40.5,
-	      theta: 0.72,
-	      phi: 0.74,
+	      target: [0.0, 3.6, 6.2],
+	      radius: 30.0,
+	      theta: -0.45,
+	      phi: 0.72,
 	    },
 	    {
 	      label: 'Trailer & Santa',
@@ -67228,7 +67916,12 @@ void main() {
 	const isStillMode = params.get('still') === '1';
 
 	const canvas = document.getElementById('viewport');
-	const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+	let renderer;
+	try {
+	  renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+	} catch {
+	  renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'default' });
+	}
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isStillMode ? 1 : 1.5));
 	renderer.setSize(window.innerWidth, window.innerHeight);
 	renderer.shadowMap.enabled = true;
@@ -67238,6 +67931,13 @@ void main() {
 	renderer.toneMapping = ACESFilmicToneMapping;
 	renderer.toneMappingExposure = 1.06;
 	renderer.outputColorSpace = SRGBColorSpace;
+
+	window.addEventListener('pagehide', () => {
+	  try {
+	    renderer.dispose();
+	    renderer.forceContextLoss?.();
+	  } catch {}
+	});
 
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 340);
@@ -67603,6 +68303,149 @@ void main() {
 	// Always default to the current live date & time on page load
 	setToNow({ forceEnv: true });
 
+	// Interactive USGS 3DEP LiDAR Roof Solar Report panel
+	const solarPanel = document.getElementById('solar-panel');
+	const btnSolarReport = document.getElementById('btn-solar-report');
+	const btnSolarClose = document.getElementById('btn-solar-close');
+	const solarPlanesEl = document.getElementById('solar-planes');
+	const solarChartLabel = document.getElementById('solar-chart-label');
+	const solarMonthBarsEl = document.getElementById('solar-month-bars');
+	const solarPanelSub = document.getElementById('solar-panel-sub');
+
+	const PLANE_ORDER = ['east_2story', 'south_garage', 'north_garage', 'west_2story'];
+	let selectedSolarPlane = 'east_2story';
+
+	function setSolarPanelOpen(open) {
+	  if (!solarPanel) return;
+	  solarPanel.classList.toggle('hidden', !open);
+	  if (btnSolarReport) {
+	    btnSolarReport.classList.toggle('active', open);
+	    btnSolarReport.setAttribute('aria-expanded', String(open));
+	  }
+	  if (open) {
+	    setSunPopoverOpen(false);
+	    setMobileMenuOpen(false);
+	    if (refPanel) {
+	      refPanel.classList.add('hidden');
+	      btnRef?.classList.remove('active');
+	    }
+	  }
+	}
+
+	function focusNorthUpRoofView() {
+	  // North-up overhead Drone angle directly matching the satellite photo orientation (+X North = up, +Z East = right)
+	  controls.teleportTo({
+	    mode: 'drone',
+	    target: [0.3, 4.2, 4.2],
+	    radius: 26,
+	    theta: -Math.PI / 2,
+	    phi: 0.34,
+	  });
+	  requestRender();
+	}
+
+	function renderSolarChart(planeKey) {
+	  const info = LIDAR_SOLAR_ANALYSIS[planeKey];
+	  if (!info || !solarMonthBarsEl) return;
+	  if (solarChartLabel) solarChartLabel.textContent = `Direct Sun (hr/day) · ${info.label}`;
+	  solarMonthBarsEl.innerHTML = '';
+	  const maxHrs = 6.0;
+	  info.monthly.forEach((m, idx) => {
+	    const btn = document.createElement('button');
+	    btn.type = 'button';
+	    btn.className = 'solar-mbar';
+	    btn.title = `${m.m}: ${m.hrs.toFixed(1)} hr/day direct sun (${m.pct}% solar access) — click to preview roof`;
+	    const pctH = Math.max(5, Math.min(100, (m.hrs / maxHrs) * 100));
+	    const dimCls = m.hrs < 0.4 ? ' dim' : '';
+	    btn.innerHTML = `
+      <span class="solar-mbar-val">${m.hrs >= 0.1 ? m.hrs.toFixed(1) : '0'}</span>
+      <span class="solar-mbar-col${dimCls}" style="height:${pctH.toFixed(0)}%"></span>
+      <span class="solar-mbar-lbl">${m.m.slice(0, 1)}</span>
+    `;
+	    btn.addEventListener('click', () => {
+	      isLiveTime = false;
+	      simTime.month = idx + 1;
+	      simTime.day = 15;
+	      simTime.hour = 13;
+	      simTime.minute = 0;
+	      applySimTime({ forceEnv: true });
+	      focusNorthUpRoofView();
+	    });
+	    solarMonthBarsEl.appendChild(btn);
+	  });
+	}
+
+	function renderSolarPlanes() {
+	  if (!solarPlanesEl) return;
+	  if (solarPanelSub && LIDAR_META) {
+	    solarPanelSub.textContent = `USGS 3DEP ${LIDAR_META.pointDensityPtsM2} pts/m² · 125 Redwoods · 2025 Verified`;
+	  }
+	  solarPlanesEl.innerHTML = '';
+	  PLANE_ORDER.forEach((key) => {
+	    const info = LIDAR_SOLAR_ANALYSIS[key];
+	    if (!info) return;
+	    const row = document.createElement('button');
+	    row.type = 'button';
+	    row.className = 'solar-plane-row' + (key === selectedSolarPlane ? ' active' : '');
+	    const card = azimuthToCardinal(info.aspectDeg);
+	    row.innerHTML = `
+      <div class="solar-plane-top">
+        <span>${info.label} <small style="opacity:0.7;font-weight:500">${info.tiltDeg}° · ${card}</small></span>
+        <span class="solar-plane-yield">${info.annualAccessPct}% · ${info.estKwhPerKwYr} kWh/kW</span>
+      </div>
+      <div class="solar-bar-track"><div class="solar-bar-fill" style="width:${Math.min(100, info.annualAccessPct)}%"></div></div>
+      <div class="solar-plane-meta">
+        <span>May–Aug ${info.summerHrs.toFixed(1)}h/d · Nov–Feb ${info.winterHrs.toFixed(1)}h/d</span>
+        <span>Unshaded ${info.unshadedKwhPerKwYr}</span>
+      </div>
+    `;
+	    row.addEventListener('click', () => {
+	      selectedSolarPlane = key;
+	      renderSolarPlanes();
+	      renderSolarChart(key);
+	    });
+	    solarPlanesEl.appendChild(row);
+	  });
+	}
+
+	renderSolarPlanes();
+	renderSolarChart(selectedSolarPlane);
+
+	if (btnSolarReport) {
+	  btnSolarReport.addEventListener('click', () => {
+	    setSolarPanelOpen(solarPanel.classList.contains('hidden'));
+	  });
+	}
+	if (btnSolarClose) {
+	  btnSolarClose.addEventListener('click', () => setSolarPanelOpen(false));
+	}
+
+	document.querySelectorAll('.solar-preset-btn').forEach((btn) => {
+	  btn.addEventListener('click', () => {
+	    const preset = btn.dataset.solarView;
+	    isLiveTime = false;
+	    if (preset === 'jul-sat') {
+	      simTime.year = 2025;
+	      simTime.month = 7;
+	      simTime.day = 1;
+	      simTime.hour = 14;
+	      simTime.minute = 15;
+	    } else if (preset === 'jun-noon') {
+	      simTime.month = 6;
+	      simTime.day = 21;
+	      simTime.hour = 12;
+	      simTime.minute = 30;
+	    } else if (preset === 'dec-noon') {
+	      simTime.month = 12;
+	      simTime.day = 21;
+	      simTime.hour = 12;
+	      simTime.minute = 15;
+	    }
+	    applySimTime({ forceEnv: true });
+	    focusNorthUpRoofView();
+	  });
+	});
+
 	document.getElementById('btn-lock').addEventListener('click', () => {
 	  if (controls.isPointerLocked) {
 	    document.exitPointerLock?.();
@@ -67621,7 +68464,10 @@ void main() {
 	btnRef.addEventListener('click', () => {
 	  const hidden = refPanel.classList.toggle('hidden');
 	  btnRef.classList.toggle('active', !hidden);
-	  if (!hidden) setMobileMenuOpen(false);
+	  if (!hidden) {
+	    setMobileMenuOpen(false);
+	    setSolarPanelOpen(false);
+	  }
 	});
 	document.getElementById('btn-ref-close').addEventListener('click', () => {
 	  refPanel.classList.add('hidden');
@@ -67930,6 +68776,12 @@ void main() {
 	if (wpParam !== null) {
 	  selectWaypoint(parseInt(wpParam, 10) || 0);
 	}
+	if (params.get('roof') === '1') {
+	  focusNorthUpRoofView();
+	}
+	if (params.get('solar') === '1') {
+	  setSolarPanelOpen(true);
+	}
 	const camParam = params.get('cam');
 	if (camParam) {
 	  const nums = camParam.split(',').map(Number);
@@ -67945,6 +68797,7 @@ void main() {
 	} else {
 	  function animate() {
 	    requestAnimationFrame(animate);
+	    if (document.hidden) return;
 	    const dt = clock.getDelta();
 	    controls.update(dt);
 	    if (home.update) home.update(dt, clock.elapsedTime);

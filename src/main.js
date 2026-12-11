@@ -13,12 +13,18 @@ import {
   formatTime12h,
   formatShortDate,
 } from './solar.js';
+import { LIDAR_SOLAR_ANALYSIS, LIDAR_META } from './lidarData.js';
 
 const params = new URLSearchParams(window.location.search);
 const isStillMode = params.get('still') === '1';
 
 const canvas = document.getElementById('viewport');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'default' });
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isStillMode ? 1 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -28,6 +34,13 @@ renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+window.addEventListener('pagehide', () => {
+  try {
+    renderer.dispose();
+    renderer.forceContextLoss?.();
+  } catch {}
+});
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 340);
@@ -393,6 +406,149 @@ if (!isStillMode) {
 // Always default to the current live date & time on page load
 setToNow({ forceEnv: true });
 
+// Interactive USGS 3DEP LiDAR Roof Solar Report panel
+const solarPanel = document.getElementById('solar-panel');
+const btnSolarReport = document.getElementById('btn-solar-report');
+const btnSolarClose = document.getElementById('btn-solar-close');
+const solarPlanesEl = document.getElementById('solar-planes');
+const solarChartLabel = document.getElementById('solar-chart-label');
+const solarMonthBarsEl = document.getElementById('solar-month-bars');
+const solarPanelSub = document.getElementById('solar-panel-sub');
+
+const PLANE_ORDER = ['east_2story', 'south_garage', 'north_garage', 'west_2story'];
+let selectedSolarPlane = 'east_2story';
+
+function setSolarPanelOpen(open) {
+  if (!solarPanel) return;
+  solarPanel.classList.toggle('hidden', !open);
+  if (btnSolarReport) {
+    btnSolarReport.classList.toggle('active', open);
+    btnSolarReport.setAttribute('aria-expanded', String(open));
+  }
+  if (open) {
+    setSunPopoverOpen(false);
+    setMobileMenuOpen(false);
+    if (refPanel) {
+      refPanel.classList.add('hidden');
+      btnRef?.classList.remove('active');
+    }
+  }
+}
+
+function focusNorthUpRoofView() {
+  // North-up overhead Drone angle directly matching the satellite photo orientation (+X North = up, +Z East = right)
+  controls.teleportTo({
+    mode: 'drone',
+    target: [0.3, 4.2, 4.2],
+    radius: 26,
+    theta: -Math.PI / 2,
+    phi: 0.34,
+  });
+  requestRender();
+}
+
+function renderSolarChart(planeKey) {
+  const info = LIDAR_SOLAR_ANALYSIS[planeKey];
+  if (!info || !solarMonthBarsEl) return;
+  if (solarChartLabel) solarChartLabel.textContent = `Direct Sun (hr/day) · ${info.label}`;
+  solarMonthBarsEl.innerHTML = '';
+  const maxHrs = 6.0;
+  info.monthly.forEach((m, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'solar-mbar';
+    btn.title = `${m.m}: ${m.hrs.toFixed(1)} hr/day direct sun (${m.pct}% solar access) — click to preview roof`;
+    const pctH = Math.max(5, Math.min(100, (m.hrs / maxHrs) * 100));
+    const dimCls = m.hrs < 0.4 ? ' dim' : '';
+    btn.innerHTML = `
+      <span class="solar-mbar-val">${m.hrs >= 0.1 ? m.hrs.toFixed(1) : '0'}</span>
+      <span class="solar-mbar-col${dimCls}" style="height:${pctH.toFixed(0)}%"></span>
+      <span class="solar-mbar-lbl">${m.m.slice(0, 1)}</span>
+    `;
+    btn.addEventListener('click', () => {
+      isLiveTime = false;
+      simTime.month = idx + 1;
+      simTime.day = 15;
+      simTime.hour = 13;
+      simTime.minute = 0;
+      applySimTime({ forceEnv: true });
+      focusNorthUpRoofView();
+    });
+    solarMonthBarsEl.appendChild(btn);
+  });
+}
+
+function renderSolarPlanes() {
+  if (!solarPlanesEl) return;
+  if (solarPanelSub && LIDAR_META) {
+    solarPanelSub.textContent = `USGS 3DEP ${LIDAR_META.pointDensityPtsM2} pts/m² · 125 Redwoods · 2025 Verified`;
+  }
+  solarPlanesEl.innerHTML = '';
+  PLANE_ORDER.forEach((key) => {
+    const info = LIDAR_SOLAR_ANALYSIS[key];
+    if (!info) return;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'solar-plane-row' + (key === selectedSolarPlane ? ' active' : '');
+    const card = azimuthToCardinal(info.aspectDeg);
+    row.innerHTML = `
+      <div class="solar-plane-top">
+        <span>${info.label} <small style="opacity:0.7;font-weight:500">${info.tiltDeg}° · ${card}</small></span>
+        <span class="solar-plane-yield">${info.annualAccessPct}% · ${info.estKwhPerKwYr} kWh/kW</span>
+      </div>
+      <div class="solar-bar-track"><div class="solar-bar-fill" style="width:${Math.min(100, info.annualAccessPct)}%"></div></div>
+      <div class="solar-plane-meta">
+        <span>May–Aug ${info.summerHrs.toFixed(1)}h/d · Nov–Feb ${info.winterHrs.toFixed(1)}h/d</span>
+        <span>Unshaded ${info.unshadedKwhPerKwYr}</span>
+      </div>
+    `;
+    row.addEventListener('click', () => {
+      selectedSolarPlane = key;
+      renderSolarPlanes();
+      renderSolarChart(key);
+    });
+    solarPlanesEl.appendChild(row);
+  });
+}
+
+renderSolarPlanes();
+renderSolarChart(selectedSolarPlane);
+
+if (btnSolarReport) {
+  btnSolarReport.addEventListener('click', () => {
+    setSolarPanelOpen(solarPanel.classList.contains('hidden'));
+  });
+}
+if (btnSolarClose) {
+  btnSolarClose.addEventListener('click', () => setSolarPanelOpen(false));
+}
+
+document.querySelectorAll('.solar-preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = btn.dataset.solarView;
+    isLiveTime = false;
+    if (preset === 'jul-sat') {
+      simTime.year = 2025;
+      simTime.month = 7;
+      simTime.day = 1;
+      simTime.hour = 14;
+      simTime.minute = 15;
+    } else if (preset === 'jun-noon') {
+      simTime.month = 6;
+      simTime.day = 21;
+      simTime.hour = 12;
+      simTime.minute = 30;
+    } else if (preset === 'dec-noon') {
+      simTime.month = 12;
+      simTime.day = 21;
+      simTime.hour = 12;
+      simTime.minute = 15;
+    }
+    applySimTime({ forceEnv: true });
+    focusNorthUpRoofView();
+  });
+});
+
 document.getElementById('btn-lock').addEventListener('click', () => {
   if (controls.isPointerLocked) {
     document.exitPointerLock?.();
@@ -411,7 +567,10 @@ btnSound.addEventListener('click', () => {
 btnRef.addEventListener('click', () => {
   const hidden = refPanel.classList.toggle('hidden');
   btnRef.classList.toggle('active', !hidden);
-  if (!hidden) setMobileMenuOpen(false);
+  if (!hidden) {
+    setMobileMenuOpen(false);
+    setSolarPanelOpen(false);
+  }
 });
 document.getElementById('btn-ref-close').addEventListener('click', () => {
   refPanel.classList.add('hidden');
@@ -720,6 +879,12 @@ if (timeParam) {
 if (wpParam !== null) {
   selectWaypoint(parseInt(wpParam, 10) || 0);
 }
+if (params.get('roof') === '1') {
+  focusNorthUpRoofView();
+}
+if (params.get('solar') === '1') {
+  setSolarPanelOpen(true);
+}
 const camParam = params.get('cam');
 if (camParam) {
   const nums = camParam.split(',').map(Number);
@@ -735,6 +900,7 @@ if (isStillMode) {
 } else {
   function animate() {
     requestAnimationFrame(animate);
+    if (document.hidden) return;
     const dt = clock.getDelta();
     controls.update(dt);
     if (home.update) home.update(dt, clock.elapsedTime);

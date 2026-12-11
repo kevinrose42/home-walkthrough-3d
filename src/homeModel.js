@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { LIDAR_TREES, sampleLidarDem } from './lidarData.js';
 import {
   addShadow,
   createWorldTiledBox,
@@ -348,7 +350,7 @@ export function buildHomeScene(scene) {
   const ridgeTex = createMountainRidgeTexture();
   ridgeTex.repeat.set(3, 1);
   const ridgeCylinder = new THREE.Mesh(
-    new THREE.CylinderGeometry(86, 86, 40, 48, 1, true),
+    new THREE.CylinderGeometry(126, 126, 68, 48, 1, true),
     new THREE.MeshBasicMaterial({
       map: ridgeTex,
       transparent: true,
@@ -357,7 +359,7 @@ export function buildHomeScene(scene) {
       fog: true,
     })
   );
-  ridgeCylinder.position.y = 14;
+  ridgeCylinder.position.y = 22;
   scene.add(ridgeCylinder);
 
   // =========================================================================
@@ -451,14 +453,9 @@ export function buildHomeScene(scene) {
     return best;
   }
 
-  // Hillside-carved ground terrain matching the flat house/driveway pad, the exact curving road grade,
-  // the uphill left (-X) slope supporting the Victorian neighbor house, and the right (+X) redwood ravine!
-  const groundGeo = new THREE.PlaneGeometry(180, 180, 96, 96);
-  groundGeo.rotateX(-Math.PI / 2);
-  const gPos = groundGeo.attributes.position;
-  for (let i = 0; i < gPos.count; i++) {
-    const x = gPos.getX(i);
-    const z = gPos.getZ(i);
+  // Unified hillside height function: preserves the exact flat house/driveway/patio pad & carved roadbed
+  // inside the walked lot, then blends smoothly into real USGS 3DEP bare-earth LiDAR topography outside!
+  function computeSceneGroundY(x, z) {
     let y = -0.04;
 
     // Right (+X) redwood ravine drops smoothly down
@@ -494,6 +491,17 @@ export function buildHomeScene(scene) {
       y = Math.max(y, -0.04 + dz * 0.26);
     }
 
+    // Outside the inner walked lot & neighboring house pads, blend smoothly into real USGS 3DEP LiDAR DEM!
+    const outX = Math.max(0, -19.5 - x, x - 13.5);
+    const outZ = Math.max(0, -21.0 - z, z - 38.0);
+    const outDist = Math.hypot(outX, outZ);
+    if (outDist > 0) {
+      const tDem = THREE.MathUtils.clamp(outDist / 12.0, 0, 1);
+      const smoothDem = tDem * tDem * (3 - 2 * tDem);
+      const lidarY = sampleLidarDem(x, z);
+      y = y * (1 - smoothDem) + lidarY * smoothDem;
+    }
+
     // Carve roadbed cleanly along the entire curving road so terrain hugs the asphalt with zero gaps or z-fighting!
     const ri = getRoadInfo(x, z);
     if (ri.dist < roadHalfW + 2.8) {
@@ -503,7 +511,16 @@ export function buildHomeScene(scene) {
       y = y * (1 - smoothB) + targetRoadGround * smoothB;
     }
 
-    gPos.setY(i, y);
+    return y;
+  }
+
+  // Hillside-carved ground terrain matching the flat house/driveway pad, the exact curving road grade,
+  // and surveyed USGS 3DEP Santa Cruz Mountain hillside & ravine topography!
+  const groundGeo = new THREE.PlaneGeometry(224, 224, 112, 112);
+  groundGeo.rotateX(-Math.PI / 2);
+  const gPos = groundGeo.attributes.position;
+  for (let i = 0; i < gPos.count; i++) {
+    gPos.setY(i, computeSceneGroundY(gPos.getX(i), gPos.getZ(i)));
   }
   groundGeo.computeVertexNormals();
   exportRoot.add(addShadow(new THREE.Mesh(groundGeo, forestFloorMat), false, true));
@@ -1257,11 +1274,12 @@ export function buildHomeScene(scene) {
   exportRoot.add(houseGroup);
 
   // Main 2-story footprint: x = -5.6 .. +6.4 (width 12.0m, centered at x = +0.4), z = -3.9 .. +3.9
+  // Roof height & pitch calibrated to USGS 3DEP LiDAR (~3.9:12 pitch, 7.6m ridge above 2-story pad)
   const mainW = 12.0;
   const mainCx = 0.4;
   const mainD = 7.8;
-  const mainH = 6.3;
-  const mainRise = 1.82;
+  const mainH = 6.14;
+  const mainRise = 1.44;
   const mainMinX = mainCx - mainW / 2; // -5.6
   const mainMaxX = mainCx + mainW / 2; // +6.4
 
@@ -1392,7 +1410,7 @@ export function buildHomeScene(scene) {
   const ovW = 2.86;    // x = +3.54 .. +6.40
   const ovCx = 4.97;
   const ovD = 1.12;    // projects forward from z = +3.90 to z = +5.02
-  const ovH = 3.0;     // y = 3.30 .. 6.30
+  const ovH = mainH - 3.3;
   const overhangBox = createWorldTiledBox(ovW, ovH, ovD, sidingMat, 2.35, 2.35);
   overhangBox.position.set(ovCx, 3.3 + ovH / 2, mainD / 2 + ovD / 2);
   houseGroup.add(overhangBox);
@@ -1409,11 +1427,11 @@ export function buildHomeScene(scene) {
   }
   // Roof extension covering the cantilevered overhang
   const ovRoof = createWorldTiledBox(ovW + 0.55, 0.14, ovD + 0.58, roofMat, 1.85, 1.85);
-  ovRoof.position.set(ovCx + 0.12, 6.26, mainD / 2 + ovD / 2 + 0.12);
+  ovRoof.position.set(ovCx + 0.12, mainH - 0.04, mainD / 2 + ovD / 2 + 0.12);
   ovRoof.rotation.x = 0.22;
   houseGroup.add(ovRoof);
   const ovFascia = addShadow(new THREE.Mesh(new THREE.BoxGeometry(ovW + 0.6, 0.18, 0.06), trimMat));
-  ovFascia.position.set(ovCx + 0.12, 6.1, mainD / 2 + ovD + 0.4);
+  ovFascia.position.set(ovCx + 0.12, mainH - 0.2, mainD / 2 + ovD + 0.4);
   houseGroup.add(ovFascia);
 
   // Flush Black Entry Ceiling Lantern mounted under the cantilevered overhang (fe_20_260s.jpg!)
@@ -1940,10 +1958,11 @@ export function buildHomeScene(scene) {
   exportRoot.add(frontWing);
 
   // Single-story wing: x = -4.8 .. +3.6 (width 8.4m, center x = -0.6), z = +3.9 .. +13.4 (9.5m long)
+  // Calibrated to USGS 3DEP LiDAR 17.4° (3.8:12) roof pitch
   const garW = 8.4;
   const garCx = -0.6;
   const garH = 2.86;
-  const garRise = 1.44;
+  const garRise = 1.31;
   const wingZStart = 3.9;
   const wingZEnd = 13.4;
   const wingLen = wingZEnd - wingZStart; // 9.5m
@@ -2354,7 +2373,7 @@ export function buildHomeScene(scene) {
   // Twin Symmetrical Rectangular Skylight Domes straddling the front wing roof ridge (matching satellite view & interior porch skylight!)
   const skylightGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 });
   const skylightSpecs = [
-    { x: garCx - 1.9, y: garH + 0.88, z: 6.4, rz: porchSlopeAngle },
+    { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * (garRise / (garW / 2)) + 0.14, z: 6.4, rz: porchSlopeAngle },
     { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
   ];
   for (const sk of skylightSpecs) {
@@ -4008,81 +4027,8 @@ export function buildHomeScene(scene) {
   exportRoot.add(cordReel);
 
   // =========================================================================
-  // 10. FEATHERY COAST REDWOOD FOREST & SWORD FERNS
+  // 10. USGS 3DEP LIDAR-SURVEYED COAST REDWOOD FOREST (125 REAL TREES, 3 DRAW CALLS)
   // =========================================================================
-  function createCoastRedwood(height = 25, trunkRadius = 0.48, seed = 1, hasClimbingHolds = false) {
-    const g = new THREE.Group();
-    let s = (seed * 7919 + 104729) % 233280;
-    const rand = () => {
-      s = (s * 9301 + 49297) % 233280;
-      return s / 233280;
-    };
-
-    const trunk = addShadow(new THREE.Mesh(
-      new THREE.CylinderGeometry(trunkRadius * 0.24, trunkRadius * 1.05, height * 0.94, 10),
-      redwoodBarkMat
-    ));
-    trunk.position.y = height * 0.47;
-    g.add(trunk);
-
-    const rootFlare = addShadow(new THREE.Mesh(
-      new THREE.CylinderGeometry(trunkRadius * 0.98, trunkRadius * 1.48, 4.6, 10),
-      redwoodBarkMat
-    ));
-    rootFlare.position.y = -0.1;
-    g.add(rootFlare);
-
-    if (hasClimbingHolds) {
-      const holdColors = [0xd9483b, 0x3b7dd9, 0xe3b838, 0x45a858];
-      for (let h = 0; h < 12; h++) {
-        const ang = (h * 1.15) % (Math.PI * 2);
-        const hy = 0.95 + h * 0.34;
-        const hold = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.095, 0),
-          new THREE.MeshStandardMaterial({ color: holdColors[h % holdColors.length], roughness: 0.7 })
-        );
-        hold.position.set(Math.cos(ang) * (trunkRadius * 1.04), hy, Math.sin(ang) * (trunkRadius * 1.04));
-        g.add(hold);
-      }
-    }
-
-    // Lush 11-tier overlapping drooping California Coast Redwood bough whorls (f_04_038s.jpg!)
-    const startY = height * 0.27;
-    const tiers = 11;
-    for (let i = 0; i < tiers; i++) {
-      const t = i / (tiers - 1);
-      const y = startY + t * (height * 0.69);
-      const boughSpan = (6.8 + rand() * 1.8) * (1.14 - t * 0.72);
-      const frondGeo = new THREE.PlaneGeometry(boughSpan, boughSpan);
-      const baseAz = rand() * Math.PI * 2;
-
-      // 3 organically drooping radial frond cards staggered around the trunk for soft needle silhouettes from every angle
-      for (let k = 0; k < 3; k++) {
-        const az = baseAz + k * ((Math.PI * 2) / 3) + (rand() - 0.5) * 0.35;
-        const droop = 0.22 + rand() * 0.28 + (k === 2 ? 0.16 : 0);
-        const pivot = new THREE.Group();
-        pivot.position.set((rand() - 0.5) * 0.45, y - k * 0.34, (rand() - 0.5) * 0.45);
-        pivot.rotation.y = az;
-
-        const card = new THREE.Mesh(frondGeo, redwoodFrondMat);
-        card.rotation.x = -Math.PI / 2 + droop;
-        card.rotation.z = rand() * Math.PI * 2;
-        pivot.add(card);
-        g.add(pivot);
-      }
-    }
-
-    // Tapered crossed conifer crown spire at top of redwood
-    for (let c = 0; c < 2; c++) {
-      const topCard = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.4), redwoodFrondMat);
-      topCard.position.y = height * 0.96;
-      topCard.rotation.y = c * (Math.PI / 2) + rand() * 0.5;
-      g.add(topCard);
-    }
-
-    return g;
-  }
-
   // Shed-alley real-world props from road_sheet_3.jpg (294s-312s): domed black trash bin outside gate, grey wheelbarrow inside gate, black lamp post by house wall!
   const domedBin = new THREE.Group();
   const dbBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.68, 12), darkMetalMat));
@@ -4162,65 +4108,152 @@ export function buildHomeScene(scene) {
   alleyLamp.position.set(-5.3, 0.02, 4.2);
   exportRoot.add(alleyLamp);
 
-  const redwoods = [
-    { x: -8.6, z: -10.8, h: 27, r: 0.64, holds: true },
-    { x: -10.2, z: -6.5, h: 25, r: 0.52 },
-    { x: -10.0, z: -1.6, h: 28, r: 0.54 },
-    { x: -9.8, z: 3.0, h: 24, r: 0.46 },
-    { x: -8.9, z: 13.0, h: 25, r: 0.42 },
-    // Twin giant redwoods right beside the Victorian neighbor house across the left uphill road (r_05_010s.jpg!)
-    { x: -19.2, z: 13.6, h: 30, r: 0.66 },
-    { x: -20.2, z: 11.1, h: 29, r: 0.62 },
-    { x: -21.8, z: 3.2, h: 28, r: 0.58 },
-    { x: -22.5, z: -5.5, h: 30, r: 0.66 },
-    { x: -13.6, z: -16.5, h: 26, r: 0.52 },
-    { x: -10.5, z: -19.5, h: 28, r: 0.58 },
-    { x: -6.2, z: -20.8, h: 26, r: 0.54 },
-    { x: -1.8, z: -21.5, h: 30, r: 0.62 },
-    { x: 2.8, z: -20.4, h: 27, r: 0.56 },
-    { x: 7.4, z: -19.2, h: 29, r: 0.6 },
-    { x: -3.5, z: -26.0, h: 31, r: 0.65 },
-    { x: 4.5, z: -26.5, h: 28, r: 0.58 },
-    { x: 13.5, z: -22.0, h: 29, r: 0.58 },
-    { x: 10.6, z: -12.5, h: 26, r: 0.55 },
-    { x: 11.0, z: -6.2, h: 28, r: 0.6 },
-    { x: 11.8, z: -0.2, h: 25, r: 0.5 },
-    { x: 13.2, z: 6.2, h: 26, r: 0.54 },
-    { x: 18.0, z: 12.0, h: 28, r: 0.58 },
-    { x: 18.5, z: 2.5, h: 30, r: 0.64 },
-    { x: 18.0, z: -8.0, h: 27, r: 0.56 },
-    { x: 21.5, z: 19.0, h: 27, r: 0.55 },
-    // Wooded hillside trees framing the front bend, front cabin, Victorian neighbor & right ravine
-    { x: -12.5, z: 39.2, h: 28, r: 0.58 },
-    { x: -8.2, z: 43.0, h: 27, r: 0.54 },
-    { x: 3.4, z: 39.4, h: 28, r: 0.58 },
-    { x: 8.6, z: 42.5, h: 29, r: 0.6 },
-    { x: 13.8, z: 37.8, h: 29, r: 0.6 },
-    { x: 19.2, z: 34.5, h: 27, r: 0.54 },
-    { x: -18.5, z: 34.0, h: 28, r: 0.56 },
-    { x: -27.5, z: 28.5, h: 30, r: 0.64 },
-    { x: -30.0, z: 16.0, h: 29, r: 0.62 },
-    { x: -28.0, z: 6.5, h: 28, r: 0.58 },
-    { x: 22.5, z: 8.0, h: 28, r: 0.56 },
-    { x: 24.0, z: -16.5, h: 29, r: 0.6 },
-    { x: 31.0, z: -4.0, h: 30, r: 0.62 },
+  // Merge all 125 real USGS 3DEP LiDAR Coast Redwoods (+ backyard climbing-hold redwood) into 3 batched meshes
+  // so 130–236 ft surveyed redwoods cast true alpha-tested canopy shadows onto the roof at 60 FPS!
+  const trunkGeos = [];
+  const shadowFrondGeos = [];
+  const farFrondGeos = [];
+  const pivotObj = new THREE.Object3D();
+  const cardObj = new THREE.Object3D();
+  pivotObj.add(cardObj);
+
+  // Combine foreground backyard climbing-hold redwood (video-verified right beside play-yard fence) + 125 surveyed LiDAR trees
+  const allForestTrees = [
+    { x: -8.6, baseY: 0, z: -10.8, h: 31.5, cr: 4.4, tr: 0.64, holds: true, forceKeep: true },
+    ...LIDAR_TREES.map(([x, baseY, z, h, cr, tr]) => ({ x, baseY, z, h, cr, tr, holds: false })),
   ];
 
-  redwoods.forEach((t, idx) => {
-    const rw = createCoastRedwood(t.h, t.r, idx + 1, !!t.holds);
-    let ty = 0;
-    if (t.holds) ty = 0;
-    else if (t.z > 34.8) ty = (t.z - 34.8) * 0.25;
-    else if (t.x < -14) ty = getLeftRoadAtZ(t.z).y + (-14 - t.x) * 0.22;
-    else if (t.x < -9.2 && t.z > -12) ty = Math.max(0, getLeftRoadAtZ(t.z).y * 0.45);
-    else if (t.x > 10.0) ty = -(t.x - 9.4) * 0.2;
-    rw.position.set(t.x, ty, t.z);
-    exportRoot.add(rw);
-    if (Math.abs(t.x) < 12 && t.z > -19 && t.z < 23) {
-      addCollider(t.x - t.r, t.x + t.r, t.z - t.r, t.z + t.r, 10);
-      minimapFeatures.push({ type: 'tree', x: t.x, z: t.z, r: Math.max(1.2, t.r * 2.5) });
+  allForestTrees.forEach((t, idx) => {
+    let tx = t.x;
+    let tz = t.z;
+
+    // Keep trunks cleanly off the paved asphalt mountain road ribbon
+    if (!t.forceKeep) {
+      const ri = getRoadInfo(tx, tz);
+      if (ri.dist < roadHalfW + 0.9) {
+        const push = roadHalfW + 1.4 - ri.dist;
+        const side = (tx - ri.sample.x) * ri.sample.ux + (tz - ri.sample.z) * ri.sample.uz >= 0 ? 1 : -1;
+        tx += ri.sample.ux * push * side;
+        tz += ri.sample.uz * push * side;
+      }
+    }
+
+    const distFromHouse = Math.hypot(tx, tz - 3.0);
+    const sceneY = computeSceneGroundY(tx, tz);
+    // Anchor trunk solidly below both the LiDAR DEM and rendered hillside mesh while preserving EXACT LiDAR treetop elevation!
+    const topY = t.baseY + t.h;
+    const footY = t.holds ? 0 : Math.min(t.baseY, sceneY);
+    const buriedBaseY = footY - 1.4;
+    const trunkH = Math.max(11.0, topY - buriedBaseY);
+
+    let s = ((idx + 1) * 7919 + 104729) % 233280;
+    const rand = () => {
+      s = (s * 9301 + 49297) % 233280;
+      return s / 233280;
+    };
+
+    const segs = distFromHouse < 48 ? 8 : 6;
+    const trunkGeo = new THREE.CylinderGeometry(t.tr * 0.22, t.tr * 1.05, trunkH * 0.96, segs);
+    trunkGeo.translate(tx, buriedBaseY + trunkH * 0.48, tz);
+    trunkGeos.push(trunkGeo);
+
+    const flareGeo = new THREE.CylinderGeometry(t.tr * 0.96, t.tr * 1.48, 4.4, segs);
+    flareGeo.translate(tx, footY + 0.6, tz);
+    trunkGeos.push(flareGeo);
+
+    if (t.holds) {
+      const holdColors = [0xd9483b, 0x3b7dd9, 0xe3b838, 0x45a858];
+      for (let h = 0; h < 12; h++) {
+        const ang = (h * 1.15) % (Math.PI * 2);
+        const hy = 0.95 + h * 0.34;
+        const hold = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.095, 0),
+          new THREE.MeshStandardMaterial({ color: holdColors[h % holdColors.length], roughness: 0.7 })
+        );
+        hold.position.set(tx + Math.cos(ang) * (t.tr * 1.04), hy, tz + Math.sin(ang) * (t.tr * 1.04));
+        exportRoot.add(hold);
+      }
+    }
+
+    // Authentic Coast Redwood canopy proportions: bare reddish lower trunk (~28%), dense feathery boughs up to exact LiDAR topY!
+    // Tuned tier/card counts keep feathered shadows crisp while slashing GPU alpha-test overdraw by >60% for smooth mobile 60 FPS!
+    const castCanopyShadow = distFromHouse <= 62.0;
+    const targetFronds = castCanopyShadow ? shadowFrondGeos : farFrondGeos;
+    const tiers = castCanopyShadow ? 6 : 4;
+    const cardsPerTier = 2;
+    const canopyStartY = Math.max(footY + t.h * 0.28, t.holds ? 8.5 : footY + 7.5);
+    const canopySpanY = Math.max(8.0, topY - canopyStartY);
+    const crownDiam = Math.max(5.6, t.cr * 2.05);
+
+    for (let i = 0; i < tiers; i++) {
+      const frac = i / Math.max(1, tiers - 1);
+      const y = canopyStartY + frac * (canopySpanY * 0.94);
+      const boughSpan = crownDiam * (1.04 - frac * 0.64) * (0.92 + rand() * 0.16);
+      const baseAz = rand() * Math.PI * 2;
+
+      for (let k = 0; k < cardsPerTier; k++) {
+        const az = baseAz + k * Math.PI + (rand() - 0.5) * 0.45;
+        const droop = 0.24 + rand() * 0.26;
+
+        pivotObj.position.set(tx + (rand() - 0.5) * 0.5, y - k * 0.45, tz + (rand() - 0.5) * 0.5);
+        pivotObj.rotation.set(0, az, 0);
+        cardObj.position.set(0, 0, 0);
+        cardObj.rotation.set(-Math.PI / 2 + droop, 0, rand() * Math.PI * 2);
+        pivotObj.updateMatrixWorld(true);
+
+        const fg = new THREE.PlaneGeometry(boughSpan, boughSpan);
+        fg.applyMatrix4(cardObj.matrixWorld);
+        targetFronds.push(fg);
+      }
+    }
+
+    // Tapered crossed conifer crown spire reaching exact LiDAR topY
+    const spireW = Math.max(2.8, crownDiam * 0.34);
+    const spireH = Math.max(4.5, t.h * 0.13);
+    const spireCards = castCanopyShadow ? 2 : 1;
+    for (let c = 0; c < spireCards; c++) {
+      pivotObj.position.set(tx, topY - spireH * 0.42, tz);
+      pivotObj.rotation.set(0, c * (Math.PI / 2) + rand() * 0.5, 0);
+      cardObj.position.set(0, 0, 0);
+      cardObj.rotation.set(0, 0, 0);
+      pivotObj.updateMatrixWorld(true);
+
+      const topGeo = new THREE.PlaneGeometry(spireW, spireH);
+      topGeo.applyMatrix4(cardObj.matrixWorld);
+      targetFronds.push(topGeo);
+    }
+
+    if (Math.abs(tx) < 28 && tz > -28 && tz < 38) {
+      if (Math.abs(tx) < 16 && tz > -20 && tz < 28) {
+        addCollider(tx - t.tr, tx + t.tr, tz - t.tr, tz + t.tr, 10);
+      }
+      minimapFeatures.push({ type: 'tree', x: tx, z: tz, r: Math.max(1.3, t.cr * 0.38) });
     }
   });
+
+  if (trunkGeos.length > 0) {
+    const mergedTrunks = mergeGeometries(trunkGeos, false);
+    trunkGeos.forEach((g) => g.dispose());
+    const trunksMesh = addShadow(new THREE.Mesh(mergedTrunks, redwoodBarkMat), true, true);
+    trunksMesh.name = 'LidarRedwoodTrunks';
+    exportRoot.add(trunksMesh);
+  }
+  if (shadowFrondGeos.length > 0) {
+    const mergedInnerFronds = mergeGeometries(shadowFrondGeos, false);
+    shadowFrondGeos.forEach((g) => g.dispose());
+    const innerCanopy = addShadow(new THREE.Mesh(mergedInnerFronds, redwoodFrondMat), true, true);
+    innerCanopy.name = 'LidarRedwoodCanopyNear';
+    exportRoot.add(innerCanopy);
+  }
+  if (farFrondGeos.length > 0) {
+    const mergedFarFronds = mergeGeometries(farFrondGeos, false);
+    farFrondGeos.forEach((g) => g.dispose());
+    const farCanopy = new THREE.Mesh(mergedFarFronds, redwoodFrondMat);
+    farCanopy.castShadow = false;
+    farCanopy.receiveShadow = false;
+    farCanopy.name = 'LidarRedwoodCanopyFar';
+    exportRoot.add(farCanopy);
+  }
 
   // Weathered Wooden Utility Poles with Crossarms, Insulators & Sagging Overhead Power Lines along the Mountain Road (road_sheet_0.jpg 6s-18s, 65s!)
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c4a3a, roughness: 0.92 });
@@ -4424,10 +4457,10 @@ export function buildHomeScene(scene) {
       label: 'Aerial Drone',
       refImg: 'assets/refs/aerial.jpg',
       mode: 'drone',
-      target: [-1.2, 2.0, 13.2],
-      radius: 40.5,
-      theta: 0.72,
-      phi: 0.74,
+      target: [0.0, 3.6, 6.2],
+      radius: 30.0,
+      theta: -0.45,
+      phi: 0.72,
     },
     {
       label: 'Trailer & Santa',
