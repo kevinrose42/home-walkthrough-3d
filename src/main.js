@@ -5,6 +5,14 @@ import { createEnvironment } from './environment.js';
 import { Minimap } from './minimap.js';
 import { buildHomeScene } from './homeModel.js';
 import { SoundEngine } from './audio.js';
+import {
+  getSiteDateParts,
+  makeSiteDate,
+  getDaySolarEvents,
+  azimuthToCardinal,
+  formatTime12h,
+  formatShortDate,
+} from './solar.js';
 
 const params = new URLSearchParams(window.location.search);
 const isStillMode = params.get('still') === '1';
@@ -45,11 +53,6 @@ env.setNightFactorCallback((nf) => {
   if (home.setNightFactor) home.setNightFactor(nf);
   renderer.shadowMap.needsUpdate = true;
   requestRender();
-});
-env.applyPreset(home.defaultTimePreset || 'midday');
-
-document.querySelectorAll('.time-btn').forEach((btn) => {
-  btn.classList.toggle('active', btn.dataset.time === (home.defaultTimePreset || 'midday'));
 });
 
 const controls = new GameControls(camera, canvas, {
@@ -132,9 +135,21 @@ function setMobilePlacesOpen(open) {
   document.body.classList.toggle('places-open', open);
 }
 
+const btnSunToggle = document.getElementById('btn-sun-toggle');
+const sunPopover = document.getElementById('sun-popover');
+
+function setSunPopoverOpen(open) {
+  if (!sunPopover || !btnSunToggle) return;
+  sunPopover.classList.toggle('open', open);
+  btnSunToggle.classList.toggle('open', open);
+  btnSunToggle.classList.toggle('active', open);
+  btnSunToggle.setAttribute('aria-expanded', String(open));
+}
+
 function closeMobileDrawers() {
   setMobileMenuOpen(false);
   setMobilePlacesOpen(false);
+  setSunPopoverOpen(false);
 }
 
 if (btnMobileMenu) {
@@ -150,6 +165,13 @@ if (btnMobilePlaces) {
     const next = !wpContainer.classList.contains('open');
     setMobileMenuOpen(false);
     setMobilePlacesOpen(next);
+  });
+}
+
+if (btnSunToggle) {
+  btnSunToggle.addEventListener('click', () => {
+    const next = !sunPopover.classList.contains('open');
+    setSunPopoverOpen(next);
   });
 }
 
@@ -195,13 +217,181 @@ document.getElementById('btn-drone').addEventListener('click', () => {
   closeMobileDrawers();
 });
 
-document.querySelectorAll('.time-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const t = btn.dataset.time;
-    env.applyPreset(t);
-    document.querySelectorAll('.time-btn').forEach((b) => b.classList.toggle('active', b === btn));
+// Interactive Date, Time & Astronomical Sun Controller (always defaults to live current date & time)
+const sunPillIcon = document.getElementById('sun-pill-icon');
+const sunPillText = document.getElementById('sun-pill-text');
+const sunTimeReadout = document.getElementById('sun-time-readout');
+const sunLiveBadge = document.getElementById('sun-live-badge');
+const sunMetaReadout = document.getElementById('sun-meta-readout');
+const inputDate = document.getElementById('input-date');
+const inputTime = document.getElementById('input-time');
+const inputTimeSlider = document.getElementById('input-time-slider');
+const markSunrise = document.getElementById('mark-sunrise');
+const markNoon = document.getElementById('mark-noon');
+const markSunset = document.getElementById('mark-sunset');
+const btnTimeNow = document.getElementById('btn-time-now');
+const sunChips = Array.from(document.querySelectorAll('.sun-chip'));
+
+let isLiveTime = true;
+let simTime = getSiteDateParts(new Date());
+let cachedEventsKey = '';
+let dayEvents = null;
+
+function formatCompactMark(mins) {
+  const h = Math.floor(mins / 60) % 24;
+  const m = mins % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')}${h >= 12 ? 'p' : 'a'}`;
+}
+
+function ensureDayEvents() {
+  const key = `${simTime.year}-${simTime.month}-${simTime.day}`;
+  if (key !== cachedEventsKey || !dayEvents) {
+    cachedEventsKey = key;
+    dayEvents = getDaySolarEvents(simTime.year, simTime.month, simTime.day);
+    if (inputTimeSlider) {
+      const risePct = ((dayEvents.sunriseMin / 1440) * 100).toFixed(1);
+      const setPct = ((dayEvents.sunsetMin / 1440) * 100).toFixed(1);
+      inputTimeSlider.style.setProperty('--rise-pct', `${risePct}%`);
+      inputTimeSlider.style.setProperty('--set-pct', `${setPct}%`);
+    }
+    if (markSunrise) markSunrise.textContent = `Rise ${formatCompactMark(dayEvents.sunriseMin)}`;
+    if (markNoon) markNoon.textContent = `Noon ${formatCompactMark(dayEvents.noonMin)}`;
+    if (markSunset) markSunset.textContent = `Set ${formatCompactMark(dayEvents.sunsetMin)}`;
+  }
+  return dayEvents;
+}
+
+function applySimTime({ forceEnv = true, activeChip = null } = {}) {
+  const dt = makeSiteDate(simTime.year, simTime.month, simTime.day, simTime.hour, simTime.minute);
+  // Refresh timezone abbreviation (PST vs PDT) for the chosen date!
+  const refreshed = getSiteDateParts(dt);
+  simTime.tzName = refreshed.tzName;
+  ensureDayEvents();
+
+  const solar = env.applyDateTime(dt, { forceEnv });
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const dateStr = `${simTime.year}-${pad2(simTime.month)}-${pad2(simTime.day)}`;
+  const timeStr = `${pad2(simTime.hour)}:${pad2(simTime.minute)}`;
+  const time12 = formatTime12h(simTime.hour, simTime.minute);
+  const shortDate = formatShortDate(simTime.year, simTime.month, simTime.day);
+
+  if (inputDate && inputDate.value !== dateStr) inputDate.value = dateStr;
+  if (inputTime && inputTime.value !== timeStr) inputTime.value = timeStr;
+  if (inputTimeSlider) inputTimeSlider.value = String(simTime.hour * 60 + simTime.minute);
+
+  const icon = solar.elevation < -2 ? '☾' : solar.elevation < 13 ? '◐' : '☀';
+  if (sunPillIcon) sunPillIcon.textContent = icon;
+  if (sunPillText) sunPillText.textContent = `${shortDate} · ${time12}`;
+  if (sunTimeReadout) sunTimeReadout.textContent = `${time12} ${simTime.tzName}`;
+
+  if (sunLiveBadge) {
+    sunLiveBadge.textContent = isLiveTime ? 'Live' : 'Custom';
+    sunLiveBadge.classList.toggle('live', isLiveTime);
+  }
+  if (btnTimeNow) btnTimeNow.classList.toggle('active', isLiveTime);
+
+  if (sunMetaReadout) {
+    const weekday = dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/Los_Angeles' });
+    const fullDate = `${weekday}, ${shortDate}, ${simTime.year}`;
+    const sunDesc = solar.elevation >= 0
+      ? `Sun ${Math.round(solar.elevation)}° · ${Math.round(solar.azimuth)}° ${azimuthToCardinal(solar.azimuth)}`
+      : `Night · Sun ${Math.round(solar.elevation)}°`;
+    sunMetaReadout.textContent = `${fullDate} · ${sunDesc}`;
+  }
+
+  sunChips.forEach((chip) => chip.classList.toggle('active', chip.dataset.solar === activeChip));
+}
+
+function setToNow({ forceEnv = true } = {}) {
+  isLiveTime = true;
+  simTime = getSiteDateParts(new Date());
+  applySimTime({ forceEnv });
+}
+
+function jumpToSolarEvent(eventName) {
+  const ev = ensureDayEvents();
+  let mins = ev.noonMin;
+  if (eventName === 'sunrise') mins = ev.sunriseMin + 12;
+  else if (eventName === 'morning') mins = ev.morningMin;
+  else if (eventName === 'noon' || eventName === 'midday') mins = ev.noonMin;
+  else if (eventName === 'golden' || eventName === 'sunset') mins = ev.goldenMin;
+  else if (eventName === 'dusk') mins = ev.duskMin;
+  else if (eventName === 'night') mins = 22 * 60;
+  isLiveTime = false;
+  simTime.hour = Math.floor(mins / 60) % 24;
+  simTime.minute = mins % 60;
+  applySimTime({ forceEnv: true, activeChip: eventName === 'midday' ? 'noon' : eventName });
+}
+
+if (inputTimeSlider) {
+  const setScrubbing = (active) => {
+    sunPopover?.classList.toggle('scrubbing', active);
+    toolbarExtra?.classList.toggle('scrubbing', active);
+  };
+  inputTimeSlider.addEventListener('pointerdown', () => setScrubbing(true));
+  inputTimeSlider.addEventListener('pointerup', () => {
+    setScrubbing(false);
+    env.rebuildEnvMap();
+    requestRender();
   });
+  inputTimeSlider.addEventListener('pointercancel', () => setScrubbing(false));
+  inputTimeSlider.addEventListener('input', () => {
+    const mins = parseInt(inputTimeSlider.value, 10) || 0;
+    isLiveTime = false;
+    simTime.hour = Math.floor(mins / 60) % 24;
+    simTime.minute = mins % 60;
+    applySimTime({ forceEnv: false });
+  });
+  inputTimeSlider.addEventListener('change', () => {
+    setScrubbing(false);
+    env.rebuildEnvMap();
+    requestRender();
+  });
+}
+
+if (inputDate) {
+  inputDate.addEventListener('change', () => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(inputDate.value);
+    if (!m) return;
+    isLiveTime = false;
+    simTime.year = Math.max(1950, Math.min(2099, parseInt(m[1], 10)));
+    simTime.month = parseInt(m[2], 10);
+    simTime.day = parseInt(m[3], 10);
+    applySimTime({ forceEnv: true });
+  });
+}
+
+if (inputTime) {
+  inputTime.addEventListener('change', () => {
+    const m = /^(\d{2}):(\d{2})/.exec(inputTime.value);
+    if (!m) return;
+    isLiveTime = false;
+    simTime.hour = parseInt(m[1], 10) % 24;
+    simTime.minute = parseInt(m[2], 10) % 60;
+    applySimTime({ forceEnv: true });
+  });
+}
+
+if (btnTimeNow) {
+  btnTimeNow.addEventListener('click', () => setToNow({ forceEnv: true }));
+}
+
+sunChips.forEach((chip) => {
+  chip.addEventListener('click', () => jumpToSolarEvent(chip.dataset.solar));
 });
+
+// Keep real-time clock ticking smoothly every 30s when in Live mode
+if (!isStillMode) {
+  setInterval(() => {
+    if (isLiveTime && !document.hidden) {
+      setToNow({ forceEnv: true });
+    }
+  }, 30000);
+}
+
+// Always default to the current live date & time on page load
+setToNow({ forceEnv: true });
 
 document.getElementById('btn-lock').addEventListener('click', () => {
   if (controls.isPointerLocked) {
@@ -503,11 +693,29 @@ THREE.DefaultLoadingManager.onLoad = () => {
 };
 
 const wpParam = params.get('wp');
+const dateParam = params.get('date');
 const timeParam = params.get('time');
 if (params.get('intro') === '0') introOverlay.classList.add('hidden');
+if (dateParam) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateParam);
+  if (m) {
+    isLiveTime = false;
+    simTime.year = parseInt(m[1], 10);
+    simTime.month = parseInt(m[2], 10);
+    simTime.day = parseInt(m[3], 10);
+    applySimTime({ forceEnv: true });
+  }
+}
 if (timeParam) {
-  env.applyPreset(timeParam);
-  document.querySelectorAll('.time-btn').forEach((b) => b.classList.toggle('active', b.dataset.time === timeParam));
+  const tm = /^(\d{1,2}):(\d{2})$/.exec(timeParam);
+  if (tm) {
+    isLiveTime = false;
+    simTime.hour = parseInt(tm[1], 10) % 24;
+    simTime.minute = parseInt(tm[2], 10) % 60;
+    applySimTime({ forceEnv: true });
+  } else {
+    jumpToSolarEvent(timeParam);
+  }
 }
 if (wpParam !== null) {
   selectWaypoint(parseInt(wpParam, 10) || 0);

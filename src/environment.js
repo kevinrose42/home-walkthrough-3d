@@ -1,87 +1,212 @@
 import * as THREE from 'three';
+import { computeSolarPosition } from './solar.js';
 
 // Real-world orientation from North-up satellite view:
 //   +X = North (~2° true bearing — front entry deck & stepping-stone path)
 //   +Z = East  (~92° true bearing — front garage & driveway)
 //   -X = South (~182° true bearing — left shed alley & mountain road)
 //   -Z = West  (~272° true bearing — backyard deck & play lawn)
-// True solar azimuths below use standard compass degrees (0° = N, 90° = E, 180° = S, 270° = W)
-// for Northern California (~37°N latitude), where the sun arcs across the SOUTHERN sky.
 export const HOUSE_NORTH_BEARING_DEG = 2;
 
+// Legacy preset fallbacks (used when ?time=morning|midday|golden|dusk URL param is passed)
 export const TIME_PRESETS = {
-  morning: {
-    label: 'Morning',
-    sunElevation: 26,
-    sunAzimuth: 112, // East-Southeast (~9:00 AM): illuminates East-facing garage & driveway
+  morning: { label: 'Morning', sunElevation: 26, sunAzimuth: 112 },
+  midday: { label: 'Midday', sunElevation: 52, sunAzimuth: 172 },
+  golden: { label: 'Golden Hour', sunElevation: 12, sunAzimuth: 254 },
+  dusk: { label: 'Evening', sunElevation: 2, sunAzimuth: 266 },
+};
+
+// Continuous elevation-indexed atmospheric keyframes (-16° deep night -> +76° high summer noon)
+const ATMOSPHERE_STOPS = [
+  {
+    elev: -16,
+    sunColor: 0x6f8ec9,
+    sunIntensity: 0.42, // Soft silver-blue moonlight key so night walkthrough stays navigable
+    hemiSky: 0x263a66,
+    hemiGround: 0x151c22,
+    hemiIntensity: 0.56,
+    skyTop: 0x091124,
+    skyHorizon: 0x1b2947,
+    fogColor: 0x121d33,
+    fogDensity: 0.0062,
+    nightFactor: 1.0,
+    exposure: 1.08,
+  },
+  {
+    elev: -6,
+    sunColor: 0x8eaad9,
+    sunIntensity: 0.55,
+    hemiSky: 0x425f99,
+    hemiGround: 0x232d38,
+    hemiIntensity: 0.68,
+    skyTop: 0x122145,
+    skyHorizon: 0x455682,
+    fogColor: 0x283859,
+    fogDensity: 0.006,
+    nightFactor: 0.92,
+    exposure: 1.1,
+  },
+  {
+    elev: -1,
+    sunColor: 0xff8d52,
+    sunIntensity: 0.85,
+    hemiSky: 0x726e9e,
+    hemiGround: 0x3b3430,
+    hemiIntensity: 0.62,
+    skyTop: 0x1c2f63,
+    skyHorizon: 0xdc7f58,
+    fogColor: 0x996d64,
+    fogDensity: 0.0064,
+    nightFactor: 0.68,
+    exposure: 1.07,
+  },
+  {
+    elev: 4,
+    sunColor: 0xff9f52,
+    sunIntensity: 1.85,
+    hemiSky: 0x8f83b0,
+    hemiGround: 0x4d4134,
+    hemiIntensity: 0.6,
+    skyTop: 0x253e78,
+    skyHorizon: 0xf49d5d,
+    fogColor: 0xd6a27b,
+    fogDensity: 0.0063,
+    nightFactor: 0.44,
+    exposure: 1.05,
+  },
+  {
+    elev: 12,
+    sunColor: 0xffc07a,
+    sunIntensity: 2.48,
+    hemiSky: 0xa6bede,
+    hemiGround: 0x524c3e,
+    hemiIntensity: 0.68,
+    skyTop: 0x3f6ba8,
+    skyHorizon: 0xf0c79e,
+    fogColor: 0xdcc7b0,
+    fogDensity: 0.0056,
+    nightFactor: 0.16,
+    exposure: 1.05,
+  },
+  {
+    elev: 24,
     sunColor: 0xfff1dc,
-    sunIntensity: 2.55,
-    hemiSky: 0xb6d6f5,
-    hemiGround: 0x4c5842,
-    hemiIntensity: 0.78,
-    skyTop: 0x5c8dc4,
-    skyHorizon: 0xe2eef7,
-    fogColor: 0xd6e4ee,
-    fogDensity: 0.0052,
+    sunIntensity: 2.78,
+    hemiSky: 0xb9d8f5,
+    hemiGround: 0x4e5c45,
+    hemiIntensity: 0.8,
+    skyTop: 0x588ac2,
+    skyHorizon: 0xdfedf7,
+    fogColor: 0xd4e4ef,
+    fogDensity: 0.005,
     nightFactor: 0.0,
     exposure: 1.06,
   },
-  midday: {
-    label: 'Midday',
-    sunElevation: 52,
-    sunAzimuth: 172, // High South (~11:45 AM): sun arcs across Southern sky, shadows fall Northward
+  {
+    elev: 48,
     sunColor: 0xfff8ed,
-    sunIntensity: 3.0,
+    sunIntensity: 3.05,
     hemiSky: 0xc2def7,
     hemiGround: 0x54634a,
     hemiIntensity: 0.84,
-    skyTop: 0x5688c2,
+    skyTop: 0x5486c0,
     skyHorizon: 0xd7e7f4,
     fogColor: 0xd0e1ee,
     fogDensity: 0.0046,
     nightFactor: 0.0,
     exposure: 1.07,
   },
-  golden: {
-    label: 'Golden Hour',
-    sunElevation: 14,
-    sunAzimuth: 254, // West-Southwest (~5:30 PM): golden sunset behind backyard redwoods
-    sunColor: 0xffaa5c,
-    sunIntensity: 2.45,
-    hemiSky: 0x9b88b5,
-    hemiGround: 0x544536,
-    hemiIntensity: 0.58,
-    skyTop: 0x243b74,
-    skyHorizon: 0xf4a464,
-    fogColor: 0xdfb088,
-    fogDensity: 0.0064,
-    nightFactor: 0.35,
-    exposure: 1.04,
+  {
+    elev: 76,
+    sunColor: 0xfffbf4,
+    sunIntensity: 3.18,
+    hemiSky: 0xc8e3fa,
+    hemiGround: 0x58684e,
+    hemiIntensity: 0.88,
+    skyTop: 0x4b7fbb,
+    skyHorizon: 0xd2e5f5,
+    fogColor: 0xcce0ee,
+    fogDensity: 0.0042,
+    nightFactor: 0.0,
+    exposure: 1.08,
   },
-  dusk: {
-    label: 'Evening',
-    sunElevation: 6,
-    sunAzimuth: 268, // Setting due West behind the backyard redwood grove
-    sunColor: 0x9ab4e8,
-    sunIntensity: 0.92,
-    hemiSky: 0x5273b0,
-    hemiGround: 0x2b3642,
-    hemiIntensity: 0.78,
-    skyTop: 0x132247,
-    skyHorizon: 0x4c5e8a,
-    fogColor: 0x293a5c,
-    fogDensity: 0.0058,
-    nightFactor: 0.92,
-    exposure: 1.12,
-  },
-};
+];
+
+const _colA = new THREE.Color();
+const _colB = new THREE.Color();
+
+function lerpHex(hexA, hexB, t, outColor) {
+  _colA.setHex(hexA);
+  _colB.setHex(hexB);
+  return outColor.copy(_colA).lerp(_colB, t);
+}
+
+function sampleAtmosphere(elevDeg) {
+  const stops = ATMOSPHERE_STOPS;
+  if (elevDeg <= stops[0].elev) {
+    const s = stops[0];
+    return {
+      sunColor: new THREE.Color(s.sunColor),
+      sunIntensity: s.sunIntensity,
+      hemiSky: new THREE.Color(s.hemiSky),
+      hemiGround: new THREE.Color(s.hemiGround),
+      hemiIntensity: s.hemiIntensity,
+      skyTop: new THREE.Color(s.skyTop),
+      skyHorizon: new THREE.Color(s.skyHorizon),
+      fogColor: new THREE.Color(s.fogColor),
+      fogDensity: s.fogDensity,
+      nightFactor: s.nightFactor,
+      exposure: s.exposure,
+    };
+  }
+  const last = stops[stops.length - 1];
+  if (elevDeg >= last.elev) {
+    return {
+      sunColor: new THREE.Color(last.sunColor),
+      sunIntensity: last.sunIntensity,
+      hemiSky: new THREE.Color(last.hemiSky),
+      hemiGround: new THREE.Color(last.hemiGround),
+      hemiIntensity: last.hemiIntensity,
+      skyTop: new THREE.Color(last.skyTop),
+      skyHorizon: new THREE.Color(last.skyHorizon),
+      fogColor: new THREE.Color(last.fogColor),
+      fogDensity: last.fogDensity,
+      nightFactor: last.nightFactor,
+      exposure: last.exposure,
+    };
+  }
+  let a = stops[0];
+  let b = stops[1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (elevDeg >= stops[i].elev && elevDeg <= stops[i + 1].elev) {
+      a = stops[i];
+      b = stops[i + 1];
+      break;
+    }
+  }
+  const t = (elevDeg - a.elev) / Math.max(1e-5, b.elev - a.elev);
+  const lerp = THREE.MathUtils.lerp;
+  return {
+    sunColor: lerpHex(a.sunColor, b.sunColor, t, new THREE.Color()),
+    sunIntensity: lerp(a.sunIntensity, b.sunIntensity, t),
+    hemiSky: lerpHex(a.hemiSky, b.hemiSky, t, new THREE.Color()),
+    hemiGround: lerpHex(a.hemiGround, b.hemiGround, t, new THREE.Color()),
+    hemiIntensity: lerp(a.hemiIntensity, b.hemiIntensity, t),
+    skyTop: lerpHex(a.skyTop, b.skyTop, t, new THREE.Color()),
+    skyHorizon: lerpHex(a.skyHorizon, b.skyHorizon, t, new THREE.Color()),
+    fogColor: lerpHex(a.fogColor, b.fogColor, t, new THREE.Color()),
+    fogDensity: lerp(a.fogDensity, b.fogDensity, t),
+    nightFactor: lerp(a.nightFactor, b.nightFactor, t),
+    exposure: lerp(a.exposure, b.exposure, t),
+  };
+}
 
 export function createEnvironment(scene, renderer) {
   const hemiLight = new THREE.HemisphereLight(0xb2d8ff, 0x526148, 0.78);
   hemiLight.position.set(0, 40, 0);
   scene.add(hemiLight);
 
-  // Main Sun DirectionalLight with tight frustum centered over the house, driveway & yard
+  // Main Sun (or soft night Moon) DirectionalLight with tight frustum centered over house & yard
   const sunLight = new THREE.DirectionalLight(0xfff8eb, 3.05);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 1024;
@@ -104,13 +229,14 @@ export function createEnvironment(scene, renderer) {
   bounceLight.position.set(22, 16, 18);
   scene.add(bounceLight);
 
-  // Procedural sky dome with clouds, forest horizon mist, and sun disc
+  // Procedural sky dome with clouds, forest horizon mist, stars, and sun disc
   const skyUniforms = {
-    topColor: { value: new THREE.Color(0x2161b5) },
-    horizonColor: { value: new THREE.Color(0xcbe3f7) },
+    topColor: { value: new THREE.Color(0x5688c2) },
+    horizonColor: { value: new THREE.Color(0xd7e7f4) },
     groundColor: { value: new THREE.Color(0x2b3e28) },
-    sunDir: { value: new THREE.Vector3(0.4, 0.7, 0.5).normalize() },
+    sunDir: { value: new THREE.Vector3(-0.6, 0.78, 0.15).normalize() },
     sunColor: { value: new THREE.Color(0xfff8eb) },
+    sunVisible: { value: 1.0 },
     nightFactor: { value: 0.0 },
   };
 
@@ -133,6 +259,7 @@ export function createEnvironment(scene, renderer) {
       uniform vec3 groundColor;
       uniform vec3 sunDir;
       uniform vec3 sunColor;
+      uniform float sunVisible;
       uniform float nightFactor;
       varying vec3 vWorldPos;
 
@@ -176,23 +303,23 @@ export function createEnvironment(scene, renderer) {
         if (dir.y > 0.03) {
           vec2 uv = dir.xz / (dir.y + 0.28) * 1.35;
           float c = fbm(uv + vec2(1.7, 3.1));
-          float cloudMask = smoothstep(0.47, 0.78, c) * smoothstep(0.03, 0.22, dir.y) * (1.0 - nightFactor * 0.72);
-          vec3 cloudCol = mix(vec3(0.98, 0.99, 1.0), sunColor, 0.25);
+          float cloudMask = smoothstep(0.47, 0.78, c) * smoothstep(0.03, 0.22, dir.y) * (1.0 - nightFactor * 0.76);
+          vec3 cloudCol = mix(vec3(0.98, 0.99, 1.0), sunColor, 0.28);
           col = mix(col, cloudCol, cloudMask * 0.42);
         }
 
         // Subtle stars at night
-        if (nightFactor > 0.5 && dir.y > 0.12) {
-          float s = hash(floor(dir.xz * 260.0));
-          if (s > 0.996) {
-            col += vec3(0.85, 0.9, 1.0) * (nightFactor - 0.5) * 1.4;
+        if (nightFactor > 0.45 && dir.y > 0.08) {
+          float s = hash(floor(dir.xz / (dir.y + 0.15) * 180.0));
+          if (s > 0.9955) {
+            col += vec3(0.86, 0.91, 1.0) * smoothstep(0.45, 0.95, nightFactor) * 1.15;
           }
         }
 
-        // Sun glow & disc
+        // Sun glow & disc (fades cleanly below the horizon during twilight/night)
         float sunDot = max(dot(dir, normalize(sunDir)), 0.0);
-        col += sunColor * pow(sunDot, 16.0) * 0.28 * (1.0 - nightFactor * 0.85);
-        col += sunColor * smoothstep(0.9985, 0.9996, sunDot) * 1.6 * (1.0 - nightFactor * 0.92);
+        col += sunColor * pow(sunDot, 12.0) * 0.3 * sunVisible;
+        col += sunColor * smoothstep(0.9985, 0.9996, sunDot) * 1.65 * smoothstep(0.15, 0.65, sunVisible);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -208,60 +335,100 @@ export function createEnvironment(scene, renderer) {
   const envSkyMesh = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), skyMat);
   envScene.add(envSkyMesh);
   let envRT = null;
+  let lastEnvRebuildMs = 0;
 
-  function rebuildEnvMap() {
+  function rebuildEnvMap(force = false) {
+    const now = performance.now();
+    if (!force && envRT && now - lastEnvRebuildMs < 140) return;
+    lastEnvRebuildMs = now;
     if (envRT) envRT.dispose();
     envRT = pmrem.fromScene(envScene, 0.04);
     scene.environment = envRT.texture;
   }
 
-  scene.fog = new THREE.FogExp2(0xc9deef, 0.0044);
+  scene.fog = new THREE.FogExp2(0xd0e1ee, 0.0046);
 
-  let currentPresetKey = 'midday';
+  let currentPresetKey = 'live';
+  let currentSolar = { elevation: 30, azimuth: 175, nightFactor: 0 };
   let onNightFactorChange = null;
+
+  function applySolarAngles(elevDeg, azimDeg, { forceEnv = true } = {}) {
+    const atm = sampleAtmosphere(elevDeg);
+
+    // Convert true compass azimuth (0°=N, 90°=E, 180°=S, 270°=W) into 3D world axes (+X=North, +Z=East)
+    const relAzim = THREE.MathUtils.degToRad(azimDeg - HOUSE_NORTH_BEARING_DEG);
+    const elevRad = THREE.MathUtils.degToRad(elevDeg);
+    const skySunDir = new THREE.Vector3(
+      Math.cos(elevRad) * Math.cos(relAzim),
+      Math.sin(elevRad),
+      Math.cos(elevRad) * Math.sin(relAzim)
+    ).normalize();
+
+    // When the sun drops below the horizon at night, switch the directional shadow key smoothly
+    // to a gentle high moonlit direction so shadows don't flip upward from underneath the ground.
+    let lightDir = skySunDir;
+    if (elevDeg < 2) {
+      const clampedElev = Math.max(2, elevDeg);
+      const lowRad = THREE.MathUtils.degToRad(clampedElev);
+      const lowSunDir = new THREE.Vector3(
+        Math.cos(lowRad) * Math.cos(relAzim),
+        Math.sin(lowRad),
+        Math.cos(lowRad) * Math.sin(relAzim)
+      ).normalize();
+      const moonDir = new THREE.Vector3(-0.48, 0.72, 0.5).normalize();
+      const moonBlend = 1 - THREE.MathUtils.smoothstep(elevDeg, -8, 2);
+      lightDir = lowSunDir.lerp(moonDir, moonBlend).normalize();
+    }
+
+    sunLight.position.copy(sunLight.target.position).addScaledVector(lightDir, 48);
+    sunLight.color.copy(atm.sunColor);
+    sunLight.intensity = atm.sunIntensity;
+
+    hemiLight.color.copy(atm.hemiSky);
+    hemiLight.groundColor.copy(atm.hemiGround);
+    hemiLight.intensity = atm.hemiIntensity;
+
+    bounceLight.position.set(-lightDir.x * 26, 14, -lightDir.z * 26);
+    bounceLight.intensity = 0.42 * (1 - atm.nightFactor * 0.65);
+
+    skyUniforms.topColor.value.copy(atm.skyTop);
+    skyUniforms.horizonColor.value.copy(atm.skyHorizon);
+    skyUniforms.groundColor.value.setHex(atm.nightFactor > 0.6 ? 0x101814 : 0x2a3e27);
+    skyUniforms.sunDir.value.copy(skySunDir);
+    skyUniforms.sunColor.value.copy(atm.sunColor);
+    skyUniforms.sunVisible.value = THREE.MathUtils.smoothstep(elevDeg, -6, 3);
+    skyUniforms.nightFactor.value = atm.nightFactor;
+
+    scene.fog.color.copy(atm.fogColor);
+    scene.fog.density = atm.fogDensity;
+
+    renderer.toneMappingExposure = atm.exposure;
+    rebuildEnvMap(forceEnv);
+
+    currentSolar = { elevation: elevDeg, azimuth: azimDeg, nightFactor: atm.nightFactor };
+    if (onNightFactorChange) onNightFactorChange(atm.nightFactor);
+    return currentSolar;
+  }
+
+  function applyDateTime(date, opts = {}) {
+    currentPresetKey = 'custom';
+    const pos = computeSolarPosition(date);
+    return applySolarAngles(pos.elevation, pos.azimuth, opts);
+  }
 
   function applyPreset(key) {
     const p = TIME_PRESETS[key] || TIME_PRESETS.midday;
     currentPresetKey = key;
-
-    // Convert true compass azimuth (0°=N, 90°=E, 180°=S, 270°=W) into 3D world axes (+X=North, +Z=East)
-    const elev = THREE.MathUtils.degToRad(p.sunElevation);
-    const relAzim = THREE.MathUtils.degToRad(p.sunAzimuth - HOUSE_NORTH_BEARING_DEG);
-    const sunDir = new THREE.Vector3(
-      Math.cos(elev) * Math.cos(relAzim),
-      Math.sin(elev),
-      Math.cos(elev) * Math.sin(relAzim)
-    ).normalize();
-
-    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDir, 48);
-    sunLight.color.setHex(p.sunColor);
-    sunLight.intensity = p.sunIntensity;
-
-    hemiLight.color.setHex(p.hemiSky);
-    hemiLight.groundColor.setHex(p.hemiGround);
-    hemiLight.intensity = p.hemiIntensity;
-
-    bounceLight.position.set(-sunDir.x * 26, 14, -sunDir.z * 26);
-    bounceLight.intensity = 0.42 * (1 - p.nightFactor * 0.65);
-
-    skyUniforms.topColor.value.setHex(p.skyTop);
-    skyUniforms.horizonColor.value.setHex(p.skyHorizon);
-    skyUniforms.groundColor.value.setHex(p.nightFactor > 0.6 ? 0x101814 : 0x2a3e27);
-    skyUniforms.sunDir.value.copy(sunDir);
-    skyUniforms.sunColor.value.setHex(p.sunColor);
-    skyUniforms.nightFactor.value = p.nightFactor;
-
-    scene.fog.color.setHex(p.fogColor);
-    scene.fog.density = p.fogDensity;
-
-    renderer.toneMappingExposure = p.exposure;
-    rebuildEnvMap();
-    if (onNightFactorChange) onNightFactorChange(p.nightFactor);
+    return applySolarAngles(p.sunElevation, p.sunAzimuth, { forceEnv: true });
   }
 
   return {
+    applyDateTime,
+    applySolarAngles,
     applyPreset,
+    rebuildEnvMap: () => rebuildEnvMap(true),
     getPreset: () => currentPresetKey,
+    getSolar: () => currentSolar,
     setNightFactorCallback: (cb) => { onNightFactorChange = cb; },
   };
 }

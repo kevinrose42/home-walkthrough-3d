@@ -112,6 +112,7 @@ html, body {
 }
 
 .toolbar {
+  position: relative;
   padding: 6px;
   display: flex;
   flex-wrap: wrap;
@@ -213,6 +214,249 @@ body.is-fullscreen #btn-fullscreen .icon-exit-fs {
   height: 20px;
   background: var(--hud-border);
   margin: 0 2px;
+}
+
+/* Interactive Date, Time & Solar Scrubber Widget */
+.sun-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-pill-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.sun-pill-chev {
+  font-size: 10px;
+  opacity: 0.72;
+  transition: transform 0.16s ease;
+}
+
+.sun-pill.open .sun-pill-chev {
+  transform: rotate(180deg);
+}
+
+.sun-popover {
+  display: none;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 318px;
+  padding: 13px 14px;
+  background: rgba(16, 20, 25, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.44);
+  flex-direction: column;
+  gap: 11px;
+  z-index: 30;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.sun-popover.open {
+  display: flex;
+}
+
+.sun-popover.scrubbing {
+  background: rgba(16, 20, 25, 0.56);
+}
+
+.sun-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sun-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sun-readout-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sun-time-readout {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-text);
+}
+
+.sun-live-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(229, 184, 105, 0.18);
+  color: #f4d08c;
+  border: 1px solid rgba(229, 184, 105, 0.36);
+}
+
+.sun-live-badge.live {
+  background: rgba(74, 210, 128, 0.18);
+  color: #82e8a8;
+  border-color: rgba(74, 210, 128, 0.42);
+}
+
+.sun-meta-readout {
+  font-size: 11px;
+  color: var(--hud-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-now {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.sun-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sun-slider {
+  --rise-pct: 30%;
+  --set-pct: 71%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(
+    90deg,
+    #101a36 0%,
+    #18274d calc(var(--rise-pct) - 6%),
+    #e59254 var(--rise-pct),
+    #78b4e8 calc(var(--rise-pct) + 10%),
+    #8ec7f4 50%,
+    #78b4e8 calc(var(--set-pct) - 10%),
+    #e5884a var(--set-pct),
+    #1a2a52 calc(var(--set-pct) + 6%),
+    #101a36 100%
+  );
+}
+
+.sun-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff7db, #e8b355);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+  transition: transform 0.1s ease;
+}
+
+.sun-slider::-webkit-slider-thumb:active {
+  transform: scale(1.14);
+  cursor: grabbing;
+}
+
+.sun-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff7db, #e8b355);
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+}
+
+.sun-marks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--hud-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-inputs-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 8px;
+}
+
+.sun-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--hud-muted);
+}
+
+.sun-field input {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--hud-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  color-scheme: dark;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sun-field input:focus {
+  border-color: rgba(229, 184, 105, 0.78);
+  background: rgba(0, 0, 0, 0.48);
+}
+
+.sun-chips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.sun-chip {
+  padding: 6px 3px;
+  font-size: 11px;
+  text-align: center;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sun-chip:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.sun-chip.active {
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  border-color: var(--hud-accent);
 }
 
 /* Bottom left viewpoints & controls */
@@ -587,6 +831,50 @@ body.is-fullscreen #btn-fullscreen .icon-exit-fs {
 
   .toolbar-extra.open {
     display: flex;
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+  }
+
+  .toolbar-extra.scrubbing {
+    background: rgba(16, 20, 25, 0.36);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+  }
+
+  .sun-popover {
+    position: static;
+    display: flex;
+    width: 100%;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    gap: 9px;
+  }
+
+  .sun-popover.scrubbing {
+    background: transparent;
+  }
+
+  .sun-slider {
+    height: 12px;
+  }
+
+  .sun-slider::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .sun-field input {
+    padding: 8px 8px;
+    font-size: 13px;
+  }
+
+  .sun-chip {
+    padding: 7px 2px;
+    font-size: 11px;
   }
 
   .mobile-sheet-label {
@@ -596,19 +884,6 @@ body.is-fullscreen #btn-fullscreen .icon-exit-fs {
     letter-spacing: 0.06em;
     color: var(--hud-muted);
     margin-bottom: -4px;
-  }
-
-  .time-group {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    width: 100%;
-    padding: 3px;
-  }
-
-  .time-group .btn {
-    padding: 8px 4px;
-    font-size: 12px;
-    text-align: center;
   }
 
   .toolbar-actions {

@@ -1705,8 +1705,8 @@
 	let _seed = 1234567;
 
 
-	const DEG2RAD = Math.PI / 180;
-	const RAD2DEG = 180 / Math.PI;
+	const DEG2RAD$1 = Math.PI / 180;
+	const RAD2DEG$1 = 180 / Math.PI;
 
 	/**
 	 * Generate a [UUID](https://en.wikipedia.org/wiki/Universally_unique_identifier)
@@ -1963,7 +1963,7 @@
 	 */
 	function degToRad( degrees ) {
 
-		return degrees * DEG2RAD;
+		return degrees * DEG2RAD$1;
 
 	}
 
@@ -1975,7 +1975,7 @@
 	 */
 	function radToDeg( radians ) {
 
-		return radians * RAD2DEG;
+		return radians * RAD2DEG$1;
 
 	}
 
@@ -2166,8 +2166,8 @@
 	 * @hideconstructor
 	 */
 	const MathUtils = {
-		DEG2RAD: DEG2RAD,
-		RAD2DEG: RAD2DEG,
+		DEG2RAD: DEG2RAD$1,
+		RAD2DEG: RAD2DEG$1,
 		/**
 		 * Generate a [UUID](https://en.wikipedia.org/wiki/Universally_unique_identifier)
 		 * (universally unique identifier).
@@ -33684,7 +33684,7 @@
 			/** see {@link http://www.bobatkins.com/photography/technical/field_of_view.html} */
 			const vExtentSlope = 0.5 * this.getFilmHeight() / focalLength;
 
-			this.fov = RAD2DEG * 2 * Math.atan( vExtentSlope );
+			this.fov = RAD2DEG$1 * 2 * Math.atan( vExtentSlope );
 			this.updateProjectionMatrix();
 
 		}
@@ -33697,7 +33697,7 @@
 		 */
 		getFocalLength() {
 
-			const vExtentSlope = Math.tan( DEG2RAD * 0.5 * this.fov );
+			const vExtentSlope = Math.tan( DEG2RAD$1 * 0.5 * this.fov );
 
 			return 0.5 * this.getFilmHeight() / vExtentSlope;
 
@@ -33710,8 +33710,8 @@
 		 */
 		getEffectiveFOV() {
 
-			return RAD2DEG * 2 * Math.atan(
-				Math.tan( DEG2RAD * 0.5 * this.fov ) / this.zoom );
+			return RAD2DEG$1 * 2 * Math.atan(
+				Math.tan( DEG2RAD$1 * 0.5 * this.fov ) / this.zoom );
 
 		}
 
@@ -33871,7 +33871,7 @@
 		updateProjectionMatrix() {
 
 			const near = this.near;
-			let top = near * Math.tan( DEG2RAD * 0.5 * this.fov ) / this.zoom;
+			let top = near * Math.tan( DEG2RAD$1 * 0.5 * this.fov ) / this.zoom;
 			let height = 2 * top;
 			let width = this.aspect * height;
 			let left = -0.5 * width;
@@ -50329,7 +50329,7 @@ void main() {
 
 				if ( camera.isPerspectiveCamera ) {
 
-					camera.fov = RAD2DEG * 2 * Math.atan( 1 / camera.projectionMatrix.elements[ 5 ] );
+					camera.fov = RAD2DEG$1 * 2 * Math.atan( 1 / camera.projectionMatrix.elements[ 5 ] );
 					camera.zoom = 1;
 
 				}
@@ -59694,88 +59694,397 @@ void main() {
 	  }
 	}
 
+	/**
+	 * Real-world astronomical solar position & sunrise/noon/sunset calculator
+	 * for 120 Redwood Grove (Santa Cruz Mountains, CA: ~37.13°N, 122.09°W, America/Los_Angeles).
+	 *
+	 * Uses the USNO / NOAA low-precision solar ephemeris (~0.01° accuracy from 1950 to 2050).
+	 */
+
+	const SITE_LAT = 37.13;
+	const SITE_LON = -122.09; // West is negative
+	const SITE_TIMEZONE = 'America/Los_Angeles';
+
+	const DEG2RAD = Math.PI / 180;
+	const RAD2DEG = 180 / Math.PI;
+
+	function mod360(deg) {
+	  return ((deg % 360) + 360) % 360;
+	}
+
+	/**
+	 * Compute true solar elevation (degrees above horizon) and true compass azimuth
+	 * (degrees clockwise from True North: 0°=N, 90°=E, 180°=S, 270°=W) for a JS Date.
+	 */
+	function computeSolarPosition(date, lat = SITE_LAT, lon = SITE_LON) {
+	  const jd = date.getTime() / 86400000 + 2440587.5;
+	  const n = jd - 2451545.0; // Days since J2000.0
+
+	  const L = mod360(280.460 + 0.9856474 * n);
+	  const g = mod360(357.528 + 0.9856003 * n);
+	  const gRad = g * DEG2RAD;
+
+	  const lambda = mod360(L + 1.915 * Math.sin(gRad) + 0.020 * Math.sin(2 * gRad));
+	  const lamRad = lambda * DEG2RAD;
+	  const epsRad = (23.439 - 0.0000004 * n) * DEG2RAD;
+
+	  const sinDec = Math.sin(epsRad) * Math.sin(lamRad);
+	  const decRad = Math.asin(Math.max(-1, Math.min(1, sinDec)));
+	  const raRad = Math.atan2(Math.cos(epsRad) * Math.sin(lamRad), Math.cos(lamRad));
+
+	  // Greenwich Mean Sidereal Time & Local Hour Angle
+	  const gmstDeg = mod360(280.46061837 + 360.98564736629 * n);
+	  const lstRad = (gmstDeg + lon) * DEG2RAD;
+	  const haRad = lstRad - raRad;
+
+	  const latRad = lat * DEG2RAD;
+	  const sinAlt = Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad);
+	  const altRad = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+	  const cosAlt = Math.max(1e-6, Math.cos(altRad));
+
+	  const cosAz = (Math.sin(decRad) - Math.sin(altRad) * Math.sin(latRad)) / (cosAlt * Math.cos(latRad));
+	  const sinAz = (-Math.cos(decRad) * Math.sin(haRad)) / cosAlt;
+	  const azimuth = mod360(Math.atan2(sinAz, Math.max(-1, Math.min(1, cosAz))) * RAD2DEG);
+
+	  // Subtle atmospheric refraction near horizon for accurate sunrise/sunset visuals
+	  let elevation = altRad * RAD2DEG;
+	  if (elevation > -1.5 && elevation < 15) {
+	    const h = Math.max(-0.5, elevation);
+	    elevation += (1.02 / Math.tan((h + 10.3 / (h + 5.11)) * DEG2RAD)) / 60;
+	  }
+
+	  return { elevation, azimuth };
+	}
+
+	/**
+	 * Extract local wall-clock parts (year, month 1..12, day 1..31, hour 0..23, minute 0..59)
+	 * in the home's Pacific timezone (or browser local timezone if Intl fails).
+	 */
+	function getSiteDateParts(date = new Date(), timeZone = SITE_TIMEZONE) {
+	  try {
+	    const fmt = new Intl.DateTimeFormat('en-US', {
+	      timeZone,
+	      year: 'numeric',
+	      month: '2-digit',
+	      day: '2-digit',
+	      hour: '2-digit',
+	      minute: '2-digit',
+	      hourCycle: 'h23',
+	      timeZoneName: 'short',
+	    });
+	    const parts = {};
+	    for (const p of fmt.formatToParts(date)) {
+	      parts[p.type] = p.value;
+	    }
+	    const hour = parseInt(parts.hour, 10) % 24;
+	    const minute = parseInt(parts.minute, 10);
+	    return {
+	      year: parseInt(parts.year, 10),
+	      month: parseInt(parts.month, 10),
+	      day: parseInt(parts.day, 10),
+	      hour,
+	      minute,
+	      tzName: parts.timeZoneName || 'PT',
+	    };
+	  } catch {
+	    return {
+	      year: date.getFullYear(),
+	      month: date.getMonth() + 1,
+	      day: date.getDate(),
+	      hour: date.getHours(),
+	      minute: date.getMinutes(),
+	      tzName: 'Local',
+	    };
+	  }
+	}
+
+	/**
+	 * Construct an exact UTC JS Date corresponding to a Pacific wall-clock date & time
+	 * (handles PST -08:00 and PDT -07:00 transitions automatically).
+	 */
+	function makeSiteDate(year, month, day, hour, minute, timeZone = SITE_TIMEZONE) {
+	  // Initial guess in UTC, then iteratively align wall-clock offset (converges in 2 steps even across DST)
+	  let guess = new Date(Date.UTC(year, month - 1, day, hour + 8, minute, 0, 0));
+	  for (let i = 0; i < 3; i++) {
+	    const p = getSiteDateParts(guess, timeZone);
+	    const targetUtc = Date.UTC(year, month - 1, day, hour, minute);
+	    const gotUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+	    const diffMs = targetUtc - gotUtc;
+	    if (Math.abs(diffMs) < 1000) break;
+	    guess = new Date(guess.getTime() + diffMs);
+	  }
+	  return guess;
+	}
+
+	/**
+	 * Compute exact local minutes-from-midnight for Sunrise, Solar Noon, Golden Hour, and Sunset
+	 * on the given (year, month, day) at the house's coordinates.
+	 */
+	function getDaySolarEvents(year, month, day) {
+	  let maxElev = -90;
+	  let noonMin = 720;
+	  let sunriseMin = null;
+	  let sunsetMin = null;
+	  let prevElev = null;
+
+	  // Scan every 6 minutes across the day, then linearly interpolate crossings
+	  for (let m = 0; m <= 1440; m += 6) {
+	    const h = Math.floor(m / 60);
+	    const min = m % 60;
+	    const d = makeSiteDate(year, month, day, h, min);
+	    const { elevation } = computeSolarPosition(d);
+	    if (elevation > maxElev) {
+	      maxElev = elevation;
+	      noonMin = m;
+	    }
+	    if (prevElev !== null) {
+	      if (prevElev <= 0 && elevation > 0 && sunriseMin === null) {
+	        const frac = -prevElev / (elevation - prevElev);
+	        sunriseMin = Math.round(m - 6 + frac * 6);
+	      }
+	      if (prevElev >= 0 && elevation < 0 && sunsetMin === null) {
+	        const frac = prevElev / (prevElev - elevation);
+	        sunsetMin = Math.round(m - 6 + frac * 6);
+	      }
+	    }
+	    prevElev = elevation;
+	  }
+
+	  const rise = sunriseMin ?? 420;
+	  const set = sunsetMin ?? 1080;
+	  return {
+	    sunriseMin: rise,
+	    morningMin: Math.min(noonMin - 60, rise + 105),
+	    noonMin,
+	    goldenMin: Math.max(noonMin + 60, set - 42),
+	    sunsetMin: set,
+	    duskMin: Math.min(1410, set + 25),
+	    maxElevation: maxElev,
+	  };
+	}
+
+	function azimuthToCardinal(az) {
+	  const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+	  return dirs[Math.round(mod360(az) / 22.5) % 16];
+	}
+
+	function formatTime12h(hour, minute) {
+	  const suffix = hour >= 12 ? 'PM' : 'AM';
+	  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+	  return `${h12}:${String(minute).padStart(2, '0')} ${suffix}`;
+	}
+
+	function formatShortDate(year, month, day) {
+	  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+	  return `${months[(month - 1) % 12]} ${day}`;
+	}
+
 	// Real-world orientation from North-up satellite view:
 	//   +X = North (~2° true bearing — front entry deck & stepping-stone path)
 	//   +Z = East  (~92° true bearing — front garage & driveway)
 	//   -X = South (~182° true bearing — left shed alley & mountain road)
 	//   -Z = West  (~272° true bearing — backyard deck & play lawn)
-	// True solar azimuths below use standard compass degrees (0° = N, 90° = E, 180° = S, 270° = W)
-	// for Northern California (~37°N latitude), where the sun arcs across the SOUTHERN sky.
 	const HOUSE_NORTH_BEARING_DEG = 2;
 
+	// Legacy preset fallbacks (used when ?time=morning|midday|golden|dusk URL param is passed)
 	const TIME_PRESETS = {
-	  morning: {
-	    label: 'Morning',
-	    sunElevation: 26,
-	    sunAzimuth: 112, // East-Southeast (~9:00 AM): illuminates East-facing garage & driveway
+	  morning: { label: 'Morning', sunElevation: 26, sunAzimuth: 112 },
+	  midday: { label: 'Midday', sunElevation: 52, sunAzimuth: 172 },
+	  golden: { label: 'Golden Hour', sunElevation: 12, sunAzimuth: 254 },
+	  dusk: { label: 'Evening', sunElevation: 2, sunAzimuth: 266 },
+	};
+
+	// Continuous elevation-indexed atmospheric keyframes (-16° deep night -> +76° high summer noon)
+	const ATMOSPHERE_STOPS = [
+	  {
+	    elev: -16,
+	    sunColor: 0x6f8ec9,
+	    sunIntensity: 0.42, // Soft silver-blue moonlight key so night walkthrough stays navigable
+	    hemiSky: 0x263a66,
+	    hemiGround: 0x151c22,
+	    hemiIntensity: 0.56,
+	    skyTop: 0x091124,
+	    skyHorizon: 0x1b2947,
+	    fogColor: 0x121d33,
+	    fogDensity: 0.0062,
+	    nightFactor: 1.0,
+	    exposure: 1.08,
+	  },
+	  {
+	    elev: -6,
+	    sunColor: 0x8eaad9,
+	    sunIntensity: 0.55,
+	    hemiSky: 0x425f99,
+	    hemiGround: 0x232d38,
+	    hemiIntensity: 0.68,
+	    skyTop: 0x122145,
+	    skyHorizon: 0x455682,
+	    fogColor: 0x283859,
+	    fogDensity: 0.006,
+	    nightFactor: 0.92,
+	    exposure: 1.1,
+	  },
+	  {
+	    elev: -1,
+	    sunColor: 0xff8d52,
+	    sunIntensity: 0.85,
+	    hemiSky: 0x726e9e,
+	    hemiGround: 0x3b3430,
+	    hemiIntensity: 0.62,
+	    skyTop: 0x1c2f63,
+	    skyHorizon: 0xdc7f58,
+	    fogColor: 0x996d64,
+	    fogDensity: 0.0064,
+	    nightFactor: 0.68,
+	    exposure: 1.07,
+	  },
+	  {
+	    elev: 4,
+	    sunColor: 0xff9f52,
+	    sunIntensity: 1.85,
+	    hemiSky: 0x8f83b0,
+	    hemiGround: 0x4d4134,
+	    hemiIntensity: 0.6,
+	    skyTop: 0x253e78,
+	    skyHorizon: 0xf49d5d,
+	    fogColor: 0xd6a27b,
+	    fogDensity: 0.0063,
+	    nightFactor: 0.44,
+	    exposure: 1.05,
+	  },
+	  {
+	    elev: 12,
+	    sunColor: 0xffc07a,
+	    sunIntensity: 2.48,
+	    hemiSky: 0xa6bede,
+	    hemiGround: 0x524c3e,
+	    hemiIntensity: 0.68,
+	    skyTop: 0x3f6ba8,
+	    skyHorizon: 0xf0c79e,
+	    fogColor: 0xdcc7b0,
+	    fogDensity: 0.0056,
+	    nightFactor: 0.16,
+	    exposure: 1.05,
+	  },
+	  {
+	    elev: 24,
 	    sunColor: 0xfff1dc,
-	    sunIntensity: 2.55,
-	    hemiSky: 0xb6d6f5,
-	    hemiGround: 0x4c5842,
-	    hemiIntensity: 0.78,
-	    skyTop: 0x5c8dc4,
-	    skyHorizon: 0xe2eef7,
-	    fogColor: 0xd6e4ee,
-	    fogDensity: 0.0052,
+	    sunIntensity: 2.78,
+	    hemiSky: 0xb9d8f5,
+	    hemiGround: 0x4e5c45,
+	    hemiIntensity: 0.8,
+	    skyTop: 0x588ac2,
+	    skyHorizon: 0xdfedf7,
+	    fogColor: 0xd4e4ef,
+	    fogDensity: 0.005,
 	    nightFactor: 0.0,
 	    exposure: 1.06,
 	  },
-	  midday: {
-	    label: 'Midday',
-	    sunElevation: 52,
-	    sunAzimuth: 172, // High South (~11:45 AM): sun arcs across Southern sky, shadows fall Northward
+	  {
+	    elev: 48,
 	    sunColor: 0xfff8ed,
-	    sunIntensity: 3.0,
+	    sunIntensity: 3.05,
 	    hemiSky: 0xc2def7,
 	    hemiGround: 0x54634a,
 	    hemiIntensity: 0.84,
-	    skyTop: 0x5688c2,
+	    skyTop: 0x5486c0,
 	    skyHorizon: 0xd7e7f4,
 	    fogColor: 0xd0e1ee,
 	    fogDensity: 0.0046,
 	    nightFactor: 0.0,
 	    exposure: 1.07,
 	  },
-	  golden: {
-	    label: 'Golden Hour',
-	    sunElevation: 14,
-	    sunAzimuth: 254, // West-Southwest (~5:30 PM): golden sunset behind backyard redwoods
-	    sunColor: 0xffaa5c,
-	    sunIntensity: 2.45,
-	    hemiSky: 0x9b88b5,
-	    hemiGround: 0x544536,
-	    hemiIntensity: 0.58,
-	    skyTop: 0x243b74,
-	    skyHorizon: 0xf4a464,
-	    fogColor: 0xdfb088,
-	    fogDensity: 0.0064,
-	    nightFactor: 0.35,
-	    exposure: 1.04,
+	  {
+	    elev: 76,
+	    sunColor: 0xfffbf4,
+	    sunIntensity: 3.18,
+	    hemiSky: 0xc8e3fa,
+	    hemiGround: 0x58684e,
+	    hemiIntensity: 0.88,
+	    skyTop: 0x4b7fbb,
+	    skyHorizon: 0xd2e5f5,
+	    fogColor: 0xcce0ee,
+	    fogDensity: 0.0042,
+	    nightFactor: 0.0,
+	    exposure: 1.08,
 	  },
-	  dusk: {
-	    label: 'Evening',
-	    sunElevation: 6,
-	    sunAzimuth: 268, // Setting due West behind the backyard redwood grove
-	    sunColor: 0x9ab4e8,
-	    sunIntensity: 0.92,
-	    hemiSky: 0x5273b0,
-	    hemiGround: 0x2b3642,
-	    hemiIntensity: 0.78,
-	    skyTop: 0x132247,
-	    skyHorizon: 0x4c5e8a,
-	    fogColor: 0x293a5c,
-	    fogDensity: 0.0058,
-	    nightFactor: 0.92,
-	    exposure: 1.12,
-	  },
-	};
+	];
+
+	const _colA = new Color();
+	const _colB = new Color();
+
+	function lerpHex(hexA, hexB, t, outColor) {
+	  _colA.setHex(hexA);
+	  _colB.setHex(hexB);
+	  return outColor.copy(_colA).lerp(_colB, t);
+	}
+
+	function sampleAtmosphere(elevDeg) {
+	  const stops = ATMOSPHERE_STOPS;
+	  if (elevDeg <= stops[0].elev) {
+	    const s = stops[0];
+	    return {
+	      sunColor: new Color(s.sunColor),
+	      sunIntensity: s.sunIntensity,
+	      hemiSky: new Color(s.hemiSky),
+	      hemiGround: new Color(s.hemiGround),
+	      hemiIntensity: s.hemiIntensity,
+	      skyTop: new Color(s.skyTop),
+	      skyHorizon: new Color(s.skyHorizon),
+	      fogColor: new Color(s.fogColor),
+	      fogDensity: s.fogDensity,
+	      nightFactor: s.nightFactor,
+	      exposure: s.exposure,
+	    };
+	  }
+	  const last = stops[stops.length - 1];
+	  if (elevDeg >= last.elev) {
+	    return {
+	      sunColor: new Color(last.sunColor),
+	      sunIntensity: last.sunIntensity,
+	      hemiSky: new Color(last.hemiSky),
+	      hemiGround: new Color(last.hemiGround),
+	      hemiIntensity: last.hemiIntensity,
+	      skyTop: new Color(last.skyTop),
+	      skyHorizon: new Color(last.skyHorizon),
+	      fogColor: new Color(last.fogColor),
+	      fogDensity: last.fogDensity,
+	      nightFactor: last.nightFactor,
+	      exposure: last.exposure,
+	    };
+	  }
+	  let a = stops[0];
+	  let b = stops[1];
+	  for (let i = 0; i < stops.length - 1; i++) {
+	    if (elevDeg >= stops[i].elev && elevDeg <= stops[i + 1].elev) {
+	      a = stops[i];
+	      b = stops[i + 1];
+	      break;
+	    }
+	  }
+	  const t = (elevDeg - a.elev) / Math.max(1e-5, b.elev - a.elev);
+	  const lerp = MathUtils.lerp;
+	  return {
+	    sunColor: lerpHex(a.sunColor, b.sunColor, t, new Color()),
+	    sunIntensity: lerp(a.sunIntensity, b.sunIntensity, t),
+	    hemiSky: lerpHex(a.hemiSky, b.hemiSky, t, new Color()),
+	    hemiGround: lerpHex(a.hemiGround, b.hemiGround, t, new Color()),
+	    hemiIntensity: lerp(a.hemiIntensity, b.hemiIntensity, t),
+	    skyTop: lerpHex(a.skyTop, b.skyTop, t, new Color()),
+	    skyHorizon: lerpHex(a.skyHorizon, b.skyHorizon, t, new Color()),
+	    fogColor: lerpHex(a.fogColor, b.fogColor, t, new Color()),
+	    fogDensity: lerp(a.fogDensity, b.fogDensity, t),
+	    nightFactor: lerp(a.nightFactor, b.nightFactor, t),
+	    exposure: lerp(a.exposure, b.exposure, t),
+	  };
+	}
 
 	function createEnvironment(scene, renderer) {
 	  const hemiLight = new HemisphereLight(0xb2d8ff, 0x526148, 0.78);
 	  hemiLight.position.set(0, 40, 0);
 	  scene.add(hemiLight);
 
-	  // Main Sun DirectionalLight with tight frustum centered over the house, driveway & yard
+	  // Main Sun (or soft night Moon) DirectionalLight with tight frustum centered over house & yard
 	  const sunLight = new DirectionalLight(0xfff8eb, 3.05);
 	  sunLight.castShadow = true;
 	  sunLight.shadow.mapSize.width = 1024;
@@ -59798,13 +60107,14 @@ void main() {
 	  bounceLight.position.set(22, 16, 18);
 	  scene.add(bounceLight);
 
-	  // Procedural sky dome with clouds, forest horizon mist, and sun disc
+	  // Procedural sky dome with clouds, forest horizon mist, stars, and sun disc
 	  const skyUniforms = {
-	    topColor: { value: new Color(0x2161b5) },
-	    horizonColor: { value: new Color(0xcbe3f7) },
+	    topColor: { value: new Color(0x5688c2) },
+	    horizonColor: { value: new Color(0xd7e7f4) },
 	    groundColor: { value: new Color(0x2b3e28) },
-	    sunDir: { value: new Vector3(0.4, 0.7, 0.5).normalize() },
+	    sunDir: { value: new Vector3(-0.6, 0.78, 0.15).normalize() },
 	    sunColor: { value: new Color(0xfff8eb) },
+	    sunVisible: { value: 1.0 },
 	    nightFactor: { value: 0.0 },
 	  };
 
@@ -59827,6 +60137,7 @@ void main() {
       uniform vec3 groundColor;
       uniform vec3 sunDir;
       uniform vec3 sunColor;
+      uniform float sunVisible;
       uniform float nightFactor;
       varying vec3 vWorldPos;
 
@@ -59870,23 +60181,23 @@ void main() {
         if (dir.y > 0.03) {
           vec2 uv = dir.xz / (dir.y + 0.28) * 1.35;
           float c = fbm(uv + vec2(1.7, 3.1));
-          float cloudMask = smoothstep(0.47, 0.78, c) * smoothstep(0.03, 0.22, dir.y) * (1.0 - nightFactor * 0.72);
-          vec3 cloudCol = mix(vec3(0.98, 0.99, 1.0), sunColor, 0.25);
+          float cloudMask = smoothstep(0.47, 0.78, c) * smoothstep(0.03, 0.22, dir.y) * (1.0 - nightFactor * 0.76);
+          vec3 cloudCol = mix(vec3(0.98, 0.99, 1.0), sunColor, 0.28);
           col = mix(col, cloudCol, cloudMask * 0.42);
         }
 
         // Subtle stars at night
-        if (nightFactor > 0.5 && dir.y > 0.12) {
-          float s = hash(floor(dir.xz * 260.0));
-          if (s > 0.996) {
-            col += vec3(0.85, 0.9, 1.0) * (nightFactor - 0.5) * 1.4;
+        if (nightFactor > 0.45 && dir.y > 0.08) {
+          float s = hash(floor(dir.xz / (dir.y + 0.15) * 180.0));
+          if (s > 0.9955) {
+            col += vec3(0.86, 0.91, 1.0) * smoothstep(0.45, 0.95, nightFactor) * 1.15;
           }
         }
 
-        // Sun glow & disc
+        // Sun glow & disc (fades cleanly below the horizon during twilight/night)
         float sunDot = max(dot(dir, normalize(sunDir)), 0.0);
-        col += sunColor * pow(sunDot, 16.0) * 0.28 * (1.0 - nightFactor * 0.85);
-        col += sunColor * smoothstep(0.9985, 0.9996, sunDot) * 1.6 * (1.0 - nightFactor * 0.92);
+        col += sunColor * pow(sunDot, 12.0) * 0.3 * sunVisible;
+        col += sunColor * smoothstep(0.9985, 0.9996, sunDot) * 1.65 * smoothstep(0.15, 0.65, sunVisible);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -59902,60 +60213,100 @@ void main() {
 	  const envSkyMesh = new Mesh(new SphereGeometry(20, 24, 16), skyMat);
 	  envScene.add(envSkyMesh);
 	  let envRT = null;
+	  let lastEnvRebuildMs = 0;
 
-	  function rebuildEnvMap() {
+	  function rebuildEnvMap(force = false) {
+	    const now = performance.now();
+	    if (!force && envRT && now - lastEnvRebuildMs < 140) return;
+	    lastEnvRebuildMs = now;
 	    if (envRT) envRT.dispose();
 	    envRT = pmrem.fromScene(envScene, 0.04);
 	    scene.environment = envRT.texture;
 	  }
 
-	  scene.fog = new FogExp2(0xc9deef, 0.0044);
+	  scene.fog = new FogExp2(0xd0e1ee, 0.0046);
 
-	  let currentPresetKey = 'midday';
+	  let currentPresetKey = 'live';
+	  let currentSolar = { elevation: 30, azimuth: 175, nightFactor: 0 };
 	  let onNightFactorChange = null;
+
+	  function applySolarAngles(elevDeg, azimDeg, { forceEnv = true } = {}) {
+	    const atm = sampleAtmosphere(elevDeg);
+
+	    // Convert true compass azimuth (0°=N, 90°=E, 180°=S, 270°=W) into 3D world axes (+X=North, +Z=East)
+	    const relAzim = MathUtils.degToRad(azimDeg - HOUSE_NORTH_BEARING_DEG);
+	    const elevRad = MathUtils.degToRad(elevDeg);
+	    const skySunDir = new Vector3(
+	      Math.cos(elevRad) * Math.cos(relAzim),
+	      Math.sin(elevRad),
+	      Math.cos(elevRad) * Math.sin(relAzim)
+	    ).normalize();
+
+	    // When the sun drops below the horizon at night, switch the directional shadow key smoothly
+	    // to a gentle high moonlit direction so shadows don't flip upward from underneath the ground.
+	    let lightDir = skySunDir;
+	    if (elevDeg < 2) {
+	      const clampedElev = Math.max(2, elevDeg);
+	      const lowRad = MathUtils.degToRad(clampedElev);
+	      const lowSunDir = new Vector3(
+	        Math.cos(lowRad) * Math.cos(relAzim),
+	        Math.sin(lowRad),
+	        Math.cos(lowRad) * Math.sin(relAzim)
+	      ).normalize();
+	      const moonDir = new Vector3(-0.48, 0.72, 0.5).normalize();
+	      const moonBlend = 1 - MathUtils.smoothstep(elevDeg, -8, 2);
+	      lightDir = lowSunDir.lerp(moonDir, moonBlend).normalize();
+	    }
+
+	    sunLight.position.copy(sunLight.target.position).addScaledVector(lightDir, 48);
+	    sunLight.color.copy(atm.sunColor);
+	    sunLight.intensity = atm.sunIntensity;
+
+	    hemiLight.color.copy(atm.hemiSky);
+	    hemiLight.groundColor.copy(atm.hemiGround);
+	    hemiLight.intensity = atm.hemiIntensity;
+
+	    bounceLight.position.set(-lightDir.x * 26, 14, -lightDir.z * 26);
+	    bounceLight.intensity = 0.42 * (1 - atm.nightFactor * 0.65);
+
+	    skyUniforms.topColor.value.copy(atm.skyTop);
+	    skyUniforms.horizonColor.value.copy(atm.skyHorizon);
+	    skyUniforms.groundColor.value.setHex(atm.nightFactor > 0.6 ? 0x101814 : 0x2a3e27);
+	    skyUniforms.sunDir.value.copy(skySunDir);
+	    skyUniforms.sunColor.value.copy(atm.sunColor);
+	    skyUniforms.sunVisible.value = MathUtils.smoothstep(elevDeg, -6, 3);
+	    skyUniforms.nightFactor.value = atm.nightFactor;
+
+	    scene.fog.color.copy(atm.fogColor);
+	    scene.fog.density = atm.fogDensity;
+
+	    renderer.toneMappingExposure = atm.exposure;
+	    rebuildEnvMap(forceEnv);
+
+	    currentSolar = { elevation: elevDeg, azimuth: azimDeg, nightFactor: atm.nightFactor };
+	    if (onNightFactorChange) onNightFactorChange(atm.nightFactor);
+	    return currentSolar;
+	  }
+
+	  function applyDateTime(date, opts = {}) {
+	    currentPresetKey = 'custom';
+	    const pos = computeSolarPosition(date);
+	    return applySolarAngles(pos.elevation, pos.azimuth, opts);
+	  }
 
 	  function applyPreset(key) {
 	    const p = TIME_PRESETS[key] || TIME_PRESETS.midday;
 	    currentPresetKey = key;
-
-	    // Convert true compass azimuth (0°=N, 90°=E, 180°=S, 270°=W) into 3D world axes (+X=North, +Z=East)
-	    const elev = MathUtils.degToRad(p.sunElevation);
-	    const relAzim = MathUtils.degToRad(p.sunAzimuth - HOUSE_NORTH_BEARING_DEG);
-	    const sunDir = new Vector3(
-	      Math.cos(elev) * Math.cos(relAzim),
-	      Math.sin(elev),
-	      Math.cos(elev) * Math.sin(relAzim)
-	    ).normalize();
-
-	    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDir, 48);
-	    sunLight.color.setHex(p.sunColor);
-	    sunLight.intensity = p.sunIntensity;
-
-	    hemiLight.color.setHex(p.hemiSky);
-	    hemiLight.groundColor.setHex(p.hemiGround);
-	    hemiLight.intensity = p.hemiIntensity;
-
-	    bounceLight.position.set(-sunDir.x * 26, 14, -sunDir.z * 26);
-	    bounceLight.intensity = 0.42 * (1 - p.nightFactor * 0.65);
-
-	    skyUniforms.topColor.value.setHex(p.skyTop);
-	    skyUniforms.horizonColor.value.setHex(p.skyHorizon);
-	    skyUniforms.groundColor.value.setHex(p.nightFactor > 0.6 ? 0x101814 : 0x2a3e27);
-	    skyUniforms.sunDir.value.copy(sunDir);
-	    skyUniforms.sunColor.value.setHex(p.sunColor);
-	    skyUniforms.nightFactor.value = p.nightFactor;
-
-	    scene.fog.color.setHex(p.fogColor);
-	    scene.fog.density = p.fogDensity;
-
-	    renderer.toneMappingExposure = p.exposure;
-	    rebuildEnvMap();
-	    if (onNightFactorChange) onNightFactorChange(p.nightFactor);
+	    return applySolarAngles(p.sunElevation, p.sunAzimuth, { forceEnv: true });
 	  }
 
 	  return {
+	    applyDateTime,
+	    applySolarAngles,
 	    applyPreset,
+	    rebuildEnvMap: () => rebuildEnvMap(true),
 	    getPreset: () => currentPresetKey,
+	    getSolar: () => currentSolar,
 	    setNightFactorCallback: (cb) => { onNightFactorChange = cb; },
 	  };
 	}
@@ -66913,11 +67264,6 @@ void main() {
 	  renderer.shadowMap.needsUpdate = true;
 	  requestRender();
 	});
-	env.applyPreset(home.defaultTimePreset);
-
-	document.querySelectorAll('.time-btn').forEach((btn) => {
-	  btn.classList.toggle('active', btn.dataset.time === (home.defaultTimePreset));
-	});
 
 	const controls = new GameControls(camera, canvas, {
 	  eyeHeight: 1.68,
@@ -66999,9 +67345,21 @@ void main() {
 	  document.body.classList.toggle('places-open', open);
 	}
 
+	const btnSunToggle = document.getElementById('btn-sun-toggle');
+	const sunPopover = document.getElementById('sun-popover');
+
+	function setSunPopoverOpen(open) {
+	  if (!sunPopover || !btnSunToggle) return;
+	  sunPopover.classList.toggle('open', open);
+	  btnSunToggle.classList.toggle('open', open);
+	  btnSunToggle.classList.toggle('active', open);
+	  btnSunToggle.setAttribute('aria-expanded', String(open));
+	}
+
 	function closeMobileDrawers() {
 	  setMobileMenuOpen(false);
 	  setMobilePlacesOpen(false);
+	  setSunPopoverOpen(false);
 	}
 
 	if (btnMobileMenu) {
@@ -67017,6 +67375,13 @@ void main() {
 	    const next = !wpContainer.classList.contains('open');
 	    setMobileMenuOpen(false);
 	    setMobilePlacesOpen(next);
+	  });
+	}
+
+	if (btnSunToggle) {
+	  btnSunToggle.addEventListener('click', () => {
+	    const next = !sunPopover.classList.contains('open');
+	    setSunPopoverOpen(next);
 	  });
 	}
 
@@ -67062,13 +67427,181 @@ void main() {
 	  closeMobileDrawers();
 	});
 
-	document.querySelectorAll('.time-btn').forEach((btn) => {
-	  btn.addEventListener('click', () => {
-	    const t = btn.dataset.time;
-	    env.applyPreset(t);
-	    document.querySelectorAll('.time-btn').forEach((b) => b.classList.toggle('active', b === btn));
+	// Interactive Date, Time & Astronomical Sun Controller (always defaults to live current date & time)
+	const sunPillIcon = document.getElementById('sun-pill-icon');
+	const sunPillText = document.getElementById('sun-pill-text');
+	const sunTimeReadout = document.getElementById('sun-time-readout');
+	const sunLiveBadge = document.getElementById('sun-live-badge');
+	const sunMetaReadout = document.getElementById('sun-meta-readout');
+	const inputDate = document.getElementById('input-date');
+	const inputTime = document.getElementById('input-time');
+	const inputTimeSlider = document.getElementById('input-time-slider');
+	const markSunrise = document.getElementById('mark-sunrise');
+	const markNoon = document.getElementById('mark-noon');
+	const markSunset = document.getElementById('mark-sunset');
+	const btnTimeNow = document.getElementById('btn-time-now');
+	const sunChips = Array.from(document.querySelectorAll('.sun-chip'));
+
+	let isLiveTime = true;
+	let simTime = getSiteDateParts(new Date());
+	let cachedEventsKey = '';
+	let dayEvents = null;
+
+	function formatCompactMark(mins) {
+	  const h = Math.floor(mins / 60) % 24;
+	  const m = mins % 60;
+	  const h12 = h % 12 === 0 ? 12 : h % 12;
+	  return `${h12}:${String(m).padStart(2, '0')}${h >= 12 ? 'p' : 'a'}`;
+	}
+
+	function ensureDayEvents() {
+	  const key = `${simTime.year}-${simTime.month}-${simTime.day}`;
+	  if (key !== cachedEventsKey || !dayEvents) {
+	    cachedEventsKey = key;
+	    dayEvents = getDaySolarEvents(simTime.year, simTime.month, simTime.day);
+	    if (inputTimeSlider) {
+	      const risePct = ((dayEvents.sunriseMin / 1440) * 100).toFixed(1);
+	      const setPct = ((dayEvents.sunsetMin / 1440) * 100).toFixed(1);
+	      inputTimeSlider.style.setProperty('--rise-pct', `${risePct}%`);
+	      inputTimeSlider.style.setProperty('--set-pct', `${setPct}%`);
+	    }
+	    if (markSunrise) markSunrise.textContent = `Rise ${formatCompactMark(dayEvents.sunriseMin)}`;
+	    if (markNoon) markNoon.textContent = `Noon ${formatCompactMark(dayEvents.noonMin)}`;
+	    if (markSunset) markSunset.textContent = `Set ${formatCompactMark(dayEvents.sunsetMin)}`;
+	  }
+	  return dayEvents;
+	}
+
+	function applySimTime({ forceEnv = true, activeChip = null } = {}) {
+	  const dt = makeSiteDate(simTime.year, simTime.month, simTime.day, simTime.hour, simTime.minute);
+	  // Refresh timezone abbreviation (PST vs PDT) for the chosen date!
+	  const refreshed = getSiteDateParts(dt);
+	  simTime.tzName = refreshed.tzName;
+	  ensureDayEvents();
+
+	  const solar = env.applyDateTime(dt, { forceEnv });
+	  const pad2 = (n) => String(n).padStart(2, '0');
+	  const dateStr = `${simTime.year}-${pad2(simTime.month)}-${pad2(simTime.day)}`;
+	  const timeStr = `${pad2(simTime.hour)}:${pad2(simTime.minute)}`;
+	  const time12 = formatTime12h(simTime.hour, simTime.minute);
+	  const shortDate = formatShortDate(simTime.year, simTime.month, simTime.day);
+
+	  if (inputDate && inputDate.value !== dateStr) inputDate.value = dateStr;
+	  if (inputTime && inputTime.value !== timeStr) inputTime.value = timeStr;
+	  if (inputTimeSlider) inputTimeSlider.value = String(simTime.hour * 60 + simTime.minute);
+
+	  const icon = solar.elevation < -2 ? '☾' : solar.elevation < 13 ? '◐' : '☀';
+	  if (sunPillIcon) sunPillIcon.textContent = icon;
+	  if (sunPillText) sunPillText.textContent = `${shortDate} · ${time12}`;
+	  if (sunTimeReadout) sunTimeReadout.textContent = `${time12} ${simTime.tzName}`;
+
+	  if (sunLiveBadge) {
+	    sunLiveBadge.textContent = isLiveTime ? 'Live' : 'Custom';
+	    sunLiveBadge.classList.toggle('live', isLiveTime);
+	  }
+	  if (btnTimeNow) btnTimeNow.classList.toggle('active', isLiveTime);
+
+	  if (sunMetaReadout) {
+	    const weekday = dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'America/Los_Angeles' });
+	    const fullDate = `${weekday}, ${shortDate}, ${simTime.year}`;
+	    const sunDesc = solar.elevation >= 0
+	      ? `Sun ${Math.round(solar.elevation)}° · ${Math.round(solar.azimuth)}° ${azimuthToCardinal(solar.azimuth)}`
+	      : `Night · Sun ${Math.round(solar.elevation)}°`;
+	    sunMetaReadout.textContent = `${fullDate} · ${sunDesc}`;
+	  }
+
+	  sunChips.forEach((chip) => chip.classList.toggle('active', chip.dataset.solar === activeChip));
+	}
+
+	function setToNow({ forceEnv = true } = {}) {
+	  isLiveTime = true;
+	  simTime = getSiteDateParts(new Date());
+	  applySimTime({ forceEnv });
+	}
+
+	function jumpToSolarEvent(eventName) {
+	  const ev = ensureDayEvents();
+	  let mins = ev.noonMin;
+	  if (eventName === 'sunrise') mins = ev.sunriseMin + 12;
+	  else if (eventName === 'morning') mins = ev.morningMin;
+	  else if (eventName === 'noon' || eventName === 'midday') mins = ev.noonMin;
+	  else if (eventName === 'golden' || eventName === 'sunset') mins = ev.goldenMin;
+	  else if (eventName === 'dusk') mins = ev.duskMin;
+	  else if (eventName === 'night') mins = 22 * 60;
+	  isLiveTime = false;
+	  simTime.hour = Math.floor(mins / 60) % 24;
+	  simTime.minute = mins % 60;
+	  applySimTime({ forceEnv: true, activeChip: eventName === 'midday' ? 'noon' : eventName });
+	}
+
+	if (inputTimeSlider) {
+	  const setScrubbing = (active) => {
+	    sunPopover?.classList.toggle('scrubbing', active);
+	    toolbarExtra?.classList.toggle('scrubbing', active);
+	  };
+	  inputTimeSlider.addEventListener('pointerdown', () => setScrubbing(true));
+	  inputTimeSlider.addEventListener('pointerup', () => {
+	    setScrubbing(false);
+	    env.rebuildEnvMap();
+	    requestRender();
 	  });
+	  inputTimeSlider.addEventListener('pointercancel', () => setScrubbing(false));
+	  inputTimeSlider.addEventListener('input', () => {
+	    const mins = parseInt(inputTimeSlider.value, 10) || 0;
+	    isLiveTime = false;
+	    simTime.hour = Math.floor(mins / 60) % 24;
+	    simTime.minute = mins % 60;
+	    applySimTime({ forceEnv: false });
+	  });
+	  inputTimeSlider.addEventListener('change', () => {
+	    setScrubbing(false);
+	    env.rebuildEnvMap();
+	    requestRender();
+	  });
+	}
+
+	if (inputDate) {
+	  inputDate.addEventListener('change', () => {
+	    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(inputDate.value);
+	    if (!m) return;
+	    isLiveTime = false;
+	    simTime.year = Math.max(1950, Math.min(2099, parseInt(m[1], 10)));
+	    simTime.month = parseInt(m[2], 10);
+	    simTime.day = parseInt(m[3], 10);
+	    applySimTime({ forceEnv: true });
+	  });
+	}
+
+	if (inputTime) {
+	  inputTime.addEventListener('change', () => {
+	    const m = /^(\d{2}):(\d{2})/.exec(inputTime.value);
+	    if (!m) return;
+	    isLiveTime = false;
+	    simTime.hour = parseInt(m[1], 10) % 24;
+	    simTime.minute = parseInt(m[2], 10) % 60;
+	    applySimTime({ forceEnv: true });
+	  });
+	}
+
+	if (btnTimeNow) {
+	  btnTimeNow.addEventListener('click', () => setToNow({ forceEnv: true }));
+	}
+
+	sunChips.forEach((chip) => {
+	  chip.addEventListener('click', () => jumpToSolarEvent(chip.dataset.solar));
 	});
+
+	// Keep real-time clock ticking smoothly every 30s when in Live mode
+	if (!isStillMode) {
+	  setInterval(() => {
+	    if (isLiveTime && !document.hidden) {
+	      setToNow({ forceEnv: true });
+	    }
+	  }, 30000);
+	}
+
+	// Always default to the current live date & time on page load
+	setToNow({ forceEnv: true });
 
 	document.getElementById('btn-lock').addEventListener('click', () => {
 	  if (controls.isPointerLocked) {
@@ -67370,11 +67903,29 @@ void main() {
 	};
 
 	const wpParam = params.get('wp');
+	const dateParam = params.get('date');
 	const timeParam = params.get('time');
 	if (params.get('intro') === '0') introOverlay.classList.add('hidden');
+	if (dateParam) {
+	  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateParam);
+	  if (m) {
+	    isLiveTime = false;
+	    simTime.year = parseInt(m[1], 10);
+	    simTime.month = parseInt(m[2], 10);
+	    simTime.day = parseInt(m[3], 10);
+	    applySimTime({ forceEnv: true });
+	  }
+	}
 	if (timeParam) {
-	  env.applyPreset(timeParam);
-	  document.querySelectorAll('.time-btn').forEach((b) => b.classList.toggle('active', b.dataset.time === timeParam));
+	  const tm = /^(\d{1,2}):(\d{2})$/.exec(timeParam);
+	  if (tm) {
+	    isLiveTime = false;
+	    simTime.hour = parseInt(tm[1], 10) % 24;
+	    simTime.minute = parseInt(tm[2], 10) % 60;
+	    applySimTime({ forceEnv: true });
+	  } else {
+	    jumpToSolarEvent(timeParam);
+	  }
 	}
 	if (wpParam !== null) {
 	  selectWaypoint(parseInt(wpParam, 10) || 0);
