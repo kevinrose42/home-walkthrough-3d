@@ -63469,7 +63469,7 @@ void main() {
 	  });
 
 	  const asphaltTex = createAsphaltTexture(14, 2);
-	  const asphaltMat = new MeshStandardMaterial({
+	  new MeshStandardMaterial({
 	    map: asphaltTex,
 	    roughness: 0.92,
 	  });
@@ -63607,27 +63607,29 @@ void main() {
 	  scene.add(ridgeCylinder);
 
 	  // =========================================================================
-	  // 2. CONTINUOUS HILLSIDE-CARVED MOUNTAIN ROAD (r_05_010s.jpg, r_25_050s.jpg, r_26_052s.jpg, r_47_094s.jpg, f_02_020s.jpg!)
-	  // Runs almost straight downhill along the LEFT (-X) side of the lot past the Victorian neighbor house,
-	  // dinosaur, spiral trees & cat mailbox ("120"), sweeps flush past the flared front-left driveway mouth,
-	  // and curves gently downhill behind/below the vintage trailer into the right ravine!
+	  // 2. CONTINUOUS HILLSIDE-CARVED MOUNTAIN ROADS: NORTHRIDGE DR -> GLENWOOD DR T-INTERSECTION
+	  // Verified against 11-min walkthrough (170s-415s, hr_225s.jpg) + 200m aerial ortho + USGS LiDAR DEM!
+	  // Northridge Dr descends along the left (-X) side past the Victorian neighbor, T-Rex & Cat Mailbox ("120"),
+	  // sweeps past the driveway & vintage trailer, and meets Glenwood Dr (double-yellow 2-lane road along the
+	  // flat y ≈ -6.1m LiDAR shelf at x = 25.2) at the iconic "GLENWOOD ACRES" T-intersection!
 	  // =========================================================================
 	  const roadCtrlPts = [
-	    new Vector3(30.0, -3.4, 21.5),
-	    new Vector3(18.0, -1.8, 28.0),
-	    new Vector3(6.5, -0.32, 32.2),
+	    new Vector3(24.8, -5.95, 45.8),  // Flush T-intersection into Glenwood Dr ("GLENWOOD ACRES" corner!)
+	    new Vector3(19.6, -4.05, 41.2),  // Final straight descent past holiday corner mound & STOP stencil
+	    new Vector3(13.6, -1.95, 36.4),  // Passing yellow "NO OUTLET" sign below vintage trailer
+	    new Vector3(6.2, -0.32, 32.4),   // Past trailer & HERBS planter
 	    new Vector3(-1.5, 0.0, 32.8),    // Flush y = 0.0 across front driveway mouth
 	    new Vector3(-8.4, 0.1, 30.8),    // Sweeping right past Cat Mailbox "120" & front-left driveway corner!
-	    new Vector3(-11, 0.95, 24.8),  // Climbing straight/gently past blue pots & lower spiral trees (52s!)
-	    new Vector3(-11.8, 1.95, 17.2),  // Passing wooden dinosaur & spiral trees overlooking Tesla/Rogue/Santa (74s, 94s!)
-	    new Vector3(-12.4, 2.95, 9.2),   // Passing candy canes & spiral trees above garage & shade sail (80s, 94s!)
-	    new Vector3(-13.5, 3.85, 0.5),   // Overlooking left gable end of main 2-story house (86s, 90s!)
+	    new Vector3(-11, 0.95, 24.8),  // Climbing gently past blue pots & lower spiral trees
+	    new Vector3(-11.8, 1.95, 17.2),  // Passing wooden T-Rex & spiral trees overlooking Tesla/Rogue/Santa
+	    new Vector3(-12.4, 2.95, 9.2),   // Passing candy canes & spiral trees above garage & shade sail
+	    new Vector3(-13.5, 3.85, 0.5),   // Overlooking left gable end of main 2-story house
 	    new Vector3(-15.6, 4.65, -13),
 	  ];
 	  const roadCurve = new CatmullRomCurve3(roadCtrlPts, false, 'catmullrom', 0.45);
 	  const roadWidth = 4.6;
 	  const roadHalfW = roadWidth / 2;
-	  const roadSegs = 100;
+	  const roadSegs = 120;
 	  const roadSamples = [];
 
 	  const rPosArr = [];
@@ -63682,12 +63684,27 @@ void main() {
 	    return { dist: Math.sqrt(bestDistSq), y: bestSample.y, sample: bestSample };
 	  }
 
+	  // Glenwood Dr: wider 2-lane mountain road running along the flat USGS LiDAR ravine floor (x = 25.2, y ≈ -6.1m, z = -42..+64)
+	  const glenwoodX = 25.2;
+	  const glenwoodHalfW = 3.05;
+	  function getGlenwoodY(z) {
+	    const cz = MathUtils.clamp(z, -42, 64);
+	    return sampleLidarDem(glenwoodX, cz);
+	  }
+	  function getGlenwoodInfo(x, z) {
+	    const inZ = z >= -42 && z <= 64;
+	    const dz = inZ ? 0 : (z < -42 ? -42 - z : z - 64);
+	    const dx = Math.abs(x - glenwoodX);
+	    return { dist: Math.hypot(dx, dz), dx, y: getGlenwoodY(z) };
+	  }
+
 	  // Helper to get road centerline (x, y) along the left uphill leg for any z in [-14..30]
 	  function getLeftRoadAtZ(z) {
 	    let best = roadSamples[roadSamples.length - 1];
 	    let bestDz = Infinity;
-	    for (let i = 36; i < roadSamples.length; i++) {
+	    for (let i = 0; i < roadSamples.length; i++) {
 	      const s = roadSamples[i];
+	      if (s.x > -5) continue;
 	      const dz = Math.abs(s.z - z);
 	      if (dz < bestDz) {
 	        bestDz = dz;
@@ -63697,7 +63714,7 @@ void main() {
 	    return best;
 	  }
 
-	  // Unified hillside height function: preserves the exact flat house/driveway/patio pad & carved roadbed
+	  // Unified hillside height function: preserves the exact flat house/driveway/patio pad & carved roadbeds
 	  // inside the walked lot, then blends smoothly into real USGS 3DEP bare-earth LiDAR topography outside!
 	  function computeSceneGroundY(x, z) {
 	    let y = -0.04;
@@ -63705,7 +63722,7 @@ void main() {
 	    // Right (+X) redwood ravine drops smoothly down
 	    if (x > 9.6) {
 	      const dx = Math.min(30, x - 9.6);
-	      y -= dx * 0.19 + Math.sin(z * 0.22 + x * 0.18) * 0.14;
+	      y -= dx * 0.24 + Math.sin(z * 0.22 + x * 0.18) * 0.12;
 	    }
 	    // Back (-Z) redwood forest drops gently
 	    if (z < -18.5) {
@@ -63740,13 +63757,21 @@ void main() {
 	    const outZ = Math.max(0, -21 - z, z - 38.0);
 	    const outDist = Math.hypot(outX, outZ);
 	    if (outDist > 0) {
-	      const tDem = MathUtils.clamp(outDist / 12.0, 0, 1);
+	      const tDem = MathUtils.clamp(outDist / 10.0, 0, 1);
 	      const smoothDem = tDem * tDem * (3 - 2 * tDem);
 	      const lidarY = sampleLidarDem(x, z);
 	      y = y * (1 - smoothDem) + lidarY * smoothDem;
 	    }
 
-	    // Carve roadbed cleanly along the entire curving road so terrain hugs the asphalt with zero gaps or z-fighting!
+	    // Carve Glenwood Dr flat 2-lane shelf cleanly along x = 25.2 so double-yellow asphalt sits flush on the ravine floor!
+	    const gi = getGlenwoodInfo(x, z);
+	    if (gi.dist < glenwoodHalfW + 3.2) {
+	      const blendG = MathUtils.clamp(1 - (gi.dist - glenwoodHalfW) / 3.2, 0, 1);
+	      const smoothG = blendG * blendG * (3 - 2 * blendG);
+	      y = y * (1 - smoothG) + (gi.y - 0.05) * smoothG;
+	    }
+
+	    // Carve Northridge Dr roadbed cleanly along the entire curving road so terrain hugs the asphalt with zero gaps or z-fighting!
 	    const ri = getRoadInfo(x, z);
 	    if (ri.dist < roadHalfW + 2.8) {
 	      const blend = MathUtils.clamp(1 - (ri.dist - roadHalfW) / 2.8, 0, 1);
@@ -63781,10 +63806,56 @@ void main() {
 	  });
 	  exportRoot.add(addShadow(new Mesh(curvedRoadGeo, roadAsphaltMat), false, true));
 
+	  // Double-yellow-centerline asphalt texture for Glenwood Dr (260s, 330s, 365s, 385s!)
+	  const gwRoadCanvas = document.createElement('canvas');
+	  gwRoadCanvas.width = 256; gwRoadCanvas.height = 256;
+	  const gwrCtx = gwRoadCanvas.getContext('2d');
+	  gwrCtx.fillStyle = '#5a5d61';
+	  gwrCtx.fillRect(0, 0, 256, 256);
+	  for (let n = 0; n < 3200; n++) {
+	    const shade = 74 + ((n * 37) % 36);
+	    gwrCtx.fillStyle = `rgb(${shade},${shade + 1},${shade + 3})`;
+	    gwrCtx.fillRect((n * 73) % 256, (n * 131) % 256, 2, 2);
+	  }
+	  // Subtle wheel-track wear & crisp slightly weathered double-yellow centerline
+	  gwrCtx.fillStyle = 'rgba(42,44,48,0.22)';
+	  gwrCtx.fillRect(46, 0, 38, 256);
+	  gwrCtx.fillRect(172, 0, 38, 256);
+	  gwrCtx.fillStyle = '#c8a63c';
+	  gwrCtx.fillRect(121, 0, 5, 256);
+	  gwrCtx.fillRect(130, 0, 5, 256);
+	  const gwRoadTex = new CanvasTexture(gwRoadCanvas);
+	  gwRoadTex.colorSpace = SRGBColorSpace;
+	  gwRoadTex.wrapS = RepeatWrapping;
+	  gwRoadTex.wrapT = RepeatWrapping;
+	  gwRoadTex.repeat.set(1, 18);
+	  const glenwoodAsphaltMat = new MeshStandardMaterial({
+	    map: gwRoadTex,
+	    roughness: 0.92,
+	    side: DoubleSide,
+	  });
+
+	  const glenwoodRoadGeo = new PlaneGeometry(glenwoodHalfW * 2, 106, 8, 84);
+	  glenwoodRoadGeo.rotateX(-Math.PI / 2);
+	  const gwp = glenwoodRoadGeo.attributes.position;
+	  for (let i = 0; i < gwp.count; i++) {
+	    const wz = gwp.getZ(i) + 11.0;
+	    gwp.setX(i, gwp.getX(i) + glenwoodX);
+	    gwp.setZ(i, wz);
+	    gwp.setY(i, getGlenwoodY(wz) + 0.035);
+	  }
+	  glenwoodRoadGeo.computeVertexNormals();
+	  exportRoot.add(addShadow(new Mesh(glenwoodRoadGeo, glenwoodAsphaltMat), false, true));
+
 	  minimapFeatures.push({
 	    type: 'roadCurve',
 	    width: roadWidth,
 	    points: roadSamples.filter((_, idx) => idx % 3 === 0).map((s) => ({ x: s.x, z: s.z })),
+	  });
+	  minimapFeatures.push({
+	    type: 'roadCurve',
+	    width: glenwoodHalfW * 2,
+	    points: [-38, -20, 0, 20, 40, 58].map((z) => ({ x: glenwoodX, z })),
 	  });
 
 	  // Long Stamped Ashlar Concrete Driveway (+Z: 13.4 .. 28.2) + Smooth Flared Polygonal Road-Mouth Apron!
@@ -63870,56 +63941,383 @@ void main() {
 	  }
 	  exportRoot.add(sideRailFence);
 
-	  // Steep ivy-draped North (+X) ravine slope & lower paved neighborhood road with concrete retaining curb below (f_014..f_024, image.png!)
-	  // Draped directly over computeSceneGroundY so it hugs the real USGS LiDAR ravine terrain with zero burying or floating!
-	  const northIvyGeo = new PlaneGeometry(8.8, 36, 16, 36);
+	  // Steep ivy-draped North (+X) ravine slope stretching cleanly from retaining rail (x=9.5) down to Glenwood Dr (x=22.1) (hr_320s, hr_345s, hr_395s!)
+	  const northIvyGeo = new PlaneGeometry(12.6, 56, 20, 44);
 	  northIvyGeo.rotateX(-Math.PI / 2);
 	  const niPos = northIvyGeo.attributes.position;
 	  for (let i = 0; i < niPos.count; i++) {
-	    const wx = niPos.getX(i) + 13.9;
-	    const wz = niPos.getZ(i) - 4.0;
-	    niPos.setY(i, computeSceneGroundY(wx, wz) + 0.14);
+	    const wx = niPos.getX(i) + 15.8;
+	    const wz = niPos.getZ(i) + 6.0;
+	    niPos.setY(i, computeSceneGroundY(wx, wz) + 0.12);
 	  }
 	  northIvyGeo.computeVertexNormals();
 	  const northIvyBank = addShadow(new Mesh(northIvyGeo, ivyMat), false, true);
-	  northIvyBank.position.set(13.9, 0, -4);
+	  northIvyBank.position.set(15.8, 0, 6.0);
 	  exportRoot.add(northIvyBank);
 
-	  const lowerRoadGeo = new PlaneGeometry(4.8, 48, 8, 48);
-	  lowerRoadGeo.rotateX(-Math.PI / 2);
-	  const lrPos = lowerRoadGeo.attributes.position;
-	  for (let i = 0; i < lrPos.count; i++) {
-	    const lx = lrPos.getX(i);
-	    const lz = lrPos.getZ(i);
-	    const wz = lz - 4.0;
-	    const roadCx = 19.8 - (wz + 5.0) * 0.09;
-	    const wx = roadCx + lx;
-	    lrPos.setX(i, wx);
-	    lrPos.setZ(i, wz);
-	    lrPos.setY(i, computeSceneGroundY(roadCx, wz) + 0.18);
-	  }
-	  lowerRoadGeo.computeVertexNormals();
-	  const lowerRavineRoad = addShadow(new Mesh(lowerRoadGeo, asphaltMat), false, true);
-	  exportRoot.add(lowerRavineRoad);
-
-	  // Low weathered concrete retaining curb wall with square cap pillars along the far edge of the lower ravine road (f_023.jpg, f_024.jpg!)
-	  const ravineCurbMat = new MeshStandardMaterial({ color: 0x8e8f84, roughness: 0.92 });
-	  for (let cz = -20; cz < 10; cz += 5) {
-	    const zMid = cz + 2.5;
-	    const curbX = 22.35 - (zMid + 5.0) * 0.09;
-	    const curbY = computeSceneGroundY(19.8 - (zMid + 5.0) * 0.09, zMid) + 0.18;
-	    const seg = addShadow(new Mesh(new BoxGeometry(0.32, 0.78, 5.08), ravineCurbMat), true, true);
-	    seg.position.set(curbX, curbY + 0.34, zMid);
-	    seg.rotation.y = -0.09;
+	  // Low mossy weathered concrete retaining curb wall with square lantern-capped pillars along the far (+X) edge of Glenwood Dr (365s, 385s, f_023!)
+	  // Leaves a clean open driveway apron in front of neighbor house 3333 (z = -20..-14) flanked by two lantern-capped pillars!
+	  const ravineCurbMat = new MeshStandardMaterial({ color: 0x7e8274, roughness: 0.94 });
+	  const pillarCapMat = new MeshStandardMaterial({ color: 0xc8c7be, roughness: 0.8 });
+	  for (let cz = -34; cz < 8; cz += 5.2) {
+	    const zMid = cz + 2.6;
+	    if (zMid > -20.5 && zMid < -13.5) continue; // open gravel driveway entrance to 3333!
+	    const curbY = getGlenwoodY(zMid);
+	    const seg = addShadow(new Mesh(new BoxGeometry(0.32, 0.72, 5.26), ravineCurbMat), true, true);
+	    seg.position.set(glenwoodX + glenwoodHalfW + 0.35, curbY + 0.32, zMid);
 	    exportRoot.add(seg);
 	  }
-	  for (let cz = -20; cz <= 10; cz += 5) {
-	    const capX = 22.35 - (cz + 5.0) * 0.09;
-	    const capY = computeSceneGroundY(19.8 - (cz + 5.0) * 0.09, cz) + 0.18;
-	    const cap = addShadow(new Mesh(new BoxGeometry(0.46, 0.94, 0.46), ravineCurbMat));
-	    cap.position.set(capX, capY + 0.42, cz);
+	  for (let cz = -34; cz <= 8; cz += 5.2) {
+	    if (cz > -19.5 && cz < -14.5) continue;
+	    const capY = getGlenwoodY(cz);
+	    const px = glenwoodX + glenwoodHalfW + 0.35;
+	    const cap = addShadow(new Mesh(new BoxGeometry(0.48, 0.92, 0.48), ravineCurbMat));
+	    cap.position.set(px, capY + 0.44, cz);
 	    exportRoot.add(cap);
+	    const lantern = new Mesh(new BoxGeometry(0.24, 0.22, 0.24), pillarCapMat);
+	    lantern.position.set(px, capY + 1.0, cz);
+	    exportRoot.add(lantern);
+	    const lRoof = new Mesh(new ConeGeometry(0.22, 0.1, 4), darkMetalMat);
+	    lRoof.rotation.y = Math.PI / 4;
+	    lRoof.position.set(px, capY + 1.15, cz);
+	    exportRoot.add(lRoof);
 	  }
+
+	  // Wooden Utility Poles with 3 Yellow Reflective Safety Bands + Overhead Power Lines along Glenwood Dr (335s, 385s, 410s, 415s!)
+	  const utilPoleMat = new MeshStandardMaterial({ color: 0x6b6052, roughness: 0.92 });
+	  const safetyYellowMat = new MeshStandardMaterial({ color: 0xd9be34, roughness: 0.48 });
+	  const poleCoords = [
+	    [glenwoodX - glenwoodHalfW - 0.65, -24],
+	    [glenwoodX - glenwoodHalfW - 0.65, -2],
+	    [glenwoodX - glenwoodHalfW - 0.65, 22],
+	    [glenwoodX + glenwoodHalfW + 0.75, 44],
+	  ];
+	  const poleTopPts = [];
+	  for (const [px, pz] of poleCoords) {
+	    const py = computeSceneGroundY(px, pz);
+	    const poleH = 11.4;
+	    const pole = addShadow(new Mesh(new CylinderGeometry(0.14, 0.19, poleH, 10), utilPoleMat));
+	    pole.position.set(px, py + poleH / 2 - 0.3, pz);
+	    exportRoot.add(pole);
+	    // 3 iconic horizontal yellow reflective safety bands wrapping the lower pole (415s!)
+	    for (let b = 0; b < 3; b++) {
+	      const band = new Mesh(new CylinderGeometry(0.184, 0.186, 0.11, 10), safetyYellowMat);
+	      band.position.set(px, py + 1.15 + b * 0.22, pz);
+	      exportRoot.add(band);
+	    }
+	    const crossArm = addShadow(new Mesh(new BoxGeometry(2.1, 0.14, 0.14), utilPoleMat));
+	    crossArm.position.set(px, py + poleH - 0.9, pz);
+	    exportRoot.add(crossArm);
+	    poleTopPts.push(new Vector3(px, py + poleH - 0.85, pz));
+	  }
+	  const powerLineMat = new LineBasicMaterial({ color: 0x1d2024 });
+	  for (let i = 0; i < poleTopPts.length - 1; i++) {
+	    for (const dx of [-0.75, 0, 0.75]) {
+	      const p0 = poleTopPts[i].clone().add(new Vector3(dx, 0, 0));
+	      const p1 = poleTopPts[i + 1].clone().add(new Vector3(dx, 0, 0));
+	      const mid = p0.clone().add(p1).multiplyScalar(0.5);
+	      mid.y -= 0.55;
+	      const wireCurve = new QuadraticBezierCurve3(p0, mid, p1);
+	      exportRoot.add(new Line(new BufferGeometry().setFromPoints(wireCurve.getPoints(14)), powerLineMat));
+	    }
+	  }
+
+	  // =========================================================================
+	  // ICONIC "GLENWOOD ACRES" T-INTERSECTION (Northridge Dr meets Glenwood Dr — 185s-230s, hr_225s.jpg!)
+	  // Positioned cleanly on the triangular grassy mound (-Z house-side of Northridge Dr, -X side of Glenwood Dr, 100% off both paved roads!)
+	  // =========================================================================
+	  const gaCornerY = computeSceneGroundY(20.4, 38.4);
+
+	  // 1) Carved Cedar "GLENWOOD ACRES" Entrance Sign with Twin Green Evergreen Trees on Each End (hr_225s.jpg!)
+	  const gaCanvas = document.createElement('canvas');
+	  gaCanvas.width = 512; gaCanvas.height = 128;
+	  const gac = gaCanvas.getContext('2d');
+	  gac.fillStyle = '#9a7a52';
+	  gac.fillRect(0, 0, 512, 128);
+	  for (let g = 0; g < 18; g++) {
+	    gac.fillStyle = g % 2 ? 'rgba(65,45,25,0.14)' : 'rgba(180,150,105,0.1)';
+	    gac.fillRect(0, g * 7, 512, 3);
+	  }
+	  // Painted dark green pine trees flanking both sides of the carved lettering
+	  const drawPine = (cx, baseY, sc) => {
+	    gac.fillStyle = '#334d36';
+	    for (let t = 0; t < 4; t++) {
+	      gac.beginPath();
+	      gac.moveTo(cx, baseY - (38 + t * 14) * sc);
+	      gac.lineTo(cx - (24 - t * 4) * sc, baseY - t * 14 * sc);
+	      gac.lineTo(cx + (24 - t * 4) * sc, baseY - t * 14 * sc);
+	      gac.closePath();
+	      gac.fill();
+	    }
+	  };
+	  drawPine(40, 108, 1.0); drawPine(64, 108, 0.78);
+	  drawPine(448, 108, 0.78); drawPine(472, 108, 1.0);
+	  gac.fillStyle = '#262b26';
+	  gac.font = '700 38px Georgia, serif';
+	  gac.textAlign = 'center';
+	  gac.textBaseline = 'middle';
+	  gac.fillText('GLENWOOD ACRES', 256, 66);
+	  const gaTex = new CanvasTexture(gaCanvas);
+	  gaTex.colorSpace = SRGBColorSpace;
+	  const gaSignGroup = new Group();
+	  const gaBoard = addShadow(new Mesh(
+	    new BoxGeometry(2.85, 0.62, 0.1),
+	    [woodPostMat, woodPostMat, woodPostMat, woodPostMat, new MeshStandardMaterial({ map: gaTex, roughness: 0.84 }), woodPostMat]
+	  ));
+	  gaBoard.position.y = 0.78;
+	  gaSignGroup.add(gaBoard);
+	  for (const sx of [-0.95, 0.95]) {
+	    const sp = addShadow(new Mesh(new BoxGeometry(0.14, 0.95, 0.14), woodPostMat));
+	    sp.position.set(sx, 0.38, 0);
+	    gaSignGroup.add(sp);
+	  }
+	  gaSignGroup.position.set(20.5, gaCornerY - 0.08, 38.7);
+	  gaSignGroup.rotation.y = 0.86; // faces cleanly out toward the Glenwood Dr / Northridge Dr T-intersection!
+	  exportRoot.add(gaSignGroup);
+
+	  // 2) Green Double-Blade Street Sign Post ("Northridge Dr" / "Glenwood Dr" — hr_225s.jpg!)
+	  function createStreetSignBlade(text) {
+	    const sc = document.createElement('canvas');
+	    sc.width = 256; sc.height = 64;
+	    const sctx = sc.getContext('2d');
+	    sctx.fillStyle = '#2d6348';
+	    sctx.fillRect(0, 0, 256, 64);
+	    sctx.strokeStyle = '#e8ece9';
+	    sctx.lineWidth = 4;
+	    sctx.strokeRect(4, 4, 248, 56);
+	    sctx.fillStyle = '#f2f5f2';
+	    sctx.font = '700 30px system-ui, sans-serif';
+	    sctx.textAlign = 'center';
+	    sctx.textBaseline = 'middle';
+	    sctx.fillText(text, 128, 34);
+	    const st = new CanvasTexture(sc);
+	    st.colorSpace = SRGBColorSpace;
+	    const sm = new MeshStandardMaterial({ map: st, roughness: 0.45 });
+	    return new Mesh(new BoxGeometry(0.76, 0.18, 0.02), [silverMetalMat, silverMetalMat, silverMetalMat, silverMetalMat, sm, sm]);
+	  }
+	  const streetPostX = 21.65;
+	  const streetPostZ = 39.8;
+	  const streetPostY = computeSceneGroundY(streetPostX, streetPostZ);
+	  const stPole = addShadow(new Mesh(new CylinderGeometry(0.032, 0.035, 2.55, 8), silverMetalMat));
+	  stPole.position.set(streetPostX, streetPostY + 1.25, streetPostZ);
+	  exportRoot.add(stPole);
+	  const nrBlade = createStreetSignBlade('Northridge Dr');
+	  nrBlade.position.set(streetPostX, streetPostY + 2.48, streetPostZ);
+	  nrBlade.rotation.y = 0.72;
+	  exportRoot.add(nrBlade);
+	  const gwBlade = createStreetSignBlade('Glenwood Dr');
+	  gwBlade.position.set(streetPostX, streetPostY + 2.28, streetPostZ);
+	  gwBlade.rotation.y = -Math.PI / 2;
+	  exportRoot.add(gwBlade);
+
+	  // 3) Red Octagonal "STOP" Sign & Painted Asphalt "STOP" Stencil at Northridge Dr / Glenwood Dr T-Intersection (195s, 220s!)
+	  const stopX = 21.3;
+	  const stopZ = 47.4;
+	  const stopY = computeSceneGroundY(stopX, stopZ);
+	  const stopPole = addShadow(new Mesh(new CylinderGeometry(0.03, 0.032, 2.45, 8), silverMetalMat));
+	  stopPole.position.set(stopX, stopY + 1.2, stopZ);
+	  exportRoot.add(stopPole);
+	  const stopCanvas = document.createElement('canvas');
+	  stopCanvas.width = 160; stopCanvas.height = 160;
+	  const stx = stopCanvas.getContext('2d');
+	  stx.fillStyle = '#b82424';
+	  stx.fillRect(0, 0, 160, 160);
+	  stx.fillStyle = '#f4f6f8';
+	  stx.font = '800 50px system-ui, sans-serif';
+	  stx.textAlign = 'center';
+	  stx.textBaseline = 'middle';
+	  stx.fillText('STOP', 80, 82);
+	  const stopTex = new CanvasTexture(stopCanvas);
+	  stopTex.colorSpace = SRGBColorSpace;
+	  const stopOct = new Mesh(
+	    new CylinderGeometry(0.36, 0.36, 0.024, 8),
+	    [trimMat, new MeshStandardMaterial({ map: stopTex, roughness: 0.4 }), silverMetalMat]
+	  );
+	  stopOct.rotation.x = Math.PI / 2;
+	  stopOct.rotation.z = Math.PI / 8;
+	  stopOct.rotation.y = -0.68;
+	  stopOct.position.set(stopX, stopY + 2.22, stopZ);
+	  exportRoot.add(stopOct);
+
+	  // Faded white "STOP" lettering painted on the Northridge Dr asphalt approaching Glenwood Dr (220s!)
+	  const asphStopC = document.createElement('canvas');
+	  asphStopC.width = 256; asphStopC.height = 128;
+	  const asCtx = asphStopC.getContext('2d');
+	  asCtx.clearRect(0, 0, 256, 128);
+	  asCtx.fillStyle = 'rgba(232,234,236,0.52)';
+	  asCtx.font = '800 84px system-ui, sans-serif';
+	  asCtx.textAlign = 'center';
+	  asCtx.textBaseline = 'middle';
+	  asCtx.fillText('STOP', 128, 66);
+	  const asphStopTex = new CanvasTexture(asphStopC);
+	  asphStopTex.colorSpace = SRGBColorSpace;
+	  const asphStopMesh = new Mesh(
+	    new PlaneGeometry(2.1, 1.05),
+	    new MeshStandardMaterial({ map: asphStopTex, transparent: true, roughness: 0.95 })
+	  );
+	  asphStopMesh.rotation.x = -Math.PI / 2;
+	  asphStopMesh.rotation.z = -0.75;
+	  const stpRoadInfo = getRoadInfo(20.8, 42.3);
+	  asphStopMesh.position.set(20.8, stpRoadInfo.y + 0.055, 42.3);
+	  exportRoot.add(asphStopMesh);
+
+	  // 4) Yellow Diamond "NO OUTLET" Sign on Northridge Dr outer shoulder below the trailer (210s!)
+	  const noOutX = 11.8;
+	  const noOutZ = 38.6;
+	  const noOutY = computeSceneGroundY(noOutX, noOutZ);
+	  const noOutPole = addShadow(new Mesh(new CylinderGeometry(0.028, 0.03, 2.35, 8), silverMetalMat));
+	  noOutPole.position.set(noOutX, noOutY + 1.15, noOutZ);
+	  exportRoot.add(noOutPole);
+	  const noOutC = document.createElement('canvas');
+	  noOutC.width = 160; noOutC.height = 160;
+	  const noc = noOutC.getContext('2d');
+	  noc.fillStyle = '#dcb228';
+	  noc.fillRect(0, 0, 160, 160);
+	  noc.strokeStyle = '#1d1e20';
+	  noc.lineWidth = 8;
+	  noc.strokeRect(8, 8, 144, 144);
+	  noc.fillStyle = '#1d1e20';
+	  noc.font = '800 32px system-ui, sans-serif';
+	  noc.textAlign = 'center';
+	  noc.fillText('NO', 80, 68);
+	  noc.fillText('OUTLET', 80, 112);
+	  const noOutTex = new CanvasTexture(noOutC);
+	  noOutTex.colorSpace = SRGBColorSpace;
+	  const noOutSign = new Mesh(
+	    new BoxGeometry(0.56, 0.56, 0.022),
+	    [silverMetalMat, silverMetalMat, silverMetalMat, silverMetalMat, new MeshStandardMaterial({ map: noOutTex, roughness: 0.42 }), silverMetalMat]
+	  );
+	  noOutSign.position.set(noOutX, noOutY + 2.1, noOutZ);
+	  noOutSign.rotation.y = 0.72;
+	  noOutSign.rotation.z = Math.PI / 4;
+	  exportRoot.add(noOutSign);
+
+	  // 5) Corner Holiday Mound Trio at Glenwood Acres: Polar Bear on Ice Floe, Gift-Box Bear & Santa Christmas Train (185s-225s, hr_225s.jpg!)
+	  const gaWhiteMat = new MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.58 });
+	  const gaRedMat = new MeshStandardMaterial({ color: 0xc92c2c, roughness: 0.48 });
+	  const gaGreenMat = new MeshStandardMaterial({ color: 0x3b8a46, roughness: 0.52 });
+	  const gaIceMat = new MeshStandardMaterial({ color: 0x8fb8e0, roughness: 0.45 });
+	  const gaBearMat = new MeshStandardMaterial({ color: 0xb88652, roughness: 0.72 });
+
+	  // A) Polar Bear & Penguin on Blue Ice Floe (185s, 190s, 210s!)
+	  const polarGroup = new Group();
+	  const iceFloe = addShadow(new Mesh(new CylinderGeometry(0.75, 0.85, 0.24, 14), gaIceMat));
+	  iceFloe.scale.set(1.25, 1, 0.9);
+	  iceFloe.position.y = 0.12;
+	  polarGroup.add(iceFloe);
+	  const pbBody = addShadow(new Mesh(new SphereGeometry(0.42, 12, 10), gaWhiteMat));
+	  pbBody.scale.set(0.95, 1.25, 0.95);
+	  pbBody.position.set(0.1, 0.65, 0);
+	  polarGroup.add(pbBody);
+	  const pbHead = addShadow(new Mesh(new SphereGeometry(0.26, 12, 10), gaWhiteMat));
+	  pbHead.position.set(0.1, 1.22, 0.08);
+	  polarGroup.add(pbHead);
+	  const pbScarf = new Mesh(new TorusGeometry(0.24, 0.055, 6, 12), gaRedMat);
+	  pbScarf.rotation.x = Math.PI / 2;
+	  pbScarf.position.set(0.1, 1.0, 0.04);
+	  polarGroup.add(pbScarf);
+	  const peng = addShadow(new Mesh(new SphereGeometry(0.22, 10, 8), darkMetalMat));
+	  peng.scale.set(0.85, 1.25, 0.85);
+	  peng.position.set(-0.42, 0.44, 0.15);
+	  polarGroup.add(peng);
+	  const pby = computeSceneGroundY(16.8, 34.8);
+	  polarGroup.position.set(16.8, pby, 34.8);
+	  polarGroup.rotation.y = 0.5;
+	  exportRoot.add(polarGroup);
+
+	  // B) Blue/Tan Teddy Bear Popping Out of Blue Gift Box (Jack-in-the-Box, 190s, 215s!)
+	  const jackGroup = new Group();
+	  const jBox = addShadow(new Mesh(new CylinderGeometry(0.36, 0.36, 0.44, 14), gaIceMat));
+	  jBox.position.y = 0.22;
+	  jackGroup.add(jBox);
+	  const jBear = addShadow(new Mesh(new SphereGeometry(0.26, 10, 8), gaBearMat));
+	  jBear.scale.set(1, 1.2, 0.9);
+	  jBear.position.y = 0.68;
+	  jackGroup.add(jBear);
+	  const jHead = addShadow(new Mesh(new SphereGeometry(0.21, 10, 8), gaBearMat));
+	  jHead.position.y = 1.04;
+	  jackGroup.add(jHead);
+	  const jHat = new Mesh(new CylinderGeometry(0.16, 0.18, 0.22, 10), gaIceMat);
+	  jHat.position.y = 1.28;
+	  jackGroup.add(jHat);
+	  const jby = computeSceneGroundY(18.5, 36.2);
+	  jackGroup.position.set(18.5, jby, 36.2);
+	  jackGroup.rotation.y = 0.8;
+	  exportRoot.add(jackGroup);
+
+	  // C) Santa Christmas Train perched right behind the "GLENWOOD ACRES" carved sign (195s, 215s, hr_225s.jpg!)
+	  const trainGroup = new Group();
+	  const loco = addShadow(new Mesh(new BoxGeometry(0.95, 0.82, 0.68), gaGreenMat));
+	  loco.position.set(-0.68, 0.56, 0);
+	  trainGroup.add(loco);
+	  const locoFront = addShadow(new Mesh(new CylinderGeometry(0.32, 0.34, 0.62, 12), gaWhiteMat));
+	  locoFront.rotation.z = Math.PI / 2;
+	  locoFront.position.set(-1.18, 0.46, 0);
+	  trainGroup.add(locoFront);
+	  const locoStack = new Mesh(new CylinderGeometry(0.11, 0.08, 0.28, 10), gaRedMat);
+	  locoStack.position.set(-1.26, 0.88, 0);
+	  trainGroup.add(locoStack);
+	  const santaDriver = new Mesh(new SphereGeometry(0.19, 10, 8), gaRedMat);
+	  santaDriver.position.set(-0.55, 1.05, 0);
+	  trainGroup.add(santaDriver);
+	  const car1 = addShadow(new Mesh(new BoxGeometry(0.88, 0.58, 0.64), gaRedMat));
+	  car1.position.set(0.35, 0.44, 0);
+	  trainGroup.add(car1);
+	  const car2 = addShadow(new Mesh(new BoxGeometry(0.76, 0.52, 0.62), gaWhiteMat));
+	  car2.position.set(1.22, 0.41, 0);
+	  trainGroup.add(car2);
+	  for (const wx of [-1.2, -0.68, 0.15, 0.55, 1.22]) {
+	    for (const wz of [-0.34, 0.34]) {
+	      const wh = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), gaRedMat);
+	      wh.rotation.x = Math.PI / 2;
+	      wh.position.set(wx, 0.16, wz);
+	      trainGroup.add(wh);
+	    }
+	  }
+	  trainGroup.position.set(19.7, gaCornerY + 0.15, 37.8);
+	  trainGroup.rotation.y = 0.86;
+	  exportRoot.add(trainGroup);
+
+	  // Candy-cane holiday verge stakes lining the Glenwood Acres corner mound along Northridge Dr (175s-215s!)
+	  for (const [cx, cz] of [[15.2, 34.6], [16.8, 35.9], [18.3, 37.2], [19.8, 38.4], [21.1, 39.4]]) {
+	    const cy = computeSceneGroundY(cx, cz);
+	    const pole = new Mesh(new CylinderGeometry(0.036, 0.036, 1.05, 8), gaWhiteMat);
+	    pole.position.set(cx, cy + 0.52, cz);
+	    exportRoot.add(pole);
+	    for (let s = 0; s < 4; s++) {
+	      const stripe = new Mesh(new CylinderGeometry(0.04, 0.04, 0.1, 8), s % 2 === 0 ? gaRedMat : gaGreenMat);
+	      stripe.position.set(cx, cy + 0.22 + s * 0.22, cz);
+	      exportRoot.add(stripe);
+	    }
+	  }
+
+	  // Mossy Vintage 1970s Pale-Green Abandoned Sedan resting quietly in the redwood hollow across Glenwood Dr (305s, 310s!)
+	  const oldCarGroup = new Group();
+	  const mossyGreenCarMat = new MeshStandardMaterial({ color: 0x677a66, roughness: 0.92, metalness: 0.12 });
+	  const oldRoofMat = new MeshStandardMaterial({ color: 0x5c6854, roughness: 0.95 }); // leaf-dusted roof
+	  const oldGlassMat = new MeshStandardMaterial({ color: 0x262e2a, roughness: 0.55 });
+	  const ocBody = addShadow(new Mesh(new BoxGeometry(1.78, 0.62, 4.65), mossyGreenCarMat));
+	  ocBody.position.y = 0.52;
+	  oldCarGroup.add(ocBody);
+	  const ocCab = addShadow(new Mesh(new BoxGeometry(1.56, 0.54, 2.05), oldRoofMat));
+	  ocCab.position.set(0, 1.06, -0.15);
+	  oldCarGroup.add(ocCab);
+	  const ocWind = new Mesh(new BoxGeometry(1.58, 0.42, 1.88), oldGlassMat);
+	  ocWind.position.set(0, 1.04, -0.15);
+	  oldCarGroup.add(ocWind);
+	  for (const wx of [-0.84, 0.84]) {
+	    for (const wz of [-1.42, 1.38]) {
+	      const tire = new Mesh(new CylinderGeometry(0.32, 0.32, 0.22, 12), darkMetalMat);
+	      tire.rotation.z = Math.PI / 2;
+	      tire.position.set(wx, 0.28, wz);
+	      oldCarGroup.add(tire);
+	    }
+	  }
+	  const ocY = computeSceneGroundY(31.8, 12.5);
+	  oldCarGroup.position.set(31.8, ocY - 0.08, 12.5);
+	  oldCarGroup.rotation.set(0.08, 0.34, -0.12);
+	  exportRoot.add(oldCarGroup);
+
 	  // Wooden birdhouse mounted flush against the surveyed North-ravine LiDAR redwood trunk [16.83, -3.65, -5.13, tr=0.64] (f_023.jpg, f_024.jpg!)
 	  const ravineBirdhouse = new Group();
 	  const rbhWoodMat = new MeshStandardMaterial({ color: 0x9b8266, roughness: 0.9 });
@@ -63935,7 +64333,7 @@ void main() {
 	  ravineBirdhouse.position.set(16.14, -0.95, -5.13);
 	  exportRoot.add(ravineBirdhouse);
 
-	  // Organic continuous varied boxwood & fern hedgerow along outer right (+X) ravine edge + rustic stacked-wood planter box (fe_11_242s.jpg, fe_30_280s.jpg, fe_31_282s.jpg!)
+	  // Organic continuous varied boxwood & fern hedgerow along outer right (+X) ravine edge (80s, 635s, 645s!)
 	  let hedgeSeed = 8081;
 	  const hRand = () => { hedgeSeed = (hedgeSeed * 16807) % 2147483647; return (hedgeSeed - 1) / 2147483646; };
 	  for (let i = 0; i < 32; i++) {
@@ -63953,7 +64351,7 @@ void main() {
 	      exportRoot.add(bf);
 	    }
 	  }
-	  // Rustic stacked-timber square garden planter box tucked down the right ravine border (fe_31_282s.jpg!)
+	  // Rustic stacked-timber square garden planter box tucked down the right ravine border
 	  const ravPlanter = new Group();
 	  for (let tier = 0; tier < 3; tier++) {
 	    const py = 0.07 + tier * 0.12;
@@ -63972,36 +64370,58 @@ void main() {
 	  ravPlanter.position.set(10.35, -0.22, 11.4);
 	  ravPlanter.rotation.y = 0.18;
 	  exportRoot.add(ravPlanter);
-	  // Organic dry-stacked mossy fieldstone & river-boulder retaining border along right driveway edge (road_sheet_0.jpg 26s, fe_30_280s.jpg!)
-	  const stoneMats = [
-	    new MeshStandardMaterial({ color: 0x6f6e68, roughness: 0.92 }),
-	    new MeshStandardMaterial({ color: 0x7d776c, roughness: 0.9 }),
-	    new MeshStandardMaterial({ color: 0x5d615a, roughness: 0.94 }),
-	    new MeshStandardMaterial({ color: 0x656c58, roughness: 0.92 }), // mossy tint
-	  ];
-	  let rockSeed = 1337;
-	  const rockRand = () => { rockSeed = (rockSeed * 16807) % 2147483647; return (rockSeed - 1) / 2147483646; };
-	  for (let i = 0; i < 44; i++) {
-	    const rz = 13.7 + (i / 43) * 10.9 + (rockRand() - 0.5) * 0.14;
-	    const layer = i % 2;
-	    const rx = 7.76 + (rockRand() - 0.5) * 0.28 + (layer ? 0.04 : 0);
-	    const rSize = 0.22 + rockRand() * 0.14;
-	    const rock = addShadow(new Mesh(
-	      new DodecahedronGeometry(rSize, 0),
-	      stoneMats[Math.floor(rockRand() * stoneMats.length)]
-	    ));
-	    rock.scale.set(1.15 + rockRand() * 0.45, 0.58 + rockRand() * 0.28, 1.05 + rockRand() * 0.4);
-	    rock.rotation.set((rockRand() - 0.5) * 0.4, rockRand() * Math.PI, (rockRand() - 0.5) * 0.4);
-	    rock.position.set(rx, layer === 0 ? rSize * 0.42 : rSize * 0.95 + 0.06, rz);
-	    exportRoot.add(rock);
+
+	  // Iconic 6.5m-long Stacked Sawn Redwood/Oak Log Round Wall along Right Driveway Edge (85s, 115s, 120s, 125s, 635s!)
+	  const logEndC = document.createElement('canvas');
+	  logEndC.width = 128; logEndC.height = 128;
+	  const lec = logEndC.getContext('2d');
+	  lec.fillStyle = '#8b8378';
+	  lec.fillRect(0, 0, 128, 128);
+	  for (let r = 56; r >= 8; r -= 7) {
+	    lec.strokeStyle = r % 14 === 0 ? '#686056' : '#a49b8d';
+	    lec.lineWidth = 2.4;
+	    lec.beginPath();
+	    lec.arc(64, 64, r, 0, Math.PI * 2);
+	    lec.stroke();
 	  }
-	  // Small rustic stack of split oak firewood tucked right near the green dragon & Santa
+	  lec.strokeStyle = '#4c463e';
+	  lec.lineWidth = 2;
+	  lec.beginPath(); lec.moveTo(64, 64); lec.lineTo(108, 42); lec.moveTo(64, 64); lec.lineTo(26, 94); lec.stroke();
+	  const logEndTex = new CanvasTexture(logEndC);
+	  logEndTex.colorSpace = SRGBColorSpace;
+	  const logEndMat = new MeshStandardMaterial({ map: logEndTex, roughness: 0.94 });
+	  const logBarkMatA = new MeshStandardMaterial({ color: 0x5c5349, roughness: 0.96 });
+	  const logBarkMatB = new MeshStandardMaterial({ color: 0x6f665a, roughness: 0.95 });
+	  let logSeed = 1337;
+	  const logRand = () => { logSeed = (logSeed * 16807) % 2147483647; return (logSeed - 1) / 2147483646; };
+	  // Continue boxwood border from z=13.5..16.5, then build the 4-tier stacked cut-log wall z=16.7..24.4!
 	  for (let i = 0; i < 6; i++) {
-	    const fw = addShadow(new Mesh(new CylinderGeometry(0.08, 0.095, 0.52, 7), redwoodBarkMat));
-	    fw.rotation.z = Math.PI / 2;
-	    fw.rotation.y = (i % 2 ? 0.08 : -0.06);
-	    fw.position.set(7.72, 0.09 + Math.floor(i / 3) * 0.14, 24.3 + (i % 3) * 0.16);
-	    exportRoot.add(fw);
+	    const bx = createShrub({ radius: 0.34, height: 0.38, leafMats: shrubLeafMats, seed: 310 + i });
+	    bx.position.set(7.85 + (logRand() - 0.5) * 0.18, 0, 13.8 + i * 0.52);
+	    exportRoot.add(bx);
+	  }
+	  const logTiers = [
+	    { y: 0.14, count: 24, rMin: 0.11, rMax: 0.18, z0: 16.7, z1: 24.4 },
+	    { y: 0.40, count: 22, rMin: 0.10, rMax: 0.17, z0: 16.9, z1: 24.2 },
+	    { y: 0.65, count: 19, rMin: 0.095, rMax: 0.155, z0: 17.2, z1: 23.9 },
+	    { y: 0.88, count: 14, rMin: 0.085, rMax: 0.14, z0: 17.6, z1: 23.4 },
+	  ];
+	  for (const tier of logTiers) {
+	    for (let i = 0; i < tier.count; i++) {
+	      const t = tier.count > 1 ? i / (tier.count - 1) : 0.5;
+	      const lz = tier.z0 + t * (tier.z1 - tier.z0) + (logRand() - 0.5) * 0.09;
+	      const lr = tier.rMin + logRand() * (tier.rMax - tier.rMin);
+	      const llen = 0.72 + logRand() * 0.36;
+	      const lx = 7.98 + (logRand() - 0.5) * 0.16;
+	      const logMesh = addShadow(new Mesh(
+	        new CylinderGeometry(lr * 0.94, lr, llen, 9),
+	        [i % 2 === 0 ? logBarkMatA : logBarkMatB, logEndMat, logEndMat]
+	      ));
+	      logMesh.rotation.z = Math.PI / 2 + (logRand() - 0.5) * 0.06;
+	      logMesh.rotation.y = (logRand() - 0.5) * 0.18;
+	      logMesh.position.set(lx, tier.y + (logRand() - 0.5) * 0.04, lz);
+	      exportRoot.add(logMesh);
+	    }
 	  }
 
 	  // =========================================================================
@@ -64411,37 +64831,103 @@ void main() {
 	  frontCabin.rotation.y = 0.08;
 	  exportRoot.add(frontCabin);
 
-	  // Third Neighbor House: Modern Light-Grey/White Shed-Roof House down in the RIGHT (+X) Redwood Ravine (front_entry_sheet_0.jpg 228s, 230s!)
+	  // Third Neighbor House ("3333"): Mid-Century Modern Asymmetric Shed/Saltbox House across Glenwood Dr (hr_370s.jpg, 355s, 365s!)
 	  const rightNeighbor = new Group();
-	  const rnWallMat = new MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.8 });
-	  const rnFound = addShadow(new Mesh(new BoxGeometry(9.2, 4.6, 11.4), nbFoundMat));
-	  rnFound.position.y = -2.1;
+	  const rnWallMat = new MeshStandardMaterial({
+	    map: createVerticalT11PBR('#c7cec6', 12, 3, 2).map,
+	    roughness: 0.84,
+	  });
+	  const rnTrimMat = new MeshStandardMaterial({ color: 0x343230, roughness: 0.72 });
+	  const rnGarDoorMat = new MeshStandardMaterial({ color: 0xdfe2df, roughness: 0.62 });
+	  // Asymmetric peaked front silhouette (local X = width across front facing -Z; peak offset left at x = -2.4, long sweeping slope right to x = +6.4 over 2-car garage!)
+	  const rnShape = new Shape();
+	  rnShape.moveTo(-6.6, 0);
+	  rnShape.lineTo(6.6, 0);
+	  rnShape.lineTo(6.6, 2.75);    // low right eave above garage
+	  rnShape.lineTo(-2.3, 6.15);   // sharp asymmetric Mid-Century peak!
+	  rnShape.lineTo(-6.6, 3.35);   // steeper left slope
+	  rnShape.closePath();
+	  const rnBodyGeo = new ExtrudeGeometry(rnShape, { depth: 9.6, bevelEnabled: false });
+	  rnBodyGeo.translate(0, 0, -4.8);
+	  rightNeighbor.add(addShadow(new Mesh(rnBodyGeo, rnWallMat)));
+	  // Deep foundation anchoring solidly into the ravine bank
+	  const rnFound = addShadow(new Mesh(new BoxGeometry(13.4, 3.2, 9.8), nbFoundMat));
+	  rnFound.position.set(0, -1.6, 0);
 	  rightNeighbor.add(rnFound);
-	  const rnBody = addShadow(new Mesh(new BoxGeometry(9.0, 4.8, 11.2), rnWallMat));
-	  rnBody.position.y = 2.4;
-	  rightNeighbor.add(rnBody);
-	  // Modern sloped shed roof with crisp white fascia & dark charcoal shingles (228s, 230s!)
-	  const rnRoof = addShadow(new Mesh(new BoxGeometry(10.2, 0.28, 12.2), roofMat));
-	  rnRoof.position.set(0, 5.25, 0);
-	  rnRoof.rotation.z = -0.16;
-	  rightNeighbor.add(rnRoof);
-	  const rnFascia = new Mesh(new BoxGeometry(0.16, 0.34, 12.25), trimMat);
-	  rnFascia.position.set(-5.05, 6.02, 0);
-	  rightNeighbor.add(rnFascia);
-	  // Clerestory & wide picture windows facing -X toward your backyard fence
-	  for (const rz of [-3.2, 0, 3.2]) {
-	    const wf = new Mesh(new BoxGeometry(0.1, 1.45, 2.15), trimMat);
-	    wf.position.set(-4.52, 3.1, rz);
+	  // Two dark-shingle asymmetric roof planes overhanging cleanly with charcoal fascia trim
+	  const rnLeftLen = Math.hypot(4.3 + 0.55, 2.8 + 0.36);
+	  const rnLeftSlope = Math.atan2(2.8, 4.3);
+	  const rnRoofL = addShadow(new Mesh(new BoxGeometry(rnLeftLen, 0.24, 10.6), roofMat));
+	  rnRoofL.position.set(-4.65, 4.78, 0);
+	  rnRoofL.rotation.z = rnLeftSlope;
+	  rightNeighbor.add(rnRoofL);
+	  const rnRightLen = Math.hypot(8.9 + 0.65, 3.4 + 0.25);
+	  const rnRightSlope = -Math.atan2(3.4, 8.9);
+	  const rnRoofR = addShadow(new Mesh(new BoxGeometry(rnRightLen, 0.24, 10.6), roofMat));
+	  rnRoofR.position.set(2.25, 4.46, 0);
+	  rnRoofR.rotation.z = rnRightSlope;
+	  rightNeighbor.add(rnRoofR);
+	  // Dark brown/charcoal diagonal trim accents framing the peak & garage (hr_370s.jpg!)
+	  const rnGarTrim = new Mesh(new BoxGeometry(5.35, 2.45, 0.08), rnTrimMat);
+	  rnGarTrim.position.set(2.55, 1.24, 4.82);
+	  rightNeighbor.add(rnGarTrim);
+	  const rnGarDoor = addShadow(new Mesh(new BoxGeometry(5.05, 2.22, 0.1), rnGarDoorMat));
+	  rnGarDoor.position.set(2.55, 1.15, 4.84);
+	  rightNeighbor.add(rnGarDoor);
+	  // Horizontal embossed garage door panel lines
+	  for (let row = 0; row < 4; row++) {
+	    const line = new Mesh(new BoxGeometry(4.95, 0.03, 0.12), new MeshStandardMaterial({ color: 0xb6bbb6, roughness: 0.7 }));
+	    line.position.set(2.55, 0.42 + row * 0.54, 4.85);
+	    rightNeighbor.add(line);
+	  }
+	  // Tall angled trapezoid loft window tucked directly under the peak + left dark-trimmed windows (hr_370s.jpg!)
+	  const rnLoftFrame = new Mesh(new BoxGeometry(1.45, 1.85, 0.1), rnTrimMat);
+	  rnLoftFrame.position.set(-0.95, 4.25, 4.83);
+	  rightNeighbor.add(rnLoftFrame);
+	  const rnLoftGlass = new Mesh(new BoxGeometry(1.22, 1.62, 0.12), glassMat);
+	  rnLoftGlass.position.set(-0.95, 4.25, 4.84);
+	  rightNeighbor.add(rnLoftGlass);
+	  for (const [wx, wy, ww, wh] of [[-3.7, 3.45, 1.55, 1.15], [-5.2, 1.7, 1.45, 1.15]]) {
+	    const wf = new Mesh(new BoxGeometry(ww, wh, 0.1), rnTrimMat);
+	    wf.position.set(wx, wy, 4.83);
 	    rightNeighbor.add(wf);
-	    const wg = new Mesh(new BoxGeometry(0.12, 1.28, 1.98), glassMat);
-	    wg.position.set(-4.53, 3.1, rz);
+	    const wg = new Mesh(new BoxGeometry(ww - 0.18, wh - 0.18, 0.12), glassMat);
+	    wg.position.set(wx, wy, 4.84);
 	    rightNeighbor.add(wg);
 	  }
-	  const rnDeck = addShadow(new Mesh(new BoxGeometry(2.6, 0.16, 8.6), deckMat));
-	  rnDeck.position.set(-5.6, 1.4, 0);
-	  rightNeighbor.add(rnDeck);
-	  rightNeighbor.position.set(25.2, -3.2, -7.2);
-	  rightNeighbor.rotation.y = 0.18;
+	  // Bold dark "3333" house numbers above the left edge of the garage door (hr_370s.jpg!)
+	  const n3333C = document.createElement('canvas');
+	  n3333C.width = 160; n3333C.height = 56;
+	  const n3c = n3333C.getContext('2d');
+	  n3c.clearRect(0, 0, 160, 56);
+	  n3c.fillStyle = '#2d2d2c';
+	  n3c.font = '700 38px system-ui, sans-serif';
+	  n3c.textAlign = 'center';
+	  n3c.textBaseline = 'middle';
+	  n3c.fillText('3 3 3 3', 80, 30);
+	  const n3333Tex = new CanvasTexture(n3333C);
+	  n3333Tex.colorSpace = SRGBColorSpace;
+	  const n3333Mesh = new Mesh(
+	    new PlaneGeometry(0.95, 0.34),
+	    new MeshStandardMaterial({ map: n3333Tex, transparent: true, roughness: 0.6 })
+	  );
+	  n3333Mesh.position.set(0.35, 3.05, 4.88);
+	  rightNeighbor.add(n3333Mesh);
+	  // Tall pale vertical chimney chase & metal flue on the far right corner (hr_370s.jpg!)
+	  const rnChim = addShadow(new Mesh(new BoxGeometry(0.75, 4.4, 0.78), rnWallMat));
+	  rnChim.position.set(6.95, 2.2, 2.8);
+	  rightNeighbor.add(rnChim);
+	  const rnFlue = new Mesh(new CylinderGeometry(0.11, 0.12, 0.95, 10), silverMetalMat);
+	  rnFlue.position.set(6.95, 4.85, 2.8);
+	  rightNeighbor.add(rnFlue);
+	  // Gravel driveway apron bridging 3333 garage out to Glenwood Dr
+	  const rnDrive = addShadow(new Mesh(new BoxGeometry(7.2, 0.08, 7.2), gravelMat), false, true);
+	  rnDrive.position.set(2.2, 0.02, 8.2);
+	  rightNeighbor.add(rnDrive);
+
+	  const rnY = sampleLidarDem(37.5, -16.5);
+	  rightNeighbor.position.set(37.5, rnY, -16.5);
+	  rightNeighbor.rotation.y = -Math.PI / 2 - 0.14; // +Z garage facade faces -X cleanly toward Glenwood Dr & 120 Redwood Grove!
 	  exportRoot.add(rightNeighbor);
 
 	  // Detailed Vintage 1970s/80s Travel Trailer + Raised "H E R B S" Wooden Planter Box
@@ -64658,11 +65144,11 @@ void main() {
 	    gable.position.set(gx, mainH, mainRoofCz);
 	    houseGroup.add(gable);
 
-	    // Rectangular attic louver vent (on -X centered; on +X high under the gable peak directly above the tall stairwell window per f_027.jpg & f_028.jpg!)
+	    // Rectangular attic louver vent (on -X tall narrow louver centered under ridge per hr_515s.jpg; on +X high above stairwell window per f_027.jpg!)
 	    const ventZ = side < 0 ? mainRoofCz : 0.66;
-	    const ventY = side < 0 ? mainH + mainRise * 0.56 : 6.72;
-	    const ventW = side < 0 ? 0.42 : 0.34;
-	    const ventH = side < 0 ? 0.56 : 0.42;
+	    const ventY = side < 0 ? mainH + mainRise * 0.54 : 6.72;
+	    const ventW = side < 0 ? 0.34 : 0.34;
+	    const ventH = side < 0 ? 0.74 : 0.42;
 	    const vent = addShadow(new Mesh(new BoxGeometry(0.08, ventH, ventW), trimMat));
 	    vent.position.set(side < 0 ? mainMinX - 0.02 : mainMaxX + 0.02, ventY, ventZ);
 	    houseGroup.add(vent);
@@ -64941,12 +65427,30 @@ void main() {
 	  // Narrow tall sidelight window to the LEFT of Front Door (f_007.jpg, f_008.jpg!)
 	  placeWindow(houseGroup, { w: 0.42, h: 2.04, cols: 1, rows: 1 }, 4.02, frontDeckY + 1.06, mainD / 2 + 0.01, 0);
 
-	  // --- LEFT (-X) GABLE WALL WINDOWS (f_09_083s.jpg & f_11_101s.jpg) ---
-	  placeWindow(houseGroup, { w: 0.68, h: 0.94, cols: 2, rows: 1 }, mainMinX - 0.01, 4.82, -2.75, -Math.PI / 2);
-	  placeWindow(houseGroup, { w: 0.68, h: 0.94, cols: 2, rows: 1 }, mainMinX - 0.01, 4.82, -1.25, -Math.PI / 2);
-	  placeWindow(houseGroup, { w: 1.74, h: 1.2, cols: 2, rows: 1 }, mainMinX - 0.01, 4.76, 1.65, -Math.PI / 2);
-	  placeWindow(houseGroup, { w: 1.48, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 1.65, -1.55, -Math.PI / 2);
-	  placeWindow(houseGroup, { w: 1.48, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 1.65, 1.55, -Math.PI / 2);
+	  // --- LEFT (-X SOUTH) GABLE WALL WINDOWS, FLOODLIGHT & CORNER CAMERA (verified in full-res hr_515s.jpg & 510s!) ---
+	  // 2nd floor: rear-left medium slider, center small narrow slider under attic louver vent, front-right wide slider above sunroom roof
+	  placeWindow(houseGroup, { w: 1.08, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 4.92, -2.25, -Math.PI / 2);
+	  placeWindow(houseGroup, { w: 0.78, h: 0.90, cols: 2, rows: 1 }, mainMinX - 0.01, 4.92, 0.05, -Math.PI / 2);
+	  placeWindow(houseGroup, { w: 1.48, h: 1.05, cols: 2, rows: 1 }, mainMinX - 0.01, 4.78, 2.65, -Math.PI / 2);
+	  // 1st floor: far rear-left wide kitchen/dining slider, center medium slider, front-right slider
+	  placeWindow(houseGroup, { w: 1.85, h: 1.18, cols: 2, rows: 1 }, mainMinX - 0.01, 1.55, -2.8, -Math.PI / 2);
+	  placeWindow(houseGroup, { w: 1.48, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 1.72, 0.35, -Math.PI / 2);
+	  placeWindow(houseGroup, { w: 1.15, h: 0.95, cols: 2, rows: 1 }, mainMinX - 0.01, 1.72, 2.65, -Math.PI / 2);
+	  // Upper rear-left twin-head white security floodlight & lower corner dual-lens white security camera (hr_515s.jpg!)
+	  const leftFloodBase = new Mesh(new CylinderGeometry(0.06, 0.06, 0.05, 8), trimMat);
+	  leftFloodBase.rotation.z = Math.PI / 2;
+	  leftFloodBase.position.set(mainMinX - 0.025, 5.42, -3.35);
+	  houseGroup.add(leftFloodBase);
+	  for (const fz of [-0.11, 0.11]) {
+	    const lfHead = new Mesh(new CylinderGeometry(0.045, 0.06, 0.11, 8), trimMat);
+	    lfHead.rotation.z = Math.PI / 2 + 0.45;
+	    lfHead.position.set(mainMinX - 0.08, 5.38, -3.35 + fz);
+	    houseGroup.add(lfHead);
+	  }
+	  const leftCornerCam = new Mesh(new CylinderGeometry(0.038, 0.042, 0.12, 8), trimMat);
+	  leftCornerCam.rotation.z = Math.PI / 2 + 0.25;
+	  leftCornerCam.position.set(mainMinX - 0.08, 2.38, -3.78);
+	  houseGroup.add(leftCornerCam);
 
 	  // --- RIGHT (+X) STEPPED WALL: WINDOWS, CORAL-PINK LAWN CHAIR & MITSUBISHI HVAC (f_007, f_008, f_027..f_032!) ---
 
@@ -65193,7 +65697,7 @@ void main() {
 	    houseGroup.add(latch);
 	  }
 
-	  for (const dx of [-4.9, 3.6]) {
+	  for (const dx of [-4.9, -1.95, 3.6]) {
 	    const ds = addShadow(new Mesh(new BoxGeometry(0.09, mainH, 0.08), gutterMat));
 	    ds.position.set(dx, mainH / 2, -mainD / 2 - 0.06);
 	    houseGroup.add(ds);
@@ -65355,6 +65859,69 @@ void main() {
 	    frontDeckGroup.add(jug);
 	  }
 
+	  // Carved Wooden Standing Bear Sculpture & Blue Glazed Agave Planter on front-right deck corner (10s, 15s, hr_650s.jpg!)
+	  const bearGroup = new Group();
+	  const bearWoodMat = new MeshStandardMaterial({ color: 0x4e463e, roughness: 0.86 });
+	  const bearSnoutMat = new MeshStandardMaterial({ color: 0x6f655a, roughness: 0.84 });
+	  const bTorso = addShadow(new Mesh(new CylinderGeometry(0.11, 0.13, 0.34, 10), bearWoodMat));
+	  bTorso.position.y = 0.22;
+	  bearGroup.add(bTorso);
+	  const bHead = addShadow(new Mesh(new SphereGeometry(0.105, 10, 8), bearWoodMat));
+	  bHead.position.set(0, 0.44, 0.02);
+	  bearGroup.add(bHead);
+	  const bSnout = new Mesh(new SphereGeometry(0.048, 8, 6), bearSnoutMat);
+	  bSnout.position.set(0, 0.42, 0.11);
+	  bearGroup.add(bSnout);
+	  for (const sx of [-0.075, 0.075]) {
+	    const ear = new Mesh(new SphereGeometry(0.032, 6, 6), bearWoodMat);
+	    ear.position.set(sx, 0.53, 0.01);
+	    bearGroup.add(ear);
+	    const paw = new Mesh(new SphereGeometry(0.042, 8, 6), bearWoodMat);
+	    paw.position.set(sx * 0.9, 0.28, 0.09);
+	    bearGroup.add(paw);
+	  }
+	  bearGroup.position.set(fdMaxX - 0.42, frontDeckY, 6.72);
+	  bearGroup.rotation.y = 0.35;
+	  frontDeckGroup.add(bearGroup);
+	  const deckBluePot = addShadow(new Mesh(
+	    new CylinderGeometry(0.22, 0.16, 0.34, 12),
+	    new MeshStandardMaterial({ color: 0x3b4d6e, roughness: 0.38, metalness: 0.14 })
+	  ));
+	  deckBluePot.position.set(fdMaxX - 0.35, frontDeckY + 0.17, 6.22);
+	  frontDeckGroup.add(deckBluePot);
+
+	  // Cute Tuxedo Cat perched on its carpeted cat tree peeking through the tall right front-entry window (665s, 670s, 675s!)
+	  const catWinC = document.createElement('canvas');
+	  catWinC.width = 160; catWinC.height = 360;
+	  const cwc = catWinC.getContext('2d');
+	  cwc.clearRect(0, 0, 160, 360);
+	  // Beige cat-tree post & top hammock perch
+	  cwc.fillStyle = '#a49b8c';
+	  cwc.fillRect(72, 160, 18, 190);
+	  cwc.fillStyle = '#b6ada0';
+	  cwc.fillRect(36, 148, 92, 22);
+	  // Adorable tuxedo cat sitting on top perch (black back/ears, white chest & muzzle, golden eyes!)
+	  cwc.fillStyle = '#1b1d20';
+	  cwc.beginPath(); cwc.ellipse(82, 124, 34, 26, 0, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.arc(82, 92, 22, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.moveTo(62, 80); cwc.lineTo(66, 58); cwc.lineTo(78, 76); cwc.fill();
+	  cwc.beginPath(); cwc.moveTo(102, 80); cwc.lineTo(98, 58); cwc.lineTo(86, 76); cwc.fill();
+	  cwc.fillStyle = '#f2f2ef';
+	  cwc.beginPath(); cwc.ellipse(82, 130, 18, 18, 0, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.ellipse(82, 99, 13, 9, 0, 0, Math.PI * 2); cwc.fill();
+	  cwc.fillStyle = '#d4d88c';
+	  cwc.beginPath(); cwc.arc(74, 89, 3.6, 0, Math.PI * 2); cwc.arc(90, 89, 3.6, 0, Math.PI * 2); cwc.fill();
+	  cwc.fillStyle = '#141618';
+	  cwc.beginPath(); cwc.arc(74, 89, 1.8, 0, Math.PI * 2); cwc.arc(90, 89, 1.8, 0, Math.PI * 2); cwc.fill();
+	  const catWinTex = new CanvasTexture(catWinC);
+	  catWinTex.colorSpace = SRGBColorSpace;
+	  const catWinMesh = new Mesh(
+	    new PlaneGeometry(0.68, 1.72),
+	    new MeshStandardMaterial({ map: catWinTex, transparent: true, opacity: 0.78, roughness: 0.4 })
+	  );
+	  catWinMesh.position.set(6.02, frontDeckY + 1.06, mainD / 2 + 0.068);
+	  houseGroup.add(catWinMesh);
+
 	  // =========================================================================
 	  // 6. FRONT 1-STORY SUNROOM GLASS WALL, COVERED LOUNGE PORCH & GARAGE (+Z)
 	  // =========================================================================
@@ -65478,21 +66045,51 @@ void main() {
 	      rackGroup.add(post);
 	    }
 	  }
+	  const rcBodyColors = [0xc93b32, 0x3b6cb8, 0xd8a832];
 	  for (let sh = 0; sh < 4; sh++) {
 	    const shelf = addShadow(new Mesh(new BoxGeometry(0.86, 0.03, 0.38), darkMetalMat));
 	    shelf.position.y = 0.16 + sh * 0.44;
 	    rackGroup.add(shelf);
-	    if (sh > 0 && sh < 3) {
-	      const tote = new Mesh(
-	        new BoxGeometry(0.32, 0.22, 0.28),
-	        new MeshStandardMaterial({ color: sh === 1 ? 0x3b4858 : 0x565a60, roughness: 0.75 })
+	    // RC monster trucks with chunky black off-road tires parked on shelves 0..2 (30s, 60s!)
+	    if (sh < 3) {
+	      const rcBody = new Mesh(
+	        new BoxGeometry(0.46, 0.15, 0.24),
+	        new MeshStandardMaterial({ color: rcBodyColors[sh], roughness: 0.45 })
 	      );
-	      tote.position.set(-0.18 + sh * 0.12, 0.28 + sh * 0.44, 0);
-	      rackGroup.add(tote);
+	      rcBody.position.set(0, 0.32 + sh * 0.44, 0);
+	      rackGroup.add(rcBody);
+	      for (const tx of [-0.18, 0.18]) {
+	        for (const tz of [-0.13, 0.13]) {
+	          const rcWheel = new Mesh(new CylinderGeometry(0.075, 0.075, 0.055, 10), darkMetalMat);
+	          rcWheel.rotation.x = Math.PI / 2;
+	          rcWheel.position.set(tx, 0.25 + sh * 0.44, tz);
+	          rackGroup.add(rcWheel);
+	        }
+	      }
 	    }
 	  }
 	  rackGroup.position.set(0.02, 0.06, 9.52);
 	  frontWing.add(rackGroup);
+
+	  // White upright refrigerator/freezer & dark recessed screen door in back-right corner of Covered Lounge Porch (35s, 50s!)
+	  const fridgeMat = new MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.36, metalness: 0.08 });
+	  const fridgeBody = addShadow(new Mesh(new BoxGeometry(0.74, 1.68, 0.74), fridgeMat));
+	  fridgeBody.position.set(-0.34, 0.9, 7.62);
+	  frontWing.add(fridgeBody);
+	  const fridgeSeam = new Mesh(new BoxGeometry(0.02, 0.015, 0.75), darkMetalMat);
+	  fridgeSeam.position.set(0.035, 1.24, 7.62);
+	  frontWing.add(fridgeSeam);
+	  const porchBackDoor = new Mesh(new BoxGeometry(0.05, 2.02, 0.86), darkMetalMat);
+	  porchBackDoor.position.set(-0.77, 1.07, 8.48);
+	  frontWing.add(porchBackDoor);
+
+	  // Row of 5 neat folded dark-grey floor/gaming chairs lined against the "gather" back wall (25s, 30s!)
+	  const foldChairMat = new MeshStandardMaterial({ color: 0x4b5159, roughness: 0.86 });
+	  for (let fc = 0; fc < 5; fc++) {
+	    const fch = addShadow(new Mesh(new BoxGeometry(0.42, 0.54, 0.34), foldChairMat));
+	    fch.position.set(-0.52, 0.33, 8.05 + fc * 0.35);
+	    frontWing.add(fch);
+	  }
 
 	  // Grey outdoor sectional sofa with pillows against the "gather" back wall (fe_18_254s.jpg, fe_28_276s.jpg!)
 	  const sofaGroup = new Group();
@@ -65878,10 +66475,16 @@ void main() {
 	  const extOutlet = addShadow(new Mesh(new BoxGeometry(0.11, 0.15, 0.07), trimMat));
 	  extOutlet.position.set(garCx + 2.95, 1.18, wingZEnd + 0.04);
 	  frontWing.add(extOutlet);
-	  // Black wireless garage door keypad on left jamb below the heart wreath (f_04_038s.jpg!)
+	  // Black wireless garage door keypad & left-side black EV wall charger below the heart wreath (hr_620s.jpg!)
 	  const garKeypad = addShadow(new Mesh(new BoxGeometry(0.09, 0.16, 0.05), darkMetalMat));
 	  garKeypad.position.set(garCx - 2.75, 1.48, wingZEnd + 0.03);
 	  frontWing.add(garKeypad);
+	  const leftEvCharger = addShadow(new Mesh(new BoxGeometry(0.22, 0.34, 0.12), darkMetalMat));
+	  leftEvCharger.position.set(garCx - 3.12, 1.24, wingZEnd + 0.06);
+	  frontWing.add(leftEvCharger);
+	  const leftEvScreen = new Mesh(new PlaneGeometry(0.14, 0.1), new MeshStandardMaterial({ color: 0x3ea85a, emissive: 0x226634, emissiveIntensity: 0.4 }));
+	  leftEvScreen.position.set(garCx - 3.12, 1.29, wingZEnd + 0.125);
+	  frontWing.add(leftEvScreen);
 	  // Twin-head white motion-sensor floodlight centered under front garage gable peak (f_04_038s.jpg!)
 	  const floodBase = addShadow(new Mesh(new CylinderGeometry(0.08, 0.08, 0.06, 10), trimMat));
 	  floodBase.rotation.x = Math.PI / 2;
@@ -66277,6 +66880,38 @@ void main() {
 	    binGroup.position.set(-5.95, 0.02, bz);
 	    exportRoot.add(binGroup);
 	    addContactShadow(-5.95, 0.025, bz, 0.85, 0.9);
+	  }
+
+	  // Cute small white 3-step wooden ladder + framed wall plaque + cluster of white-dome solar mushroom stakes along left driveway wall (hr_095s.jpg!)
+	  const stepLadder = new Group();
+	  for (const sx of [-0.21, 0.21]) {
+	    const stile = addShadow(new Mesh(new BoxGeometry(0.04, 0.86, 0.05), trimMat));
+	    stile.position.set(sx, 0.43, 0);
+	    stepLadder.add(stile);
+	  }
+	  for (let rung = 0; rung < 3; rung++) {
+	    const step = addShadow(new Mesh(new BoxGeometry(0.42, 0.035, 0.12), trimMat));
+	    step.position.set(0, 0.18 + rung * 0.24, 0.03);
+	    stepLadder.add(step);
+	  }
+	  stepLadder.position.set(-6.45, 0.02, 19.8);
+	  stepLadder.rotation.y = Math.PI / 2;
+	  stepLadder.rotation.z = -0.14;
+	  exportRoot.add(stepLadder);
+	  const wallPlaque = addShadow(new Mesh(new BoxGeometry(0.04, 0.28, 0.54), new MeshStandardMaterial({ color: 0xb7b2a6, roughness: 0.82 })));
+	  wallPlaque.position.set(-6.58, 1.28, 19.8);
+	  exportRoot.add(wallPlaque);
+	  const mushDomeMat = new MeshStandardMaterial({ color: 0xdce2e8, emissive: 0xfff0c8, emissiveIntensity: 0.35, roughness: 0.35 });
+	  for (let m = 0; m < 8; m++) {
+	    const mz = 14.15 + (m % 4) * 0.36;
+	    const mx = -6.32 + Math.floor(m / 4) * 0.24;
+	    const mh = 0.55 + (m % 3) * 0.22;
+	    const stem = new Mesh(new CylinderGeometry(0.012, 0.014, mh, 6), silverMetalMat);
+	    stem.position.set(mx, mh / 2, mz);
+	    exportRoot.add(stem);
+	    const dome = new Mesh(new SphereGeometry(0.085, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mushDomeMat);
+	    dome.position.set(mx, mh, mz);
+	    exportRoot.add(dome);
 	  }
 
 	  // Row of 4 Blue 5-Gallon Water Jugs along Right Garage Exterior Wall (fe_30_280s.jpg!)
@@ -66987,10 +67622,10 @@ void main() {
 	  bistro.position.set(-7.35, 0.02, -8.85);
 	  exportRoot.add(bistro);
 
-	  // Cafe String Lights draped along the backyard left retaining wall & rear play-lawn wire fence (f_41_371s.jpg, f_18_164s.jpg!)
-	  addStringLightLine([-8.55, 2.35, -3.5], [-8.55, 1.85, -10.5], 7, 0.24);
-	  addStringLightLine([-7.8, 1.5, -10.5], [-7.8, 1.5, -17.5], 7, 0.18);
-	  addStringLightLine([-7.8, 1.5, -17.5], [9.2, 1.5, -17.5], 12, 0.22);
+	  // Cafe String Lights draped along the backyard left retaining wall & taller 1.92m rear play-lawn wire deer fence (hr_470s.jpg, hr_495s.jpg!)
+	  addStringLightLine([-8.55, 2.35, -3.5], [-8.55, 1.92, -10.5], 7, 0.24);
+	  addStringLightLine([-7.8, 1.88, -10.5], [-7.8, 1.88, -17.5], 7, 0.16);
+	  addStringLightLine([-7.8, 1.88, -17.5], [9.2, 1.88, -17.5], 12, 0.18);
 
 	  const backLight = new PointLight(0xffcb82, 0.15, 17, 1.4);
 	  backLight.position.set(0.3, 2.9, -4.8);
@@ -67010,6 +67645,56 @@ void main() {
 	  exportRoot.add(createFenceRun({ x1: 9.28, z1: -17.6, x2: 9.28, z2: -3.95, height: 1.68, fenceMat, postMat: woodPostMat }));
 	  addCollider(9.1, 9.48, -17.6, -3.95, 2.2);
 	  minimapFeatures.push({ type: 'fence', x1: 9.28, z1: -17.6, x2: 9.28, z2: -3.95 });
+
+	  // TALL Exterior Horizontal-Plank Timber Retaining Wall Skirt & Heavy Buttress Posts descending down into the North ravine (hr_345s, hr_395s, hr_425s, 430s-440s!)
+	  const northRetSkirt = createWorldTiledBox(0.24, 2.55, 18.2, retainingMat, 2.2, 1.8);
+	  northRetSkirt.position.set(9.34, -1.22, -8.6);
+	  exportRoot.add(northRetSkirt);
+	  for (let pz = -17.6; pz <= 0.4; pz += 1.8) {
+	    const buttress = addShadow(new Mesh(new BoxGeometry(0.18, 4.18, 0.18), woodPostMat));
+	    buttress.position.set(9.48, -0.42, pz);
+	    exportRoot.add(buttress);
+	  }
+	  // Returned rear-corner timber retaining wall wing holding up the back-right play lawn corner above the ravine trail (430s, 435s, 440s!)
+	  const rearRetWing = createWorldTiledBox(3.4, 2.35, 0.24, retainingMat, 2.2, 1.8);
+	  rearRetWing.position.set(7.65, -1.12, -17.65);
+	  exportRoot.add(rearRetWing);
+
+	  // Massive Mossy Charred Redwood Stump with Iconic Weathered Red "KEEP OUT" Sign & Fallen Nurse Log outside back-right corner (hr_425s.jpg, 420s-430s!)
+	  const stumpX = 11.4;
+	  const stumpZ = -16.4;
+	  const stumpY = computeSceneGroundY(stumpX, stumpZ);
+	  const keepOutStump = new Group();
+	  const mossyBarkMat = new MeshStandardMaterial({ color: 0x4d503c, roughness: 0.96 });
+	  const koStumpBody = addShadow(new Mesh(new CylinderGeometry(0.72, 1.08, 2.35, 10), mossyBarkMat));
+	  koStumpBody.position.y = 1.05;
+	  keepOutStump.add(koStumpBody);
+	  const koC = document.createElement('canvas');
+	  koC.width = 192; koC.height = 144;
+	  const koc = koC.getContext('2d');
+	  koc.fillStyle = '#a43632';
+	  koc.fillRect(0, 0, 192, 144);
+	  koc.strokeStyle = '#3b2e24';
+	  koc.lineWidth = 10;
+	  koc.strokeRect(5, 5, 182, 134);
+	  koc.fillStyle = '#e8e4dc';
+	  koc.font = '800 50px system-ui, sans-serif';
+	  koc.textAlign = 'center';
+	  koc.fillText('KEEP', 96, 62);
+	  koc.fillText('OUT', 96, 114);
+	  const koTex = new CanvasTexture(koC);
+	  koTex.colorSpace = SRGBColorSpace;
+	  const koSign = addShadow(new Mesh(new BoxGeometry(0.05, 0.34, 0.44), new MeshStandardMaterial({ map: koTex, roughness: 0.78 })));
+	  koSign.position.set(0.76, 1.55, 0.15);
+	  koSign.rotation.y = 0.25;
+	  keepOutStump.add(koSign);
+	  keepOutStump.position.set(stumpX, stumpY - 0.15, stumpZ);
+	  exportRoot.add(keepOutStump);
+	  // Mossy fallen nurse log angled along the ravine trail beside the retaining wall (420s, hr_425s, 430s!)
+	  const nurseLog = addShadow(new Mesh(new CylinderGeometry(0.24, 0.31, 4.4, 9), mossyBarkMat));
+	  nurseLog.rotation.set(0.18, 0.32, Math.PI / 2 - 0.28);
+	  nurseLog.position.set(11.1, stumpY + 0.32, -18.5);
+	  exportRoot.add(nurseLog);
 
 	  // Wooden backyard gate opening directly from the stepping-stone path (z=-3.92) INTO the green fenced backyard (fe_00_220s.jpg, fe_01_222s.jpg, f_008.jpg!)
 	  // Left latch post & short fence wing attached to the deeper stepped-out rear bay corner (x=7.88..8.12)
@@ -67188,12 +67873,24 @@ void main() {
 	        if (isZRun) star.rotation.y = Math.PI / 2;
 	        g.add(star);
 	      }
+	      // Diagonal timber K-bracing on end bays & gate frame (hr_470s.jpg, hr_495s.jpg!)
+	      if (i === 0 || i === steps - 1) {
+	        const nx = x1 + dx * ((i + 1) / steps);
+	        const nz = z1 + dz * ((i + 1) / steps);
+	        const p0 = new Vector3(px, 0.14, pz);
+	        const p1 = new Vector3(nx, height - 0.1, nz);
+	        const bDir = p1.clone().sub(p0);
+	        const brace = addShadow(new Mesh(new BoxGeometry(0.065, bDir.length(), 0.075), woodPostMat));
+	        brace.position.copy(p0).add(p1).multiplyScalar(0.5);
+	        brace.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), bDir.normalize());
+	        g.add(brace);
+	      }
 	    }
 	    return g;
 	  }
 
-	  exportRoot.add(createWireFenceRun(-7.8, -17.6, 9.28, -17.6, 1.48));
-	  exportRoot.add(createWireFenceRun(-7.8, -9.8, -7.8, -17.6, 1.48));
+	  exportRoot.add(createWireFenceRun(-7.8, -17.6, 9.28, -17.6, 1.92));
+	  exportRoot.add(createWireFenceRun(-7.8, -9.8, -7.8, -17.6, 1.92));
 	  addCollider(-7.9, 9.35, -17.9, -17.4, 2.0);
 	  addCollider(-8, -7.6, -17.6, -9.8, 2.0);
 	  minimapFeatures.push({ type: 'fence', x1: -7.8, z1: -17.6, x2: 9.28, z2: -17.6 });
@@ -67542,7 +68239,7 @@ void main() {
 	    let tx = t.x;
 	    let tz = t.z;
 
-	    // Keep trunks cleanly off the paved asphalt mountain road ribbon
+	    // Keep trunks cleanly off both Northridge Dr and Glenwood Dr paved asphalt roadbeds
 	    if (!t.forceKeep) {
 	      const ri = getRoadInfo(tx, tz);
 	      if (ri.dist < roadHalfW + 0.9) {
@@ -67550,6 +68247,10 @@ void main() {
 	        const side = (tx - ri.sample.x) * ri.sample.ux + (tz - ri.sample.z) * ri.sample.uz >= 0 ? 1 : -1;
 	        tx += ri.sample.ux * push * side;
 	        tz += ri.sample.uz * push * side;
+	      }
+	      const gi = getGlenwoodInfo(tx, tz);
+	      if (gi.dist < glenwoodHalfW + 1.1) {
+	        tx = tx >= glenwoodX ? glenwoodX + glenwoodHalfW + 1.6 : glenwoodX - glenwoodHalfW - 1.6;
 	      }
 	    }
 
@@ -67790,12 +68491,20 @@ void main() {
 	    if (x >= -0.8 && x <= 3.6 && z >= 7.2 && z <= 9.8) {
 	      return 0.06;
 	    }
-	    // Continuous walkable curving mountain road (smoothly joins flat driveway at y = 0!)
+	    // Continuous walkable Northridge Dr & Glenwood Dr road network (smoothly joins flat driveway at y = 0!)
+	    const gInfo = getGlenwoodInfo(x, z);
 	    const rInfo = getRoadInfo(x, z);
+	    if (gInfo.dist <= glenwoodHalfW + 1.0 && rInfo.dist > roadHalfW) {
+	      return gInfo.y + 0.035;
+	    }
 	    if (rInfo.dist <= roadHalfW + 0.8) {
 	      // Flat stamped concrete driveway apron stays level up to the road shoulder
 	      if (x >= -6.6 && x <= 4.0 && z >= 13.4 && z <= 31.2) return 0;
 	      return rInfo.y;
+	    }
+	    // Walkable sloped North ravine / back trail outside the main flat pad
+	    if (x > 9.8 || z > 33.5 || z < -18) {
+	      return computeSceneGroundY(x, z) + 0.06;
 	    }
 	    return 0;
 	  }
@@ -67810,8 +68519,14 @@ void main() {
 	  }
 
 	  function getZoneName(x, z) {
+	    if (x >= 16.0 && x <= 29.0 && z >= 36.0 && z <= 51.0) {
+	      return 'Glenwood Acres — Northridge Dr & Glenwood Dr';
+	    }
+	    if (getGlenwoodInfo(x, z).dist <= glenwoodHalfW + 2.5) {
+	      return 'Glenwood Dr — Redwood Ravine Road';
+	    }
 	    if (getRoadInfo(x, z).dist <= roadHalfW + 0.6 && (x < -7.8 || z > 31.4)) {
-	      return x < -9.5 ? 'Uphill Mountain Road Overlook' : 'Neighborhood Mountain Road';
+	      return x < -9.5 ? 'Northridge Dr — Uphill Overlook' : 'Northridge Dr';
 	    }
 	    if (x >= 3.5 && x <= 9.6 && z >= 23.5) return 'Front Driveway — Trailer & Holiday Display';
 	    if (z > 13.4) return 'Front Driveway & Garage';
@@ -67869,6 +68584,18 @@ void main() {
 	      lookAt: [1.5, 1.4, 22.0],
 	    },
 	    {
+	      label: 'Glenwood Acres',
+	      refImg: 'assets/refs/aerial.jpg',
+	      pos: [24.8, getGlenwoodY(42.8) + 0.04, 42.8],
+	      lookAt: [20.2, getGlenwoodY(38.4) + 1.0, 38.2],
+	    },
+	    {
+	      label: 'Glenwood Dr View',
+	      refImg: 'assets/refs/aerial.jpg',
+	      pos: [24.2, getGlenwoodY(-6.5) + 0.04, -6.5],
+	      lookAt: [7.5, 2.2, -1.5],
+	    },
+	    {
 	      label: 'Aerial Drone',
 	      refImg: 'assets/refs/aerial.jpg',
 	      mode: 'drone',
@@ -67903,7 +68630,7 @@ void main() {
 	    title: '120 Redwood Grove — 3D Home Walkthrough',
 	    defaultTimePreset: 'midday',
 	    exportRoot,
-	    bounds: { minX: -20.5, maxX: 15.5, minZ: -17.4, maxZ: 36.2 },
+	    bounds: { minX: -20.5, maxX: 30.5, minZ: -21.5, maxZ: 50.0 },
 	    colliders,
 	    minimapFeatures,
 	    waypoints,
