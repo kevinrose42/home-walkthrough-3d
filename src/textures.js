@@ -1345,3 +1345,203 @@ export function createHvacFrontTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/**
+ * Molded cream-white resin storage shed double doors with Shaker beveled panels,
+ * vertical resin plank grooves, 6 black exterior hinges & padlock hasp (sheet_3.jpg 335s, 344s).
+ */
+export function createResinShedDoorTexture() {
+  const c = makeCanvas(512, 512);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e4e2da';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle vertical molded resin plank ribs
+  for (let x = 0; x < 512; x += 24) {
+    ctx.fillStyle = x % 48 === 0 ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x, 0, 2, 512);
+  }
+
+  // Outer molding border
+  ctx.strokeStyle = '#bcbab0';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 504, 504);
+
+  // Two recessed double doors with top & bottom beveled raised Shaker panels
+  for (const dx of [18, 266]) {
+    const dw = 228;
+    ctx.fillStyle = '#ecebe3';
+    ctx.fillRect(dx, 18, dw, 476);
+    ctx.strokeStyle = '#a8a69d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(dx, 18, dw, 476);
+
+    for (const [py, ph] of [[42, 198], [268, 198]]) {
+      // Outer bevel shadow
+      ctx.fillStyle = '#d3d1c7';
+      ctx.fillRect(dx + 22, py, dw - 44, ph);
+      // Inner recessed panel face
+      ctx.fillStyle = '#ebe9e1';
+      ctx.fillRect(dx + 32, py + 10, dw - 64, ph - 20);
+      // Crisp top/left highlight + bottom/right shadow
+      ctx.strokeStyle = '#f9f8f4';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(dx + 32, py + ph - 10);
+      ctx.lineTo(dx + 32, py + 10);
+      ctx.lineTo(dx + dw - 32, py + 10);
+      ctx.stroke();
+      ctx.strokeStyle = '#9e9c92';
+      ctx.beginPath();
+      ctx.moveTo(dx + dw - 32, py + 10);
+      ctx.lineTo(dx + dw - 32, py + ph - 10);
+      ctx.lineTo(dx + 32, py + ph - 10);
+      ctx.stroke();
+
+      // Subtle vertical decorative resin grooves inside panel
+      ctx.strokeStyle = 'rgba(130, 128, 118, 0.35)';
+      ctx.lineWidth = 1.5;
+      for (let gx = dx + 56; gx < dx + dw - 42; gx += 26) {
+        ctx.beginPath();
+        ctx.moveTo(gx, py + 14);
+        ctx.lineTo(gx, py + ph - 14);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Dark vertical center split seam between double doors
+  ctx.fillStyle = '#33363b';
+  ctx.fillRect(253, 14, 6, 484);
+
+  // 6 Black exterior resin strap hinges (3 left, 3 right — sheet_3.jpg 344s!)
+  ctx.fillStyle = '#25282c';
+  for (const hy of [76, 250, 424]) {
+    ctx.fillRect(8, hy, 26, 22);
+    ctx.fillRect(478, hy, 26, 22);
+  }
+
+  // Center black handle plates + silver padlock hasp
+  ctx.fillStyle = '#222529';
+  ctx.fillRect(236, 224, 15, 58);
+  ctx.fillRect(261, 224, 15, 58);
+  ctx.fillStyle = '#b8bec6';
+  ctx.fillRect(247, 246, 18, 22);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Cream woven triangular shade sail dappled with scattered fallen oak/redwood leaves (sheet_2.jpg 299s, 317s).
+ */
+export function createShadeSailTexture() {
+  const c = makeCanvas(512, 512);
+  const ctx = c.getContext('2d');
+  const rng = seededRandom(5173);
+
+  ctx.fillStyle = '#e7e1d2';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle woven canvas fabric grain
+  for (let i = 0; i < 512; i += 6) {
+    ctx.fillStyle = i % 12 === 0 ? 'rgba(180,170,152,0.16)' : 'rgba(255,255,255,0.12)';
+    ctx.fillRect(i, 0, 2, 512);
+    ctx.fillRect(0, i, 512, 2);
+  }
+
+  // Scattered fallen dried oak & redwood leaves silhouetted through the sunlit cream sail!
+  const leafCols = ['#6a5841', '#7d6649', '#564734', '#8b7352', '#4c4132'];
+  for (let i = 0; i < 62; i++) {
+    const lx = 30 + rng() * 452;
+    const ly = 30 + rng() * 452;
+    const ang = rng() * Math.PI * 2;
+    const len = 10 + rng() * 18;
+    const wid = 4 + rng() * 8;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(ang);
+    ctx.fillStyle = leafCols[Math.floor(rng() * leafCols.length)];
+    ctx.globalAlpha = 0.55 + rng() * 0.35;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, len, wid, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Occasional twiglet
+    if (rng() > 0.65) {
+      ctx.strokeStyle = '#534330';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-len * 1.1, 0);
+      ctx.lineTo(len * 1.1, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Woven dark-brown rattan/wicker weave texture for backyard L-sectional base skirt & hanging planter (detail_sheet_1.jpg 184s).
+ */
+export function createWickerTexture(baseHex = '#4a3a2d', repeatX = 4, repeatY = 2) {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const cellW = 32;
+  const cellH = 16;
+  for (let row = 0; row < 256 / cellH; row++) {
+    for (let col = 0; col < 256 / cellW; col++) {
+      const x = col * cellW + (row % 2 === 1 ? cellW / 2 : 0) - cellW / 2;
+      const y = row * cellH;
+      const grad = ctx.createLinearGradient(x, y, x + cellW, y);
+      grad.addColorStop(0, 'rgba(18, 12, 8, 0.52)');
+      grad.addColorStop(0.5, 'rgba(140, 114, 88, 0.32)');
+      grad.addColorStop(1, 'rgba(18, 12, 8, 0.52)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y + 1, cellW - 2, cellH - 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.fillRect(x, y, cellW, 2);
+    }
+  }
+  return finalizeTexture(c, repeatX, repeatY, true);
+}
+
+/**
+ * Craft IPA 6-pack carton texture for the shelf under the "Beer & Water" cooler (sheet_3.jpg 389s).
+ */
+export function createCraftBeerPackTexture() {
+  const c = makeCanvas(256, 128);
+  const ctx = c.getContext('2d');
+  const cartons = [
+    { x: 4, w: 58, bg: '#d9ccb4', accent: '#2c4836', label: 'IPA' },
+    { x: 66, w: 58, bg: '#263b52', accent: '#d8a642', label: 'ALE' },
+    { x: 128, w: 60, bg: '#e4d8be', accent: '#8e3828', label: 'IPA' },
+    { x: 192, w: 60, bg: '#2a2a2c', accent: '#d4b252', label: 'IPA' },
+  ];
+  ctx.fillStyle = '#332b24';
+  ctx.fillRect(0, 0, 256, 128);
+  for (const b of cartons) {
+    ctx.fillStyle = b.bg;
+    ctx.fillRect(b.x, 12, b.w, 112);
+    ctx.fillStyle = b.accent;
+    ctx.fillRect(b.x + 4, 24, b.w - 8, 22);
+    ctx.fillStyle = b.bg === '#2a2a2c' || b.bg === '#263b52' ? '#f3ece0' : '#242220';
+    ctx.font = 'bold 20px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(b.label, b.x + b.w / 2, 86);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x, 12, b.w, 112);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+

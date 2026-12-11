@@ -42,6 +42,10 @@ import {
   createHvacFrontTexture,
   createClapboardTexture,
   createBrickTexture,
+  createResinShedDoorTexture,
+  createShadeSailTexture,
+  createWickerTexture,
+  createCraftBeerPackTexture,
 } from './textures.js';
 
 /**
@@ -595,12 +599,43 @@ export function buildHomeScene(scene) {
   }
   exportRoot.add(sideRailFence);
 
-  // Low green boxwood hedge continuing forward along outer right (+X) ravine edge (fe_11_242s.jpg, fe_30_280s.jpg)
-  for (let i = 0; i < 18; i++) {
-    const bx = createShrub({ radius: 0.36, height: 0.44, leafMats: shrubLeafMats, seed: 30 + i });
-    bx.position.set(9.25, 0, 0.3 + i * 0.94);
+  // Organic continuous varied boxwood & fern hedgerow along outer right (+X) ravine edge + rustic stacked-wood planter box (fe_11_242s.jpg, fe_30_280s.jpg, fe_31_282s.jpg!)
+  let hedgeSeed = 8081;
+  const hRand = () => { hedgeSeed = (hedgeSeed * 16807) % 2147483647; return (hedgeSeed - 1) / 2147483646; };
+  for (let i = 0; i < 32; i++) {
+    const hz = 0.2 + i * 0.52 + (hRand() - 0.5) * 0.16;
+    const hx = 9.28 + (hRand() - 0.5) * 0.34;
+    const rad = 0.28 + hRand() * 0.24;
+    const ht = 0.34 + hRand() * 0.26;
+    const bx = createShrub({ radius: rad, height: ht, leafMats: shrubLeafMats, seed: 130 + i });
+    bx.scale.set(0.9 + hRand() * 0.35, 0.85 + hRand() * 0.3, 1.15 + hRand() * 0.4);
+    bx.position.set(hx, 0, hz);
     exportRoot.add(bx);
+    if (i % 5 === 2) {
+      const bf = createSwordFern(fernMat, 0.72 + hRand() * 0.25, 200 + i);
+      bf.position.set(hx + 0.38, -0.04, hz);
+      exportRoot.add(bf);
+    }
   }
+  // Rustic stacked-timber square garden planter box tucked down the right ravine border (fe_31_282s.jpg!)
+  const ravPlanter = new THREE.Group();
+  for (let tier = 0; tier < 3; tier++) {
+    const py = 0.07 + tier * 0.12;
+    for (const s of [-0.34, 0.34]) {
+      const logX = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.11, 0.11), woodPostMat));
+      logX.position.set(0, py, s);
+      ravPlanter.add(logX);
+      const logZ = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.8), woodPostMat));
+      logZ.position.set(s, py, 0);
+      ravPlanter.add(logZ);
+    }
+  }
+  const ravSoil = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.62), new THREE.MeshStandardMaterial({ color: 0x3b2f24, roughness: 0.96 }));
+  ravSoil.position.y = 0.32;
+  ravPlanter.add(ravSoil);
+  ravPlanter.position.set(10.35, -0.22, 11.4);
+  ravPlanter.rotation.y = 0.18;
+  exportRoot.add(ravPlanter);
   // Organic dry-stacked mossy fieldstone & river-boulder retaining border along right driveway edge (road_sheet_0.jpg 26s, fe_30_280s.jpg!)
   const stoneMats = [
     new THREE.MeshStandardMaterial({ color: 0x6f6e68, roughness: 0.92 }),
@@ -1433,24 +1468,41 @@ export function buildHomeScene(scene) {
   frontDoor.position.set(4.82, frontDeckY, mainD / 2 + 0.01);
   houseGroup.add(frontDoor);
 
-  // Black metal "WELCOME" topper cutout centered cleanly above Front Door frame (fe_20_260s.jpg!)
+  // Black wrought-iron scrolled "WELCOME" topper cutout centered cleanly above Front Door frame (fe_20_260s.jpg!)
   const welTopCanvas = document.createElement('canvas');
-  welTopCanvas.width = 256;
-  welTopCanvas.height = 64;
+  welTopCanvas.width = 320;
+  welTopCanvas.height = 96;
   const wtctx = welTopCanvas.getContext('2d');
-  wtctx.clearRect(0, 0, 256, 64);
-  wtctx.fillStyle = '#1e2228';
+  wtctx.clearRect(0, 0, 320, 96);
+  // Decorative arched black wrought-iron scroll flourishes framing the lettering
+  wtctx.strokeStyle = '#1b1f24';
+  wtctx.lineWidth = 4.5;
+  wtctx.lineCap = 'round';
+  wtctx.beginPath();
+  wtctx.moveTo(28, 76);
+  wtctx.quadraticCurveTo(160, 62, 292, 76);
+  wtctx.stroke();
+  wtctx.beginPath();
+  wtctx.moveTo(58, 26);
+  wtctx.quadraticCurveTo(160, 4, 262, 26);
+  wtctx.stroke();
+  for (const [sx, dir] of [[34, 1], [286, -1]]) {
+    wtctx.beginPath();
+    wtctx.arc(sx + dir * 10, 56, 12, 0, Math.PI * 1.5);
+    wtctx.stroke();
+  }
+  wtctx.fillStyle = '#1b1f24';
   wtctx.font = '700 38px Georgia, serif';
   wtctx.textAlign = 'center';
   wtctx.textBaseline = 'middle';
-  wtctx.fillText('WELCOME', 128, 34);
+  wtctx.fillText('WELCOME', 160, 50);
   const welTopTex = new THREE.CanvasTexture(welTopCanvas);
   welTopTex.colorSpace = THREE.SRGBColorSpace;
   const welTopMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.86, 0.21),
-    new THREE.MeshStandardMaterial({ map: welTopTex, transparent: true, alphaTest: 0.25, roughness: 0.5 })
+    new THREE.PlaneGeometry(0.92, 0.28),
+    new THREE.MeshStandardMaterial({ map: welTopTex, transparent: true, alphaTest: 0.25, roughness: 0.45, metalness: 0.35 })
   );
-  welTopMesh.position.set(4.82, frontDeckY + 2.34, mainD / 2 + 0.11);
+  welTopMesh.position.set(4.82, frontDeckY + 2.36, mainD / 2 + 0.11);
   houseGroup.add(welTopMesh);
 
   // Tall Vertical Rustic Wooden "WELCOME" Porch Sign standing cleanly clear of door trim (fe_20_260s.jpg!)
@@ -1579,24 +1631,24 @@ export function buildHomeScene(scene) {
   sliderDoor.rotation.y = Math.PI;
   houseGroup.add(sliderDoor);
 
-  // Solidly Connected White Rear Steps & Handrails
+  // Solidly Connected Cedar-Tread Rear Steps with White Stringers, Handrails & Vertical Balusters (detail_sheet_1.jpg 206s, 215s!)
   const stepZ0 = -mainD / 2;
   for (let s = 0; s < 3; s++) {
     const treadY = 0.2 + (2 - s) * 0.14;
     const treadZ = stepZ0 - 0.22 - s * 0.3;
-    const tread = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 0.34), trimMat));
+    const tread = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 0.32), deckMat));
     tread.position.set(0.25, treadY, treadZ);
     houseGroup.add(tread);
-    const riser = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.48, treadY - 0.12, 0.06), trimMat));
+    const riser = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.48, treadY - 0.13, 0.05), trimMat));
     riser.position.set(0.25, (treadY + 0.12) / 2, treadZ - 0.13);
     houseGroup.add(riser);
   }
   for (const hx of [-0.46, 0.96]) {
-    const upperPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.24, 0.065), trimMat));
+    const upperPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.068, 1.24, 0.068), trimMat));
     upperPost.position.set(hx, 0.76, stepZ0 - 0.12);
     houseGroup.add(upperPost);
 
-    const lowerPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.84, 0.065), trimMat));
+    const lowerPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.84, 0.068), trimMat));
     lowerPost.position.set(hx, 0.56, stepZ0 - 0.96);
     houseGroup.add(lowerPost);
 
@@ -1607,18 +1659,57 @@ export function buildHomeScene(scene) {
     rail.position.copy(pTop).add(pBot).multiplyScalar(0.5);
     rail.rotation.x = Math.atan2(pTop.y - pBot.y, pTop.z - pBot.z);
     houseGroup.add(rail);
+
+    // Lower diagonal white stringer & 4 crisp vertical white balusters
+    const botRail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.05, railLen), trimMat);
+    botRail.position.copy(rail.position).add(new THREE.Vector3(0, -0.66, 0));
+    botRail.rotation.x = rail.rotation.x;
+    houseGroup.add(botRail);
+    for (let b = 1; b <= 4; b++) {
+      const t = b / 5;
+      const bz = THREE.MathUtils.lerp(stepZ0 - 0.12, stepZ0 - 0.96, t);
+      const byTop = THREE.MathUtils.lerp(1.38, 0.98, t);
+      const bal = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.66, 0.028), trimMat);
+      bal.position.set(hx, byTop - 0.34, bz);
+      houseGroup.add(bal);
+    }
   }
 
   for (const px of [-1.65, 2.05]) {
     const pw = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.15, 0.16), powerwallMats));
     pw.position.set(px, 1.22, -mainD / 2 - 0.1);
     houseGroup.add(pw);
-    const vDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.18, 8), silverMetalMat);
-    vDrop.position.set(px, 2.38, -mainD / 2 - 0.06);
-    houseGroup.add(vDrop);
+  }
+  // Sweeping curved silver EMT electrical conduits arcing gracefully from both Powerwalls into the rear NEMA panels (sheet_3.jpg 389s, detail_sheet_1.jpg 215s!)
+  const emtZ = -mainD / 2 - 0.055;
+  const emtCurves = [
+    // Left Powerwall (-1.65) curving gracefully out its right side, sweeping up & over the sliding glass door to the electrical panels
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.26, 1.48, emtZ),
+      new THREE.Vector3(-1.02, 1.62, emtZ),
+      new THREE.Vector3(-0.98, 2.55, emtZ),
+      new THREE.Vector3(-0.62, 2.94, emtZ),
+      new THREE.Vector3(1.4, 2.96, emtZ),
+      new THREE.Vector3(3.65, 2.94, emtZ),
+      new THREE.Vector3(4.18, 2.68, emtZ),
+      new THREE.Vector3(4.2, 2.04, emtZ),
+    ]),
+    // Right Powerwall (+2.05) sweeping gracefully up to join the conduit run to the electrical panels
+    new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.44, 1.52, emtZ),
+      new THREE.Vector3(2.72, 1.68, emtZ),
+      new THREE.Vector3(2.85, 2.56, emtZ),
+      new THREE.Vector3(3.25, 2.86, emtZ),
+      new THREE.Vector3(4.65, 2.84, emtZ),
+      new THREE.Vector3(4.85, 2.58, emtZ),
+      new THREE.Vector3(4.85, 2.1, emtZ),
+    ]),
+  ];
+  for (const curve of emtCurves) {
+    houseGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.02, 8, false), silverMetalMat));
   }
 
-  // Rustic wooden "Beer & Water" beverage cooler with lower shelf & bottles (sheet_3.jpg 389s!)
+  // Rustic wooden "Beer & Water" beverage cooler with printed Craft IPA 6-pack cartons underneath (sheet_3.jpg 389s!)
   const coolerGroup = new THREE.Group();
   const coolerWoodMat = new THREE.MeshStandardMaterial({ color: 0x4c3f36, roughness: 0.82 });
   const coolerBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.44, 0.46), coolerWoodMat));
@@ -1660,22 +1751,14 @@ export function buildHomeScene(scene) {
   bwSign.rotation.y = Math.PI;
   bwSign.position.set(0, 0.62, -0.238);
   coolerGroup.add(bwSign);
-  const bottleColors = [0xd6b05c, 0x3b6e4c, 0xc9a048, 0x2e4a7d, 0x5c3a24];
-  for (let b = 0; b < 5; b++) {
-    const pack = new THREE.Mesh(
-      new THREE.BoxGeometry(0.11, 0.22, 0.14),
-      new THREE.MeshStandardMaterial({ color: bottleColors[b], roughness: 0.65 })
-    );
-    pack.position.set(-0.26 + b * 0.13, 0.27, -0.04);
-    coolerGroup.add(pack);
-  }
+  const beerPacks = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.22, 0.18),
+    new THREE.MeshStandardMaterial({ map: createCraftBeerPackTexture(), roughness: 0.72 })
+  );
+  beerPacks.position.set(0, 0.27, -0.04);
+  coolerGroup.add(beerPacks);
   coolerGroup.position.set(-0.98, 0.14, -mainD / 2 - 0.34);
   houseGroup.add(coolerGroup);
-
-  const conduitH = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 6.6, 8), silverMetalMat);
-  conduitH.rotation.z = Math.PI / 2;
-  conduitH.position.set(1.6, 2.98, -mainD / 2 - 0.06);
-  houseGroup.add(conduitH);
 
   // Galvanized light-grey NEMA electrical & solar meter panels with bevel doors & conduits (sheet_3.jpg 407s!)
   const meterMat = new THREE.MeshStandardMaterial({ color: 0xbac0c8, roughness: 0.48, metalness: 0.32 });
@@ -1690,11 +1773,6 @@ export function buildHomeScene(scene) {
     const latch = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.02), darkMetalMat);
     latch.position.set(mx + mw * 0.35, my, -mainD / 2 - 0.19);
     houseGroup.add(latch);
-  }
-  for (const cx of [4.2, 4.85]) {
-    const mDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.05, 8), silverMetalMat);
-    mDrop.position.set(cx, 2.48, -mainD / 2 - 0.06);
-    houseGroup.add(mDrop);
   }
 
   for (const dx of [-4.9, 3.6]) {
@@ -1897,6 +1975,47 @@ export function buildHomeScene(scene) {
   frontWing.add(porchFloor);
   minimapFeatures.push({ type: 'porch', x: 1.4, z: 8.5, w: 4.4, d: 2.7 });
 
+  // Vaulted Cathedral Ceiling Side Infill Triangles + Exposed White Sloped Ceiling Rafters (fe_18_254s.jpg, fe_28_276s.jpg!)
+  const porchSlopeAngle = Math.atan2(garRise, garW / 2);
+  const porchRiseSpan = (3.6 - (-0.8)) * (garRise / (garW / 2)); // 1.51m vertical rise from opening to back wall
+  const porchVaultShape = new THREE.Shape();
+  porchVaultShape.moveTo(-0.8, garH - 0.02);
+  porchVaultShape.lineTo(3.6, garH - 0.02);
+  porchVaultShape.lineTo(-0.8, garH + porchRiseSpan);
+  porchVaultShape.closePath();
+  const porchVaultGeo = new THREE.ShapeGeometry(porchVaultShape);
+  const porchVaultMat = new THREE.MeshStandardMaterial({ color: 0xa4b0c0, roughness: 0.85, side: THREE.DoubleSide });
+  for (const vz of [7.21, 9.79]) {
+    const vTriMesh = new THREE.Mesh(porchVaultGeo, porchVaultMat);
+    vTriMesh.position.z = vz;
+    frontWing.add(vTriMesh);
+  }
+  // Back wall upper infill reaching cleanly up to the vaulted ridge at x = -0.79
+  const backUpperWall = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.62, 1.65),
+    new THREE.MeshStandardMaterial({ color: 0xa4b0c0, roughness: 0.86 })
+  );
+  backUpperWall.rotation.y = Math.PI / 2;
+  backUpperWall.position.set(-0.79, 3.5, 8.5);
+  frontWing.add(backUpperWall);
+
+  // 5 Crisp Exposed White Vaulted Ceiling Rafters + Ridge Trim Beam inside Covered Porch
+  const porchRafterLen = Math.hypot(4.36, porchRiseSpan);
+  for (const rz of [7.38, 7.94, 8.5, 9.06, 9.62]) {
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(porchRafterLen, 0.14, 0.065), trimMat);
+    rafter.position.set(1.4, garH + porchRiseSpan * 0.49 - 0.08, rz);
+    rafter.rotation.z = -porchSlopeAngle;
+    frontWing.add(rafter);
+  }
+  const porchRidgeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.64), trimMat);
+  porchRidgeTrim.position.set(-0.72, garH + porchRiseSpan - 0.12, 8.5);
+  frontWing.add(porchRidgeTrim);
+
+  // TWO Tall Sunlit White-Trimmed Sunroom Interior Glass Windows on right porch wall (z = 7.21 facing +Z, fe_20_258s.jpg, fe_22_264s.jpg!)
+  for (const sx of [0.58, 2.02]) {
+    placeWindow(frontWing, { w: 1.06, h: 1.94, cols: 1, rows: 1 }, sx, 1.52, 7.21, 0);
+  }
+
   // Colorful patterned outdoor rug inside Covered Lounge Porch (fe_28_276s.jpg!)
   const porchRug = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 2.15),
@@ -1908,17 +2027,24 @@ export function buildHomeScene(scene) {
 
   // "gather" cursive + floral medallions + 4-wing butterflies wall art on back wall of porch (x = -0.78 facing +X!)
   const gatherWall = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 2.62),
+    new THREE.PlaneGeometry(2.6, 2.75),
     new THREE.MeshStandardMaterial({ map: createPorchGatherWallTexture(), roughness: 0.85 })
   );
   gatherWall.rotation.y = Math.PI / 2;
-  gatherWall.position.set(-0.78, 1.42, 8.5);
+  gatherWall.position.set(-0.78, 1.48, 8.5);
   frontWing.add(gatherWall);
 
-  // Wall-mounted TV + black 4-tier storage shelving rack on left interior wall (z = 9.76 facing -Z, fe_28_276s.jpg!)
-  const porchTV = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.06), darkMetalMat);
-  porchTV.position.set(1.05, 1.85, 9.76);
+  // Wall-mounted flat-screen TV + black 4-tier storage shelving rack on left interior wall (z = 9.76 facing -Z, fe_28_276s.jpg!)
+  const porchTV = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.055), darkMetalMat);
+  porchTV.position.set(1.05, 1.88, 9.76);
   frontWing.add(porchTV);
+  const porchTVScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.89, 0.52),
+    new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.18, metalness: 0.25 })
+  );
+  porchTVScreen.rotation.y = Math.PI;
+  porchTVScreen.position.set(1.05, 1.88, 9.73);
+  frontWing.add(porchTVScreen);
 
   const rackGroup = new THREE.Group();
   for (const rx of [-0.42, 0.42]) {
@@ -1966,49 +2092,87 @@ export function buildHomeScene(scene) {
   sofaGroup.position.set(-0.32, 0.06, 8.22);
   frontWing.add(sofaGroup);
 
-  // Hanging woven wicker planter basket & wooden wind chime near front-right opening (fe_18_254s.jpg, fe_22_264s.jpg!)
-  const wickerMat = new THREE.MeshStandardMaterial({ color: 0x7c6449, roughness: 0.92 });
-  const basketRope = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.95, 5), wickerMat);
-  basketRope.position.set(2.55, 2.52, 7.62);
-  frontWing.add(basketRope);
-  const basketPot = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.24, 12), wickerMat));
-  basketPot.position.set(2.55, 1.98, 7.62);
-  frontWing.add(basketPot);
-  const basketFoliage = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), shrubLeafMats[0]);
-  basketFoliage.scale.set(1.15, 0.55, 1.15);
-  basketFoliage.position.set(2.55, 2.12, 7.62);
-  frontWing.add(basketFoliage);
+  // Sculpted Hanging Woven Rattan Basket with 3 Chains & Wispy Cascading Fern Fronds + Tubular Wind Chime (fe_18_254s.jpg, fe_22_264s.jpg!)
+  const wickerBasketMat = new THREE.MeshStandardMaterial({
+    map: createWickerTexture('#846a4d', 3, 2),
+    roughness: 0.9,
+  });
+  const basketGroup = new THREE.Group();
+  const basketPot = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.13, 0.21, 14), wickerBasketMat));
+  basketGroup.add(basketPot);
+  const basketRim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 6, 16), wickerBasketMat);
+  basketRim.rotation.x = Math.PI / 2;
+  basketRim.position.y = 0.1;
+  basketGroup.add(basketRim);
+  // 3 slim hanging chains converging cleanly to a ceiling hook
+  const hookY = 1.05;
+  for (let c = 0; c < 3; c++) {
+    const ang = (c / 3) * Math.PI * 2;
+    const p0 = new THREE.Vector3(Math.cos(ang) * 0.185, 0.1, Math.sin(ang) * 0.185);
+    const p1 = new THREE.Vector3(0, hookY, 0);
+    const dir = p1.clone().sub(p0);
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, dir.length(), 5), darkMetalMat);
+    ch.position.copy(p0).add(p1).multiplyScalar(0.5);
+    ch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    basketGroup.add(ch);
+  }
+  // Delicate feathery cascading fern tendrils spilling naturally over the wicker rim
+  for (let f = 0; f < 14; f++) {
+    const a = (f / 14) * Math.PI * 2 + (f % 2) * 0.15;
+    const frond = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.34), fernMat);
+    frond.position.set(Math.cos(a) * 0.14, 0.11 + (f % 3) * 0.02, Math.sin(a) * 0.14);
+    frond.rotation.y = -a + Math.PI / 2;
+    frond.rotation.x = 0.72 + (f % 3) * 0.22;
+    basketGroup.add(frond);
+  }
+  basketGroup.position.set(2.48, 2.08, 7.66);
+  frontWing.add(basketGroup);
 
-  const chimeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 8), woodPostMat);
-  chimeTop.position.set(2.15, 2.48, 8.95);
+  const chimeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.035, 10), woodPostMat);
+  chimeTop.position.set(2.08, 2.52, 8.95);
   frontWing.add(chimeTop);
-  for (let ct = 0; ct < 4; ct++) {
-    const a = (ct / 4) * Math.PI * 2;
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34 + ct * 0.04, 6), silverMetalMat);
-    tube.position.set(2.15 + Math.cos(a) * 0.05, 2.25, 8.95 + Math.sin(a) * 0.05);
+  const chimeCord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.85, 5), darkMetalMat);
+  chimeCord.position.set(2.08, 2.95, 8.95);
+  frontWing.add(chimeCord);
+  for (let ct = 0; ct < 5; ct++) {
+    const a = (ct / 5) * Math.PI * 2;
+    const len = 0.32 + ct * 0.045;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, len, 6), silverMetalMat);
+    tube.position.set(2.08 + Math.cos(a) * 0.052, 2.48 - len / 2, 8.95 + Math.sin(a) * 0.052);
     frontWing.add(tube);
   }
 
-  // Hanging Blue & Yellow Toddler Bucket Swing on Chains in Covered Porch Opening (fe_28_276s.jpg!)
+  // Sculpted Open-Top Blue & Yellow Toddler Bucket Swing on Yellow Chains in Covered Porch Opening (fe_28_276s.jpg!)
   const swingGroup = new THREE.Group();
-  const swingBlue = new THREE.MeshStandardMaterial({ color: 0x4560c8, roughness: 0.52 });
-  const swingYellow = new THREE.MeshStandardMaterial({ color: 0xe6b83c, roughness: 0.55 });
-  const swingCoral = new THREE.MeshStandardMaterial({ color: 0xd15d4e, roughness: 0.6 });
-  const swBucket = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.36), swingBlue));
-  swBucket.position.y = 0.88;
-  swingGroup.add(swBucket);
-  const swCushion = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.3), swingYellow);
-  swCushion.position.y = 0.78;
-  swingGroup.add(swCushion);
-  const swTBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.08), swingCoral);
-  swTBar.position.set(0.18, 0.78, 0);
+  const swingBlue = new THREE.MeshStandardMaterial({ color: 0x425ec4, roughness: 0.48 });
+  const swingYellow = new THREE.MeshStandardMaterial({ color: 0xe6bc38, roughness: 0.52 });
+  const swingCoral = new THREE.MeshStandardMaterial({ color: 0xd15848, roughness: 0.56 });
+  // Molded hollow open bucket seat (base, curved high backrest, twin sculpted side bolsters)
+  const swBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.36), swingBlue));
+  swBase.position.y = 0.72;
+  swingGroup.add(swBase);
+  const swBack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.36), swingBlue));
+  swBack.position.set(-0.14, 0.9, 0);
+  swBack.rotation.z = 0.14;
+  swingGroup.add(swBack);
+  for (const sz of [-0.165, 0.165]) {
+    const swSide = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.045), swingBlue));
+    swSide.position.set(0, 0.85, sz);
+    swingGroup.add(swSide);
+  }
+  const swLapBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.36), swingYellow);
+  swLapBar.position.set(0.15, 0.92, 0);
+  swingGroup.add(swLapBar);
+  const swTBar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.22, 0.075), swingCoral);
+  swTBar.position.set(0.16, 0.82, 0);
   swingGroup.add(swTBar);
-  for (const sz of [-0.18, 0.18]) {
-    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.92, 6), silverMetalMat);
-    ch.position.set(0, 1.92, sz);
+  // Two bright yellow plastic-coated swing chains rising cleanly up to the ceiling rafter!
+  for (const sz of [-0.175, 0.175]) {
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 2.25, 6), swingYellow);
+    ch.position.set(0.02, 2.04, sz);
     swingGroup.add(ch);
   }
-  swingGroup.position.set(2.65, 0, 9.25);
+  swingGroup.position.set(2.62, 0, 9.22);
   frontWing.add(swingGroup);
 
   // Row of 5-gallon blue water jugs lined up along the right garage wall walkway (fe_29_278s.jpg, fe_30_280s.jpg!)
@@ -2047,19 +2211,18 @@ export function buildHomeScene(scene) {
   rcPot.position.set(rcX, 0.15, rcZ);
   frontWing.add(rcPot);
 
-  // Flush Recessed Skylight & Spinning 6-Blade Ceiling Fan inside Covered Lounge
-  const porchSlopeAngle = Math.atan2(garRise, garW / 2);
-  const skyTrimFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 1.2), trimMat);
-  skyTrimFrame.position.set(1.35, 3.55, 8.45);
+  // Flush Recessed Skylight & Spinning 6-Blade Ceiling Fan mounted on the Vaulted Cathedral Ceiling
+  const skyTrimFrame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 1.12), trimMat);
+  skyTrimFrame.position.set(0.95, garH + (3.6 - 0.95) * (garRise / (garW / 2)) - 0.05, 8.22);
   skyTrimFrame.rotation.z = -porchSlopeAngle;
   frontWing.add(skyTrimFrame);
   const skyPaneInner = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.82, 1.08),
-    new THREE.MeshStandardMaterial({ color: 0xeaf4ff, emissive: 0xd6eaff, emissiveIntensity: 0.85, roughness: 0.2 })
+    new THREE.PlaneGeometry(0.84, 0.98),
+    new THREE.MeshStandardMaterial({ color: 0xeaf4ff, emissive: 0xd6eaff, emissiveIntensity: 0.92, roughness: 0.2 })
   );
   skyPaneInner.rotation.x = Math.PI / 2;
   skyPaneInner.rotation.y = porchSlopeAngle;
-  skyPaneInner.position.set(1.35, 3.52, 8.45);
+  skyPaneInner.position.set(0.95, garH + (3.6 - 0.95) * (garRise / (garW / 2)) - 0.095, 8.22);
   frontWing.add(skyPaneInner);
 
   const fanGroup = new THREE.Group();
@@ -2071,14 +2234,14 @@ export function buildHomeScene(scene) {
     blade.rotation.y = -ang;
     fanGroup.add(blade);
   }
-  const fanRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 8), darkMetalMat);
-  fanRod.position.y = 0.31;
+  const fanRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 8), darkMetalMat);
+  fanRod.position.y = 0.36;
   fanGroup.add(fanRod);
-  fanGroup.position.set(1.4, 2.98, 8.45);
+  fanGroup.position.set(1.55, 2.95, 8.5);
   frontWing.add(fanGroup);
   animatedFans.push(fanGroup);
 
-  // Slatted Rustic Wooden Pallet Lounge Chairs & Popcorn Table inside Porch
+  // Slatted Rustic Wooden Pallet Lounge Chairs & Open-Slat Pallet Table with Glass Red-Roofed Popcorn Popper (fe_18_254s.jpg!)
   const palletMat = new THREE.MeshStandardMaterial({ color: 0xaa8e6e, roughness: 0.9 });
   const cushionMat = new THREE.MeshStandardMaterial({ color: 0x525c6b, roughness: 0.88 });
   for (const cz of [7.85, 8.75]) {
@@ -2104,20 +2267,54 @@ export function buildHomeScene(scene) {
     chair.position.set(1.65, 0.06, cz);
     frontWing.add(chair);
   }
-  const pTable = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.34, 0.64), palletMat));
-  pTable.position.set(0.68, 0.22, 8.45);
-  frontWing.add(pTable);
-  const popGlass = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.28), glassMat);
-  popGlass.position.set(0.68, 0.58, 8.45);
-  frontWing.add(popGlass);
+  // Open-slat stacked wooden pallet coffee table (visible gaps + corner blocks!)
+  const pTableGroup = new THREE.Group();
+  for (let tier = 0; tier < 2; tier++) {
+    const ty = 0.07 + tier * 0.16;
+    for (const bx of [-0.34, 0, 0.34]) {
+      for (const bz of [-0.24, 0.24]) {
+        const blk = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.09), palletMat));
+        blk.position.set(bx, ty - 0.03, bz);
+        pTableGroup.add(blk);
+      }
+    }
+    for (let sl = -2; sl <= 2; sl++) {
+      const plank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.035, 0.095), palletMat));
+      plank.position.set(0, ty + 0.04, sl * 0.125);
+      pTableGroup.add(plank);
+    }
+  }
+  // Glass-walled red-roofed tabletop popcorn machine / lantern with corner posts (fe_18_254s.jpg, fe_20_258s.jpg!)
+  const popBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.3), new THREE.MeshStandardMaterial({ color: 0xcc4638, roughness: 0.44 })));
+  popBase.position.y = 0.32;
+  pTableGroup.add(popBase);
+  const popGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.31, 0.36, 0.27),
+    new THREE.MeshPhysicalMaterial({ color: 0xf4f7fb, roughness: 0.08, transparent: true, opacity: 0.38 })
+  );
+  popGlass.position.y = 0.52;
+  pTableGroup.add(popGlass);
+  for (const px of [-0.155, 0.155]) {
+    for (const pz of [-0.135, 0.135]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.38, 6), new THREE.MeshStandardMaterial({ color: 0xc9a354, roughness: 0.35, metalness: 0.65 }));
+      post.position.set(px, 0.52, pz);
+      pTableGroup.add(post);
+    }
+  }
+  const popKettle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.09, 10), silverMetalMat);
+  popKettle.position.y = 0.55;
+  pTableGroup.add(popKettle);
   const popTop = addShadow(new THREE.Mesh(
-    new THREE.BoxGeometry(0.38, 0.12, 0.34),
+    new THREE.CylinderGeometry(0.14, 0.24, 0.13, 4),
     new THREE.MeshStandardMaterial({ color: 0xcc4638, roughness: 0.42 })
   ));
-  popTop.position.set(0.68, 0.81, 8.45);
-  frontWing.add(popTop);
+  popTop.rotation.y = Math.PI / 4;
+  popTop.position.y = 0.76;
+  pTableGroup.add(popTop);
+  pTableGroup.position.set(0.68, 0.06, 8.45);
+  frontWing.add(pTableGroup);
 
-  const porchLight = new THREE.PointLight(0xfff0d4, 0.65, 12, 1.4);
+  const porchLight = new THREE.PointLight(0xfff0d4, 0.72, 12, 1.4);
   porchLight.position.set(1.4, 2.75, 8.5);
   frontWing.add(porchLight);
   eveningPointLights.push({ light: porchLight, maxIntensity: 3.2 });
@@ -2953,15 +3150,30 @@ export function buildHomeScene(scene) {
     ...pC.toArray(), ...pCA.toArray(), ...pM.toArray(),
     ...pCA.toArray(), ...pA.toArray(), ...pM.toArray(),
   ];
+  const sailUVs = [
+    0, 0, 0.5, 0, 0.35, 0.35,
+    0.5, 0, 1, 0, 0.35, 0.35,
+    1, 0, 0.5, 0.5, 0.35, 0.35,
+    0.5, 0.5, 0, 1, 0.35, 0.35,
+    0, 1, 0, 0.5, 0.35, 0.35,
+    0, 0.5, 0, 0, 0.35, 0.35,
+  ];
   const sailGeo = new THREE.BufferGeometry();
   sailGeo.setAttribute('position', new THREE.Float32BufferAttribute(sailVerts, 3));
+  sailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sailUVs, 2));
   sailGeo.computeVertexNormals();
   exportRoot.add(new THREE.Mesh(
     sailGeo,
-    new THREE.MeshStandardMaterial({ color: 0xe6e0d2, roughness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.86 })
+    new THREE.MeshStandardMaterial({
+      map: createShadeSailTexture(),
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.88,
+    })
   ));
 
-  // Stacked black & clear storage bins + harvest pumpkin tucked just inside the shed-alley gate (sheet_2.jpg 317s!)
+  // Stacked black & clear storage bins + white 5-gal bucket + harvest pumpkin + fence plaque tucked just inside the shed-alley gate (sheet_2.jpg 317s!)
   const blackTote = addShadow(new THREE.Mesh(
     new THREE.BoxGeometry(0.62, 0.36, 0.44),
     new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.65 })
@@ -2976,6 +3188,9 @@ export function buildHomeScene(scene) {
   const clearTote2 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.3), clearToteMat));
   clearTote2.position.set(-7.22, 0.14, 12.55);
   exportRoot.add(clearTote2);
+  const whiteBucket = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.34, 12), trimMat));
+  whiteBucket.position.set(-7.95, 0.17, 12.15);
+  exportRoot.add(whiteBucket);
   const gatePumpkin = addShadow(new THREE.Mesh(
     new THREE.SphereGeometry(0.16, 10, 8),
     new THREE.MeshStandardMaterial({ color: 0xc97b38, roughness: 0.78 })
@@ -2989,6 +3204,10 @@ export function buildHomeScene(scene) {
   exportRoot.add(alleyLight);
   eveningPointLights.push({ light: alleyLight, maxIntensity: 2.2 });
 
+  const resinShedDoorMat = new THREE.MeshStandardMaterial({
+    map: createResinShedDoorTexture(),
+    roughness: 0.62,
+  });
   for (let i = 0; i < 4; i++) {
     const shed = new THREE.Group();
     const sw = 1.02;
@@ -2997,19 +3216,16 @@ export function buildHomeScene(scene) {
     const body = addShadow(new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), shedWallMat));
     body.position.y = sh / 2;
     shed.add(body);
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, sh - 0.12, 0.025), darkMetalMat);
-    seam.position.set(sw / 2 + 0.01, sh / 2, 0);
-    shed.add(seam);
-    for (const dz of [-0.36, 0.36]) {
-      for (const dy of [0.58, 1.38]) {
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.56, 0.52), trimMat);
-        panel.position.set(sw / 2 + 0.01, dy, dz);
-        shed.add(panel);
-      }
-    }
-    const padlock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.05), silverMetalMat);
-    padlock.position.set(sw / 2 + 0.03, 0.96, 0);
-    shed.add(padlock);
+    // Detailed molded resin double-door facade (Shaker panels, vertical ribs, 6 black hinges & padlock hasp — sheet_3.jpg 335s, 344s!)
+    const doorFace = new THREE.Mesh(new THREE.PlaneGeometry(sd - 0.04, sh - 0.04), resinShedDoorMat);
+    doorFace.rotation.y = Math.PI / 2;
+    doorFace.position.set(sw / 2 + 0.008, sh / 2, 0);
+    shed.add(doorFace);
+    // Triangular dark gable louver vent under each shed peak
+    const gableVent = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 3), darkMetalMat);
+    gableVent.rotation.z = Math.PI / 2;
+    gableVent.position.set(sw / 2 + 0.02, sh + 0.15, 0);
+    shed.add(gableVent);
 
     const sRoof = createGableRoof({
       span: sd, length: sw + 0.06, rise: 0.34, eaveOverhang: 0.08, gableOverhang: 0.06,
@@ -3150,15 +3366,95 @@ export function buildHomeScene(scene) {
   exportRoot.add(dining);
   addCollider(-3.8, -2.0, -7.2, -5.0, 1.0);
 
-  // Covered Black L-Sectional Patio Sofa on Backyard Deck (f_16_146s.jpg, d_15_184s.jpg!)
-  const sofa1 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.76, 0.96), coverFabricMat));
-  sofa1.position.set(-2.6, 0.52, -8.85);
-  exportRoot.add(sofa1);
-  const sofa2 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.76, 2.2), coverFabricMat));
-  sofa2.position.set(-4.0, 0.52, -7.85);
-  exportRoot.add(sofa2);
-  addContactShadow(-2.8, 0.145, -8.5, 3.8, 2.5);
+  // Sculpted Draped-Tarp Woven Wicker L-Sectional Patio Sofa + Covered Fire-Pit Table (f_16_146s.jpg, f_42_380s.jpg, d_15_184s.jpg!)
+  const sectionalGroup = new THREE.Group();
+  const wickerBaseMat = new THREE.MeshStandardMaterial({ map: createWickerTexture('#453528', 6, 1), roughness: 0.88 });
+  const tarpMat = new THREE.MeshStandardMaterial({ color: 0x26292f, roughness: 0.44, metalness: 0.08 });
+  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.14, metalness: 0.32 });
+  // Long back section (-4.4 .. -1.0, z = -9.32 .. -8.38)
+  const wBase1 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.26, 0.16, 0.92), wickerBaseMat));
+  wBase1.position.set(-2.6, 0.22, -8.85);
+  sectionalGroup.add(wBase1);
+  const sSeat1 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.36, 0.98), tarpMat));
+  sSeat1.position.set(-2.6, 0.45, -8.85);
+  sectionalGroup.add(sSeat1);
+  const sBack1 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.34, 0.34), tarpMat));
+  sBack1.position.set(-2.6, 0.76, -9.16);
+  sectionalGroup.add(sBack1);
+  // Rounded pillowy backrest bolster ridge under waterproof tarp
+  const sRidge1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.26, 10), tarpMat);
+  sRidge1.rotation.z = Math.PI / 2;
+  sRidge1.position.set(-2.6, 0.91, -9.16);
+  sectionalGroup.add(sRidge1);
+
+  // Left return arm (-4.48 .. -3.52, z = -8.95 .. -6.75)
+  const wBase2 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 2.16), wickerBaseMat));
+  wBase2.position.set(-4.0, 0.22, -7.85);
+  sectionalGroup.add(wBase2);
+  const sSeat2 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.36, 2.24), tarpMat));
+  sSeat2.position.set(-4.0, 0.45, -7.85);
+  sectionalGroup.add(sSeat2);
+  const sBack2 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 2.22), tarpMat));
+  sBack2.position.set(-4.3, 0.76, -7.85);
+  sectionalGroup.add(sBack2);
+  const sRidge2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.18, 10), tarpMat);
+  sRidge2.rotation.x = Math.PI / 2;
+  sRidge2.position.set(-4.3, 0.91, -7.85);
+  sectionalGroup.add(sRidge2);
+
+  // Draped Square Fire-Pit Coffee Table tucked inside the L-sectional (sheet_3.jpg 380s, detail_sheet_1.jpg 184s!)
+  const fpBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 1.06), wickerBaseMat));
+  fpBase.position.set(-2.35, 0.21, -7.58);
+  sectionalGroup.add(fpBase);
+  const fpTarp = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.34, 1.12), tarpMat));
+  fpTarp.position.set(-2.35, 0.44, -7.58);
+  sectionalGroup.add(fpTarp);
+  const fpPuddle = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), puddleMat);
+  fpPuddle.rotation.x = -Math.PI / 2;
+  fpPuddle.position.set(-2.35, 0.614, -7.58);
+  sectionalGroup.add(fpPuddle);
+  exportRoot.add(sectionalGroup);
+  addContactShadow(-2.8, 0.145, -8.35, 3.8, 2.8);
   addCollider(-4.5, -1.0, -9.35, -8.35, 1.0);
+
+  // Dark Composite Deck-Edge Step Box along rear edge of wood deck onto turf (detail_sheet_1.jpg 206s!)
+  const deckEdgeStep = addShadow(new THREE.Mesh(
+    new THREE.BoxGeometry(1.85, 0.12, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.78 })
+  ));
+  deckEdgeStep.position.set(-0.2, 0.06, -9.68);
+  exportRoot.add(deckEdgeStep);
+
+  // Pair of Folded Dusty-Purple Zero-Gravity Loungers & Cream Side Table with White Hurricane Candle Lantern (detail_sheet_1.jpg 402s!)
+  const loungeGroup = new THREE.Group();
+  const purpleSlingMat = new THREE.MeshStandardMaterial({ color: 0x6c6582, roughness: 0.84 });
+  for (let i = 0; i < 2; i++) {
+    const zg = new THREE.Group();
+    for (const fx of [-0.26, 0.26]) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.96, 6), frameBronzeMat);
+      bar.position.set(fx, 0.48, 0);
+      zg.add(bar);
+    }
+    const sling = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 0.04), purpleSlingMat));
+    sling.position.set(0, 0.5, 0);
+    zg.add(sling);
+    zg.position.set(i * 0.24, 0, i * 0.12);
+    zg.rotation.x = 0.22;
+    zg.rotation.y = 0.35 + i * 0.18;
+    loungeGroup.add(zg);
+  }
+  const sideTbl = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.82 })));
+  sideTbl.position.set(0.68, 0.24, -0.05);
+  loungeGroup.add(sideTbl);
+  const candleLantern = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.16), trimMat));
+  candleLantern.position.set(0.68, 0.62, -0.05);
+  loungeGroup.add(candleLantern);
+  const candleRoof = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.1, 4), trimMat);
+  candleRoof.rotation.y = Math.PI / 4;
+  candleRoof.position.set(0.68, 0.81, -0.05);
+  loungeGroup.add(candleRoof);
+  loungeGroup.position.set(3.4, 0.14, -8.55);
+  exportRoot.add(loungeGroup);
 
   // Left Backyard Stamped Concrete Grill & Utility Patio seamlessly bridging Shed Alley -> Backyard Wood Deck (f_41_371s.jpg, f_44_398s.jpg!)
   const grillPatio = createWorldTiledBox(4.1, 0.08, 6.2, paverMat, 1.75, 1.75);
@@ -3283,14 +3579,39 @@ export function buildHomeScene(scene) {
   // Right gate leaf swung open inward into the backyard from the outer corner (x=9.28, z=-3.95) -> wide walkable entry (x=7.52..8.85)!
   exportRoot.add(createFenceRun({ x1: 9.28, z1: -3.95, x2: 8.82, z2: -4.85, height: 1.48, fenceMat, postMat: woodPostMat }));
 
-  // Ceramic Owl perched right on the wooden gate rail beside the back-right corner of the house (fe_33_412s.jpg, fe_36_421s.jpg!)
-  const owl = addShadow(new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0xa89b72, roughness: 0.8 })
-  ));
-  owl.scale.set(0.9, 1.25, 0.85);
-  owl.position.set(7.18, 1.62, -3.92);
-  exportRoot.add(owl);
+  // Sculpted Ceramic Lantern Owl perched right on the wooden gate rail beside the back-right corner (sheet_3.jpg 416s!)
+  const owlGroup = new THREE.Group();
+  const owlStoneMat = new THREE.MeshStandardMaterial({ color: 0xa99e76, roughness: 0.78 });
+  const owlDarkMat = new THREE.MeshStandardMaterial({ color: 0x2c2922, roughness: 0.9 });
+  const owlBody = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), owlStoneMat));
+  owlBody.scale.set(0.95, 1.3, 0.85);
+  owlBody.position.y = 0.14;
+  owlGroup.add(owlBody);
+  // Hollow circular candle cutout on owl's lower belly
+  const owlCutout = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 12), owlDarkMat);
+  owlCutout.rotation.x = Math.PI / 2;
+  owlCutout.position.set(0, 0.085, 0.085);
+  owlGroup.add(owlCutout);
+  // Twin owl ear tufts, large ringed eyes & tiny beak
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 6), owlStoneMat);
+    ear.position.set(s * 0.065, 0.285, 0.01);
+    ear.rotation.z = s * -0.25;
+    owlGroup.add(ear);
+    const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.01, 6, 12), owlStoneMat);
+    eyeRing.position.set(s * 0.044, 0.215, 0.086);
+    owlGroup.add(eyeRing);
+    const eyePupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), owlDarkMat);
+    eyePupil.position.set(s * 0.044, 0.215, 0.088);
+    owlGroup.add(eyePupil);
+  }
+  const owlBeak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.045, 5), new THREE.MeshStandardMaterial({ color: 0x877b56, roughness: 0.8 }));
+  owlBeak.rotation.x = Math.PI / 2 + 0.35;
+  owlBeak.position.set(0, 0.185, 0.105);
+  owlGroup.add(owlBeak);
+  owlGroup.position.set(7.18, 1.48, -3.92);
+  owlGroup.rotation.y = Math.PI;
+  exportRoot.add(owlGroup);
 
   // Complete Bird-Watching Station on right backyard cedar fence corner (front_entry_sheet_0.jpg 220s-230s!)
   const bfPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.95, 0.11), woodPostMat));
@@ -3354,6 +3675,33 @@ export function buildHomeScene(scene) {
   birdHouse.position.set(10.55, 2.35, -6.2);
   exportRoot.add(birdHouse);
 
+  // Reusable Extruded 5-Pointed Rustic Dark-Metal Barn Star Geometry (sheet_1.jpg 200s, detail_sheet_1.jpg 402s!)
+  const barnStarShape = new THREE.Shape();
+  for (let p = 0; p < 10; p++) {
+    const a = (p / 10) * Math.PI * 2 + Math.PI / 2;
+    const rad = p % 2 === 0 ? 0.2 : 0.082;
+    if (p === 0) barnStarShape.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    else barnStarShape.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  barnStarShape.closePath();
+  const barnStarGeo = new THREE.ExtrudeGeometry(barnStarShape, { depth: 0.032, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 });
+  barnStarGeo.center();
+  const rusticStarMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.68, metalness: 0.55 });
+  // Rustic barn star mounted on right solid cedar perimeter fence (detail_sheet_1.jpg 402s!)
+  const rightFenceStar = new THREE.Mesh(barnStarGeo, rusticStarMat);
+  rightFenceStar.rotation.y = -Math.PI / 2;
+  rightFenceStar.position.set(9.18, 1.32, -13.95);
+  exportRoot.add(rightFenceStar);
+
+  // Coiled green garden hose tucked outside the left backyard hog-wire gate (detail_sheet_1.jpg 175s!)
+  const hoseMat = new THREE.MeshStandardMaterial({ color: 0x3d7b4a, roughness: 0.62 });
+  for (let ring = 0; ring < 3; ring++) {
+    const hCoil = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.22 + ring * 0.045, 0.018, 6, 18), hoseMat));
+    hCoil.rotation.x = Math.PI / 2;
+    hCoil.position.set(-8.12, 0.035 + ring * 0.028, -11.95);
+    exportRoot.add(hCoil);
+  }
+
   function createWireFenceRun(x1, z1, x2, z2, height = 1.48) {
     const g = new THREE.Group();
     const dx = x2 - x1;
@@ -3396,9 +3744,10 @@ export function buildHomeScene(scene) {
       post.position.set(px, (height + 0.08) / 2, pz);
       g.add(post);
       if (i % 2 === 1 && i < steps) {
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), darkMetalMat);
-        star.scale.set(1, 1, 0.25);
-        star.position.set(px, height - 0.28, pz + (Math.abs(dx) > Math.abs(dz) ? 0.08 : 0));
+        const star = addShadow(new THREE.Mesh(barnStarGeo, rusticStarMat));
+        const isZRun = Math.abs(dz) > Math.abs(dx);
+        star.position.set(px + (isZRun ? 0.08 : 0), height - 0.24, pz + (isZRun ? 0 : 0.08));
+        if (isZRun) star.rotation.y = Math.PI / 2;
         g.add(star);
       }
     }
@@ -3762,16 +4111,50 @@ export function buildHomeScene(scene) {
   wb.rotation.y = 0.45;
   exportRoot.add(wb);
 
+  // Ornate Black Victorian 6-Pane Glass Carriage Lantern Post + Potted Alley Plants at its base (sheet_2.jpg 308s, sheet_3.jpg 335s!)
   const alleyLamp = new THREE.Group();
-  const alPole = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.55, 8), darkMetalMat));
-  alPole.position.y = 0.78;
+  const alBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.18, 8), darkMetalMat));
+  alBase.position.y = 0.09;
+  alleyLamp.add(alBase);
+  const alPole = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.046, 1.48, 8), darkMetalMat));
+  alPole.position.y = 0.88;
   alleyLamp.add(alPole);
-  const alHead = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.24, 6), darkMetalMat);
-  alHead.position.y = 1.62;
-  alleyLamp.add(alHead);
-  const alGlow = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), stringBulbMat);
-  alGlow.position.y = 1.6;
+  const alCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.07, 6), darkMetalMat);
+  alCollar.position.y = 1.62;
+  alleyLamp.add(alCollar);
+  const alGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.145, 0.105, 0.28, 6),
+    new THREE.MeshPhysicalMaterial({ color: 0xf0f4f8, roughness: 0.12, transparent: true, opacity: 0.48 })
+  );
+  alGlass.position.y = 1.78;
+  alleyLamp.add(alGlass);
+  for (let s = 0; s < 6; s++) {
+    const ang = (s / 6) * Math.PI * 2;
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5), darkMetalMat);
+    strut.position.set(Math.cos(ang) * 0.125, 1.78, Math.sin(ang) * 0.125);
+    strut.rotation.z = Math.cos(ang) * -0.12;
+    strut.rotation.x = Math.sin(ang) * 0.12;
+    alleyLamp.add(strut);
+  }
+  const alGlow = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), stringBulbMat);
+  alGlow.position.y = 1.76;
   alleyLamp.add(alGlow);
+  const alCap = addShadow(new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.14, 6), darkMetalMat));
+  alCap.position.y = 1.98;
+  alleyLamp.add(alCap);
+  const alFinial = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), darkMetalMat);
+  alFinial.position.y = 2.06;
+  alleyLamp.add(alFinial);
+  // Two potted leafy garden plants nestled around the lantern base (sheet_2.jpg 308s!)
+  const terraMat = new THREE.MeshStandardMaterial({ color: 0x7a4c3b, roughness: 0.86 });
+  for (const [px, pz, rad] of [[-0.22, 0.18, 0.13], [0.16, 0.24, 0.11]]) {
+    const pot = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.78, 0.22, 10), terraMat));
+    pot.position.set(px, 0.11, pz);
+    alleyLamp.add(pot);
+    const bush = createShrub({ radius: rad * 1.4, height: 0.26, leafMats: shrubLeafMats, seed: 410 + Math.round(px * 100) });
+    bush.position.set(px, 0.2, pz);
+    alleyLamp.add(bush);
+  }
   alleyLamp.position.set(-5.3, 0.02, 4.2);
   exportRoot.add(alleyLamp);
 
@@ -3881,11 +4264,43 @@ export function buildHomeScene(scene) {
     [-9.9, 1.4, 14.5, 1.1], [9.5, -0.05, -2.2, 1.2], [9.6, -0.1, -7.8, 1.3],
     [9.4, -0.05, -14.2, 1.1], [-5.2, -0.05, -18.8, 1.25], [1.6, -0.05, -18.8, 1.15],
     [5.8, -0.05, -18.7, 1.2], [-8.2, 0.0, -11.5, 1.05],
+    // Lush Santa Cruz forest-floor sword-fern clusters along hillside banks, Victorian neighbor & right ravine
+    [-16.8, 2.2, 17.5, 1.4], [-18.2, 1.8, 22.8, 1.35], [-15.2, 0.9, 27.6, 1.3],
+    [-19.5, 3.4, 10.5, 1.45], [-21.4, 4.2, 4.5, 1.4], [-13.0, 0.6, 36.2, 1.35],
+    [-7.5, 0.9, 37.8, 1.3], [1.2, 0.7, 37.2, 1.4], [8.8, 0.4, 36.5, 1.35],
+    [13.4, -0.5, 22.4, 1.45], [14.2, -0.7, 16.5, 1.5], [12.8, -0.4, 10.2, 1.35],
+    [13.8, -0.6, 3.8, 1.4], [14.6, -0.8, -3.5, 1.45], [12.4, -0.3, -11.2, 1.3],
+    [11.8, -0.2, -16.8, 1.35], [-12.2, 1.9, -14.8, 1.3], [-11.5, 0.4, 24.5, 1.2],
   ];
   fernSpots.forEach(([fx, fy, fz, sc], i) => {
     const fern = createSwordFern(fernMat, sc, i + 1);
     fern.position.set(fx, fy, fz);
     exportRoot.add(fern);
+  });
+
+  // Mossy fallen redwood nurse logs scattered naturally on the wooded forest floor
+  const mossCapMat = new THREE.MeshStandardMaterial({ color: 0x456031, roughness: 0.96 });
+  const fallenLogs = [
+    { x: -16.4, y: 1.5, z: 24.2, len: 3.4, r: 0.24, ry: 0.55 },
+    { x: -20.6, y: 3.7, z: 7.4, len: 4.1, r: 0.28, ry: -0.42 },
+    { x: 13.8, y: -0.55, z: 18.6, len: 3.8, r: 0.26, ry: 0.78 },
+    { x: 14.4, y: -0.75, z: 8.2, len: 3.2, r: 0.22, ry: -0.35 },
+    { x: 13.2, y: -0.55, z: -7.6, len: 3.6, r: 0.25, ry: 0.48 },
+    { x: -3.8, y: 0.65, z: 37.6, len: 3.5, r: 0.23, ry: 0.18 },
+    { x: -11.8, y: 0.85, z: -17.8, len: 3.0, r: 0.22, ry: -0.64 },
+  ];
+  fallenLogs.forEach((lg) => {
+    const logGroup = new THREE.Group();
+    const trunk = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(lg.r * 0.86, lg.r, lg.len, 8), redwoodBarkMat));
+    trunk.rotation.z = Math.PI / 2;
+    logGroup.add(trunk);
+    const moss = new THREE.Mesh(new THREE.CylinderGeometry(lg.r * 0.84, lg.r * 0.94, lg.len * 0.72, 7, 1, false, -0.8, 1.6), mossCapMat);
+    moss.rotation.z = Math.PI / 2;
+    moss.position.y = 0.04;
+    logGroup.add(moss);
+    logGroup.position.set(lg.x, lg.y, lg.z);
+    logGroup.rotation.y = lg.ry;
+    exportRoot.add(logGroup);
   });
 
   const shrubPositions = [

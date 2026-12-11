@@ -463,15 +463,21 @@ export function createEntryDoor({
   leaf.position.set(0, height / 2, 0.03);
   g.add(leaf);
 
-  // 6 sculpted raised architectural panels (3 rows x 2 columns)
+  // 6 sculpted raised architectural panels with subtle inner shadow molding frames (3 rows x 2 columns)
   const panelMat = doorMat.clone();
   panelMat.roughness = 0.56;
+  const panelTrimMat = doorMat.clone();
+  panelTrimMat.color = doorMat.color.clone().multiplyScalar(0.68);
+  panelTrimMat.roughness = 0.72;
   const rowsY = [0.42, 1.06, 1.66];
   const rowsH = [0.44, 0.52, 0.44];
   for (let r = 0; r < 3; r++) {
     for (const px of [-width * 0.21, width * 0.21]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(width * 0.31, rowsH[r], 0.025), panelMat);
-      p.position.set(px, rowsY[r], 0.068);
+      const recess = new THREE.Mesh(new THREE.BoxGeometry(width * 0.34, rowsH[r] + 0.035, 0.014), panelTrimMat);
+      recess.position.set(px, rowsY[r], 0.062);
+      g.add(recess);
+      const p = new THREE.Mesh(new THREE.BoxGeometry(width * 0.29, rowsH[r] - 0.02, 0.024), panelMat);
+      p.position.set(px, rowsY[r], 0.069);
       g.add(p);
     }
   }
@@ -486,20 +492,43 @@ export function createEntryDoor({
   deadbolt.position.set(-width * 0.38, 1.15, 0.075);
   g.add(deadbolt);
 
-  // Lush evergreen front door wreath
+  // Lush layered evergreen pine-needle & berry front door wreath (fe_20_260s.jpg!)
   if (withWreath) {
     const wreathGroup = new THREE.Group();
-    const wMat1 = new THREE.MeshStandardMaterial({ color: 0x2f4d2b, roughness: 0.88 });
-    const wMat2 = new THREE.MeshStandardMaterial({ color: 0x3e6237, roughness: 0.88 });
-    const ring = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.075, 8, 18), wMat1));
+    const wMat1 = new THREE.MeshStandardMaterial({ color: 0x264223, roughness: 0.9 });
+    const wMat2 = new THREE.MeshStandardMaterial({ color: 0x355830, roughness: 0.88 });
+    const wMat3 = new THREE.MeshStandardMaterial({ color: 0x456b39, roughness: 0.86 });
+    const berryMat = new THREE.MeshStandardMaterial({ color: 0x9e2524, roughness: 0.42 });
+    const ring = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 8, 22), wMat1));
     wreathGroup.add(ring);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.065, 0), i % 2 === 0 ? wMat2 : wMat1);
-      tuft.position.set(Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0.04);
-      wreathGroup.add(tuft);
+    const mats = [wMat1, wMat2, wMat3];
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const rad = 0.21 + (i % 3) * 0.028;
+      const sprig = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.115, 5), mats[i % 3]);
+      sprig.position.set(Math.cos(a) * rad, Math.sin(a) * rad, 0.032 + (i % 2) * 0.018);
+      sprig.rotation.z = a + 0.35 + (i % 3 - 1) * 0.28;
+      sprig.rotation.x = 0.32;
+      wreathGroup.add(sprig);
+      if (i % 5 === 0) {
+        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), berryMat);
+        berry.position.set(Math.cos(a + 0.08) * 0.24, Math.sin(a + 0.08) * 0.24, 0.068);
+        wreathGroup.add(berry);
+      }
     }
-    wreathGroup.position.set(0, 1.48, 0.09);
+    // Subtle pine-cone / crimson ribbon bow accent at bottom of wreath
+    const bowMat = new THREE.MeshStandardMaterial({ color: 0x7a2a24, roughness: 0.72 });
+    for (const s of [-1, 1]) {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.014, 6, 10), bowMat);
+      loop.position.set(s * 0.038, -0.25, 0.068);
+      loop.rotation.z = s * 0.4;
+      wreathGroup.add(loop);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.11, 0.008), bowMat);
+      tail.position.set(s * 0.028, -0.32, 0.065);
+      tail.rotation.z = s * 0.18;
+      wreathGroup.add(tail);
+    }
+    wreathGroup.position.set(0, 1.48, 0.088);
     g.add(wreathGroup);
   }
 
