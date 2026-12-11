@@ -61,6 +61,7 @@ const controls = new GameControls(camera, canvas, {
   onModeChange: (mode) => {
     document.getElementById('btn-walk').classList.toggle('active', mode === 'walk');
     document.getElementById('btn-drone').classList.toggle('active', mode === 'drone');
+    document.body.classList.toggle('drone-mode', mode === 'drone');
     if (mode === 'drone') {
       document.getElementById('crosshair').classList.remove('visible');
       canvas.classList.remove('pointer-locked');
@@ -109,8 +110,49 @@ const minimap = new Minimap(document.getElementById('minimap'), {
   },
 });
 
-// Waypoint buttons
+// Waypoint buttons + mobile collapsible Places & Settings drawers
 const wpContainer = document.getElementById('waypoints');
+const toolbarExtra = document.getElementById('toolbar-extra');
+const btnMobileMenu = document.getElementById('btn-mobile-menu');
+const btnMobilePlaces = document.getElementById('btn-mobile-places');
+const mobileWpLabel = document.getElementById('mobile-wp-label');
+
+function setMobileMenuOpen(open) {
+  if (!toolbarExtra || !btnMobileMenu) return;
+  toolbarExtra.classList.toggle('open', open);
+  btnMobileMenu.classList.toggle('active', open);
+  btnMobileMenu.setAttribute('aria-expanded', String(open));
+}
+
+function setMobilePlacesOpen(open) {
+  if (!wpContainer || !btnMobilePlaces) return;
+  wpContainer.classList.toggle('open', open);
+  btnMobilePlaces.classList.toggle('open', open);
+  btnMobilePlaces.setAttribute('aria-expanded', String(open));
+  document.body.classList.toggle('places-open', open);
+}
+
+function closeMobileDrawers() {
+  setMobileMenuOpen(false);
+  setMobilePlacesOpen(false);
+}
+
+if (btnMobileMenu) {
+  btnMobileMenu.addEventListener('click', () => {
+    const next = !toolbarExtra.classList.contains('open');
+    setMobilePlacesOpen(false);
+    setMobileMenuOpen(next);
+  });
+}
+
+if (btnMobilePlaces) {
+  btnMobilePlaces.addEventListener('click', () => {
+    const next = !wpContainer.classList.contains('open');
+    setMobileMenuOpen(false);
+    setMobilePlacesOpen(next);
+  });
+}
+
 const wpButtons = [];
 function selectWaypoint(idx) {
   if (!home.waypoints || !home.waypoints[idx]) return;
@@ -118,6 +160,8 @@ function selectWaypoint(idx) {
   controls.teleportTo(wp);
   updateRefForWaypoint(wp);
   wpButtons.forEach((b, i) => b.classList.toggle('active', i === idx));
+  if (mobileWpLabel) mobileWpLabel.textContent = wp.label;
+  closeMobileDrawers();
   requestRender();
 }
 
@@ -130,6 +174,9 @@ function selectWaypoint(idx) {
   wpContainer.appendChild(btn);
   wpButtons.push(btn);
 });
+if (home.waypoints && home.waypoints[0] && mobileWpLabel) {
+  mobileWpLabel.textContent = home.waypoints[0].label;
+}
 
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
@@ -139,8 +186,14 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Toolbar actions
-document.getElementById('btn-walk').addEventListener('click', () => controls.setMode('walk'));
-document.getElementById('btn-drone').addEventListener('click', () => controls.setMode('drone'));
+document.getElementById('btn-walk').addEventListener('click', () => {
+  controls.setMode('walk');
+  closeMobileDrawers();
+});
+document.getElementById('btn-drone').addEventListener('click', () => {
+  controls.setMode('drone');
+  closeMobileDrawers();
+});
 
 document.querySelectorAll('.time-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -168,6 +221,7 @@ btnSound.addEventListener('click', () => {
 btnRef.addEventListener('click', () => {
   const hidden = refPanel.classList.toggle('hidden');
   btnRef.classList.toggle('active', !hidden);
+  if (!hidden) setMobileMenuOpen(false);
 });
 document.getElementById('btn-ref-close').addEventListener('click', () => {
   refPanel.classList.add('hidden');
@@ -220,26 +274,67 @@ introOverlay.addEventListener('click', (e) => {
 });
 window.addEventListener('keydown', () => dismissIntro(false), { once: true });
 
+canvas.addEventListener('pointerdown', () => closeMobileDrawers());
 canvas.addEventListener('dblclick', () => {
   if (controls.mode === 'walk') controls.requestPointerLock();
 });
 
-// Mobile D-pad touch bindings
-document.querySelectorAll('.pad-btn').forEach((btn) => {
-  const dir = btn.dataset.move;
-  const setDir = (active) => {
-    const v = active ? 1 : 0;
-    if (dir === 'fwd') controls.touchMove.y = v;
-    if (dir === 'back') controls.touchMove.y = -v;
-    if (dir === 'right') controls.touchMove.x = v;
-    if (dir === 'left') controls.touchMove.x = -v;
+// Smooth 360-degree Mobile Virtual Analog Thumbstick
+const joystickEl = document.getElementById('mobile-joystick');
+const joystickKnob = document.getElementById('joystick-knob');
+if (joystickEl && joystickKnob) {
+  const maxR = 30;
+  let joyPointerId = null;
+
+  const updateStick = (clientX, clientY) => {
+    const rect = joystickEl.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    const nx = dx / maxR;
+    const ny = -dy / maxR;
+    controls.touchMove.x = Math.abs(nx) < 0.08 ? 0 : nx;
+    controls.touchMove.y = Math.abs(ny) < 0.08 ? 0 : ny;
   };
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(true); });
-  const end = () => setDir(false);
-  btn.addEventListener('pointerup', end);
-  btn.addEventListener('pointercancel', end);
-  btn.addEventListener('pointerleave', end);
-});
+
+  const resetStick = () => {
+    joyPointerId = null;
+    joystickKnob.classList.remove('active');
+    joystickKnob.style.transform = 'translate3d(0, 0, 0)';
+    controls.touchMove.x = 0;
+    controls.touchMove.y = 0;
+  };
+
+  joystickEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeMobileDrawers();
+    joyPointerId = e.pointerId;
+    joystickEl.setPointerCapture?.(e.pointerId);
+    joystickKnob.classList.add('active');
+    updateStick(e.clientX, e.clientY);
+  });
+
+  joystickEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    e.preventDefault();
+    updateStick(e.clientX, e.clientY);
+  });
+
+  joystickEl.addEventListener('pointerup', (e) => {
+    if (e.pointerId === joyPointerId) resetStick();
+  });
+  joystickEl.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === joyPointerId) resetStick();
+  });
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;

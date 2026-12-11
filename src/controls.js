@@ -208,18 +208,55 @@ export class GameControls {
       }
     }, { passive: false });
 
-    // Touch look support
+    // Touch look, orbit, 2-finger pinch-zoom & pan support
     let activeTouchId = null;
+    let lastPinchDist = null;
+    let lastPinchMid = null;
+
     this.domElement.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1 && activeTouchId === null) {
+      if (e.touches.length === 1) {
         const t = e.touches[0];
         activeTouchId = t.identifier;
         this.lastPointer.x = t.clientX;
         this.lastPointer.y = t.clientY;
+        lastPinchDist = null;
+        lastPinchMid = null;
+      } else if (e.touches.length === 2) {
+        activeTouchId = null;
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        lastPinchMid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
       }
     }, { passive: true });
 
     this.domElement.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (e.touches.length === 2 && this.mode === 'drone') {
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+        const mid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
+        if (lastPinchDist && dist > 10) {
+          const ratio = lastPinchDist / dist;
+          this.orbitRadius = THREE.MathUtils.clamp(this.orbitRadius * ratio, 6, 52);
+        }
+        if (lastPinchMid) {
+          const dx = mid.x - lastPinchMid.x;
+          const dy = mid.y - lastPinchMid.y;
+          const panScale = this.orbitRadius * 0.0016;
+          const right = new THREE.Vector3(Math.cos(this.orbitTheta), 0, -Math.sin(this.orbitTheta));
+          const fwd = new THREE.Vector3(-Math.sin(this.orbitTheta), 0, -Math.cos(this.orbitTheta));
+          this.orbitTarget.addScaledVector(right, -dx * panScale);
+          this.orbitTarget.addScaledVector(fwd, dy * panScale);
+          this.orbitTarget.x = THREE.MathUtils.clamp(this.orbitTarget.x, this.bounds.minX, this.bounds.maxX);
+          this.orbitTarget.z = THREE.MathUtils.clamp(this.orbitTarget.z, this.bounds.minZ, this.bounds.maxZ);
+        }
+        lastPinchDist = dist;
+        lastPinchMid = mid;
+        return;
+      }
+
       for (const t of e.touches) {
         if (t.identifier === activeTouchId) {
           const dx = t.clientX - this.lastPointer.x;
@@ -227,8 +264,8 @@ export class GameControls {
           this.lastPointer.x = t.clientX;
           this.lastPointer.y = t.clientY;
           if (this.mode === 'walk') {
-            this.yaw -= dx * 0.0045;
-            this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.004, -1.3, 1.3);
+            this.yaw -= dx * 0.0048;
+            this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0042, -1.3, 1.3);
           } else {
             this.orbitTheta -= dx * 0.006;
             this.orbitPhi = THREE.MathUtils.clamp(this.orbitPhi - dy * 0.005, 0.18, 1.45);
@@ -236,13 +273,25 @@ export class GameControls {
           break;
         }
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    this.domElement.addEventListener('touchend', (e) => {
+    const clearTouches = (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === activeTouchId) activeTouchId = null;
       }
-    }, { passive: true });
+      if (e.touches.length < 2) {
+        lastPinchDist = null;
+        lastPinchMid = null;
+      }
+      if (e.touches.length === 1 && activeTouchId === null) {
+        const t = e.touches[0];
+        activeTouchId = t.identifier;
+        this.lastPointer.x = t.clientX;
+        this.lastPointer.y = t.clientY;
+      }
+    };
+    this.domElement.addEventListener('touchend', clearTouches, { passive: true });
+    this.domElement.addEventListener('touchcancel', clearTouches, { passive: true });
   }
 
   _resolveCollisions(x, z, footY) {
