@@ -599,12 +599,36 @@ export function buildHomeScene(scene) {
     bx.position.set(9.25, 0, 0.3 + i * 0.94);
     exportRoot.add(bx);
   }
-  // Long stacked firewood log border running along right driveway edge right up to the inflatable dragon & Santa (fe_30_280s.jpg, d_22_285s.jpg, f_08_074s.jpg!)
-  for (let i = 0; i < 32; i++) {
-    const log = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.78, 7), redwoodBarkMat));
-    log.rotation.z = Math.PI / 2;
-    log.position.set(7.72, 0.11 + (i % 2) * 0.18, 13.8 + Math.floor(i / 2) * 0.68);
-    exportRoot.add(log);
+  // Organic dry-stacked mossy fieldstone & river-boulder retaining border along right driveway edge (road_sheet_0.jpg 26s, fe_30_280s.jpg!)
+  const stoneMats = [
+    new THREE.MeshStandardMaterial({ color: 0x6f6e68, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ color: 0x7d776c, roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: 0x5d615a, roughness: 0.94 }),
+    new THREE.MeshStandardMaterial({ color: 0x656c58, roughness: 0.92 }), // mossy tint
+  ];
+  let rockSeed = 1337;
+  const rockRand = () => { rockSeed = (rockSeed * 16807) % 2147483647; return (rockSeed - 1) / 2147483646; };
+  for (let i = 0; i < 44; i++) {
+    const rz = 13.7 + (i / 43) * 10.9 + (rockRand() - 0.5) * 0.14;
+    const layer = i % 2;
+    const rx = 7.76 + (rockRand() - 0.5) * 0.28 + (layer ? 0.04 : 0);
+    const rSize = 0.22 + rockRand() * 0.14;
+    const rock = addShadow(new THREE.Mesh(
+      new THREE.DodecahedronGeometry(rSize, 0),
+      stoneMats[Math.floor(rockRand() * stoneMats.length)]
+    ));
+    rock.scale.set(1.15 + rockRand() * 0.45, 0.58 + rockRand() * 0.28, 1.05 + rockRand() * 0.4);
+    rock.rotation.set((rockRand() - 0.5) * 0.4, rockRand() * Math.PI, (rockRand() - 0.5) * 0.4);
+    rock.position.set(rx, layer === 0 ? rSize * 0.42 : rSize * 0.95 + 0.06, rz);
+    exportRoot.add(rock);
+  }
+  // Small rustic stack of split oak firewood tucked right near the green dragon & Santa
+  for (let i = 0; i < 6; i++) {
+    const fw = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 0.52, 7), redwoodBarkMat));
+    fw.rotation.z = Math.PI / 2;
+    fw.rotation.y = (i % 2 ? 0.08 : -0.06);
+    fw.position.set(7.72, 0.09 + Math.floor(i / 3) * 0.14, 24.3 + (i % 3) * 0.16);
+    exportRoot.add(fw);
   }
 
   // =========================================================================
@@ -721,49 +745,137 @@ export function buildHomeScene(scene) {
   ivyHill.position.set(-10.8, 0.0, 7.5);
   exportRoot.add(ivyHill);
 
-  // Wooden Dinosaur Skeleton overlooking the Tesla, Rogue, firewood logs & Santa from the ivy bank (f_08_074s.jpg, r_47_094s.jpg!)
+  // Sculpted 3D Laser-Cut Wooden T-Rex Skeleton biting festive garland on the ivy bank (road_sheet_2.jpg 68s-74s!)
   const dinoGroup = new THREE.Group();
-  const woodCutMat = new THREE.MeshStandardMaterial({ color: 0xc2b196, roughness: 0.85 });
-  const spine = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 2.35), woodCutMat));
-  spine.position.set(0, 1.18, 0);
-  spine.rotation.x = -0.18;
-  dinoGroup.add(spine);
+  const woodCutMat = new THREE.MeshStandardMaterial({ color: 0xbcb09a, roughness: 0.86 });
+  // S-curved spine & upturned segmented tail
+  const dinoSpineCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 1.92, -1.35), // upturned tail tip
+    new THREE.Vector3(0, 1.48, -0.82), // mid tail
+    new THREE.Vector3(0, 1.18, -0.22), // hips
+    new THREE.Vector3(0, 1.15, 0.38),  // ribcage spine
+    new THREE.Vector3(0, 0.96, 0.88),  // arched neck dipping forward toward garland
+  ]);
+  dinoGroup.add(addShadow(new THREE.Mesh(new THREE.TubeGeometry(dinoSpineCurve, 22, 0.055, 6, false), woodCutMat)));
+  // Vertebrae dorsal notches along tail & spine
+  for (let v = 0; v < 11; v++) {
+    const pt = dinoSpineCurve.getPoint(v / 10);
+    const fin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.08), woodCutMat));
+    fin.position.set(pt.x, pt.y + 0.07, pt.z);
+    dinoGroup.add(fin);
+  }
+  // Curved arched wooden ribcage slats
   for (let r = 0; r < 6; r++) {
-    const rib = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.56 - r * 0.05, 0.06), woodCutMat));
-    rib.position.set(0, 0.96 + r * 0.04, -0.52 + r * 0.22);
-    dinoGroup.add(rib);
+    const t = 0.44 + r * 0.075;
+    const pt = dinoSpineCurve.getPoint(t);
+    const ribRad = 0.28 - Math.abs(r - 2.3) * 0.04;
+    const ribArc = addShadow(new THREE.Mesh(new THREE.TorusGeometry(ribRad, 0.028, 5, 10, Math.PI * 1.15), woodCutMat));
+    ribArc.position.set(0, pt.y - ribRad * 0.65, pt.z);
+    ribArc.rotation.z = -Math.PI * 0.08;
+    dinoGroup.add(ribArc);
   }
-  const dinoHead = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.68), woodCutMat));
-  dinoHead.position.set(0, 1.58, 1.18);
-  dinoGroup.add(dinoHead);
-  for (const sx of [-0.22, 0.22]) {
-    const leg = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.05, 0.18), woodCutMat));
-    leg.position.set(sx, 0.52, -0.2);
-    dinoGroup.add(leg);
+  // Sculpted open-jawed T-Rex skull with eye socket & teeth angled down toward garland
+  const skullGroup = new THREE.Group();
+  const upperJaw = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.56), woodCutMat));
+  upperJaw.position.set(0, 0.08, 0.18);
+  skullGroup.add(upperJaw);
+  const lowerJaw = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.48), woodCutMat));
+  lowerJaw.position.set(0, -0.14, 0.14);
+  lowerJaw.rotation.x = 0.26;
+  skullGroup.add(lowerJaw);
+  for (const ex of [-0.125, 0.125]) {
+    const eyeSocket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.09, 0.12), darkMetalMat);
+    eyeSocket.position.set(ex, 0.12, 0.06);
+    skullGroup.add(eyeSocket);
   }
-  const dinoRoad = getLeftRoadAtZ(16.8);
-  dinoGroup.position.set(dinoRoad.x + roadHalfW + 0.85, dinoRoad.y - 0.12, 16.8);
-  dinoGroup.rotation.y = 0.72;
-  exportRoot.add(dinoGroup);
-
-  // 5 White Spiral Holiday Trees with Star Toppers + Hooked Red/White/Green Garland Candy Canes lining the uphill ivy verge (r_26_052s.jpg, r_47_094s.jpg!)
-  const whiteSpiralMat = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, emissive: 0xffe4b0, emissiveIntensity: 0.3, wireframe: true });
-  const starWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c4, emissiveIntensity: 0.5, roughness: 0.4 });
+  skullGroup.position.set(0, 0.88, 0.96);
+  skullGroup.rotation.x = 0.35;
+  dinoGroup.add(skullGroup);
+  // Muscular bent wooden hind legs + tiny T-Rex forearms
+  for (const sx of [-0.21, 0.21]) {
+    const thigh = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.66, 0.22), woodCutMat));
+    thigh.position.set(sx, 0.88, -0.18);
+    thigh.rotation.x = -0.35;
+    dinoGroup.add(thigh);
+    const shin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.62, 0.14), woodCutMat));
+    shin.position.set(sx, 0.34, -0.24);
+    shin.rotation.x = 0.22;
+    dinoGroup.add(shin);
+    const foot = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.32), woodCutMat));
+    foot.position.set(sx, 0.04, -0.12);
+    dinoGroup.add(foot);
+    const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.07), woodCutMat));
+    arm.position.set(sx * 0.85, 0.72, 0.52);
+    arm.rotation.x = 0.55;
+    dinoGroup.add(arm);
+  }
+  // Festive red/white/green Christmas garland draped across the ivy under the T-Rex's jaws (road_sheet_2.jpg 68s-74s!)
   const candyRedMat = new THREE.MeshStandardMaterial({ color: 0xc22b2b, roughness: 0.52 });
   const candyGreenMat = new THREE.MeshStandardMaterial({ color: 0x266b38, roughness: 0.58 });
   const candyWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f5f8, roughness: 0.62 });
+  const gColors = [candyRedMat, candyWhiteMat, candyGreenMat];
+  for (let g = 0; g < 12; g++) {
+    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), gColors[g % 3]);
+    puff.position.set(-0.7 + g * 0.14, 0.38 + Math.sin(g * 0.55) * 0.16, 1.05 + Math.cos(g * 0.4) * 0.18);
+    dinoGroup.add(puff);
+  }
+  const dinoRoad = getLeftRoadAtZ(16.8);
+  dinoGroup.position.set(dinoRoad.x + roadHalfW + 0.92, dinoRoad.y - 0.16, 16.8);
+  dinoGroup.rotation.y = 0.62;
+  exportRoot.add(dinoGroup);
+
+  // Reusable True 3D Helical Glowing White Spiral Christmas Tree with 5-Pointed Star Topper (road_sheet_2.jpg 84s, 94s!)
+  const spiralCoilMat = new THREE.MeshStandardMaterial({
+    color: 0xf7f9fc, emissive: 0xffe8ba, emissiveIntensity: 0.42, roughness: 0.38,
+  });
+  const starWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, emissive: 0xfff0c4, emissiveIntensity: 0.6, roughness: 0.35,
+  });
+  const starShape = new THREE.Shape();
+  for (let p = 0; p < 10; p++) {
+    const a = (p / 10) * Math.PI * 2 + Math.PI / 2;
+    const rad = p % 2 === 0 ? 0.16 : 0.068;
+    if (p === 0) starShape.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    else starShape.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  starShape.closePath();
+  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.03, bevelEnabled: false });
+  starGeo.translate(0, 0, -0.015);
+
+  function createHelicalSpiralTree(height = 1.85, baseRadius = 0.38, turns = 7.5) {
+    const g = new THREE.Group();
+    const pts = [];
+    const segs = 72;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const r = baseRadius * (1 - t * 0.96);
+      const ang = t * turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(ang) * r, t * height, Math.sin(ang) * r));
+    }
+    const coilCurve = new THREE.CatmullRomCurve3(pts);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(coilCurve, 84, 0.016, 5, false), spiralCoilMat));
+    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(baseRadius, 0.014, 5, 18), spiralCoilMat);
+    baseRing.rotation.x = Math.PI / 2;
+    g.add(baseRing);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, height, 6), spiralCoilMat);
+    pole.position.y = height / 2;
+    g.add(pole);
+    const star = new THREE.Mesh(starGeo, starWhiteMat);
+    star.position.y = height + 0.12;
+    g.add(star);
+    return g;
+  }
+
+  // 5 White Helical Spiral Holiday Trees + Hooked Red/White/Green Garland Candy Canes lining the uphill ivy verge
   const spiralZs = [24.2, 20.6, 16.8, 12.6, 8.4];
-  spiralZs.forEach((sz) => {
+  spiralZs.forEach((sz, idx) => {
     const lr = getLeftRoadAtZ(sz);
     const sx = lr.x + roadHalfW + 0.52;
     const sy = lr.y;
-    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.85, 8, 5, true), whiteSpiralMat);
-    sp.position.set(sx, sy + 0.76, sz);
+    const sp = createHelicalSpiralTree(1.82, 0.38, 7.5);
+    sp.position.set(sx, sy - 0.12, sz);
+    sp.rotation.y = idx * 0.6;
     exportRoot.add(sp);
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), starWhiteMat);
-    star.scale.set(1, 1, 0.3);
-    star.position.set(sx, sy + 1.78, sz);
-    exportRoot.add(star);
 
     // Hooked red/white/green garland candy cane seated cleanly on the ivy verge beside each spiral tree (r_47_094s.jpg, 88s!)
     const cc = new THREE.Group();
@@ -870,7 +982,7 @@ export function buildHomeScene(scene) {
   neighborHouse.rotation.y = -Math.PI / 2 + 0.14;
   exportRoot.add(neighborHouse);
 
-  // Second smaller wooded neighbor cabin perched on the hillside across the front (+Z) bend of the road (14s!)
+  // Second smaller wooded neighbor cabin perched on the hillside across the front (+Z) bend of the road (road_sheet_0.jpg 14s!)
   const frontCabin = new THREE.Group();
   const fcFound = addShadow(new THREE.Mesh(new THREE.BoxGeometry(8.25, 5.2, 6.05), nbFoundMat));
   fcFound.position.y = -2.4;
@@ -878,24 +990,79 @@ export function buildHomeScene(scene) {
   const fcBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.6, 6.0), nbBrownMat));
   fcBody.position.y = 2.3;
   frontCabin.add(fcBody);
+  // Crisp white corner trim boards & fascia matching mountain cabin style
+  for (const cx of [-4.08, 4.08]) {
+    for (const cz of [-2.98, 2.98]) {
+      const corner = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.64, 0.16), trimMat);
+      corner.position.set(cx, 2.32, cz);
+      frontCabin.add(corner);
+    }
+  }
   const fcRoof = createGableRoof({
-    span: 6.0, length: 8.2, rise: 1.8, eaveOverhang: 0.4, gableOverhang: 0.3,
+    span: 6.0, length: 8.2, rise: 1.8, eaveOverhang: 0.45, gableOverhang: 0.35,
     roofMat, trimMat, addGutters: false, exposedRafters: false,
   });
   fcRoof.rotation.y = Math.PI / 2;
   fcRoof.position.y = 4.6;
   frontCabin.add(fcRoof);
-  for (const wx of [-1.4, 0, 1.4]) {
-    const fw = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.08), trimMat);
-    fw.position.set(wx, 2.6, -3.02);
+  // Triple white-trimmed windows with cross-muntins facing your driveway
+  for (const wx of [-1.45, 0, 1.45]) {
+    const fw = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.18, 0.08), trimMat);
+    fw.position.set(wx, 2.68, -3.02);
     frontCabin.add(fw);
-    const fg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 0.1), glassMat);
-    fg.position.set(wx, 2.6, -3.03);
+    const fg = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.02, 0.1), glassMat);
+    fg.position.set(wx, 2.68, -3.03);
     frontCabin.add(fg);
+    const mv = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.02, 0.11), trimMat);
+    mv.position.set(wx, 2.68, -3.03);
+    frontCabin.add(mv);
+    const mh = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.11), trimMat);
+    mh.position.set(wx, 2.68, -3.03);
+    frontCabin.add(mh);
   }
+  // White front deck & baluster railing visible on the left side of the cabin (14s!)
+  const fcDeck = addShadow(new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.18, 1.8), nbFoundMat));
+  fcDeck.position.set(-2.0, 0.85, -3.85);
+  frontCabin.add(fcDeck);
+  frontCabin.add(createBalusterRailing({
+    x1: -4.1, z1: -4.7, x2: 0.1, z2: -4.7, baseY: 0.94, height: 0.88, railMat: trimMat, spacing: 0.24,
+  }));
   frontCabin.position.set(-2.0, 1.35, 44.5);
   frontCabin.rotation.y = 0.08;
   exportRoot.add(frontCabin);
+
+  // Third Neighbor House: Modern Light-Grey/White Shed-Roof House down in the RIGHT (+X) Redwood Ravine (front_entry_sheet_0.jpg 228s, 230s!)
+  const rightNeighbor = new THREE.Group();
+  const rnWallMat = new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.8 });
+  const rnFound = addShadow(new THREE.Mesh(new THREE.BoxGeometry(9.2, 4.6, 11.4), nbFoundMat));
+  rnFound.position.y = -2.1;
+  rightNeighbor.add(rnFound);
+  const rnBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(9.0, 4.8, 11.2), rnWallMat));
+  rnBody.position.y = 2.4;
+  rightNeighbor.add(rnBody);
+  // Modern sloped shed roof with crisp white fascia & dark charcoal shingles (228s, 230s!)
+  const rnRoof = addShadow(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.28, 12.2), roofMat));
+  rnRoof.position.set(0, 5.25, 0);
+  rnRoof.rotation.z = -0.16;
+  rightNeighbor.add(rnRoof);
+  const rnFascia = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 12.25), trimMat);
+  rnFascia.position.set(-5.05, 6.02, 0);
+  rightNeighbor.add(rnFascia);
+  // Clerestory & wide picture windows facing -X toward your backyard fence
+  for (const rz of [-3.2, 0, 3.2]) {
+    const wf = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.45, 2.15), trimMat);
+    wf.position.set(-4.52, 3.1, rz);
+    rightNeighbor.add(wf);
+    const wg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.28, 1.98), glassMat);
+    wg.position.set(-4.53, 3.1, rz);
+    rightNeighbor.add(wg);
+  }
+  const rnDeck = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 8.6), deckMat));
+  rnDeck.position.set(-5.6, 1.4, 0);
+  rightNeighbor.add(rnDeck);
+  rightNeighbor.position.set(25.2, -3.2, -7.2);
+  rightNeighbor.rotation.y = 0.18;
+  exportRoot.add(rightNeighbor);
 
   // Detailed Vintage 1970s/80s Travel Trailer + Raised "H E R B S" Wooden Planter Box
   // Parked perpendicular at the far front-right edge of the long stamped concrete driveway (z ≈ 28.0),
@@ -2253,7 +2420,27 @@ export function buildHomeScene(scene) {
   addContactShadow(-2.75, 0.025, 16.85, 2.35, 5.0);
   addCollider(-3.8, -1.7, 14.5, 19.3, 2.0);
 
-  // 3 GreenWaste wheeled bins (green compost, blue recycle, grey trash) with hinged lids & rear wheels (f_00_002s.jpg, d_03_043s.jpg!)
+  // 3 GreenWaste wheeled bins (green compost, blue recycle, grey trash) with hinged lids, rear wheels & white "greenwaste" decal (f_00_002s.jpg, d_03_043s.jpg!)
+  const gwCanvas = document.createElement('canvas');
+  gwCanvas.width = 160; gwCanvas.height = 96;
+  const gwCtx = gwCanvas.getContext('2d');
+  gwCtx.clearRect(0, 0, 160, 96);
+  gwCtx.fillStyle = 'rgba(242,246,248,0.88)';
+  for (let ray = 0; ray < 7; ray++) {
+    const a = -Math.PI + (ray / 6) * Math.PI;
+    gwCtx.beginPath();
+    gwCtx.ellipse(80 + Math.cos(a) * 18, 30 + Math.sin(a) * 12, 9, 3.2, a, 0, Math.PI * 2);
+    gwCtx.fill();
+  }
+  gwCtx.font = '700 22px system-ui, sans-serif';
+  gwCtx.textAlign = 'center';
+  gwCtx.fillText('greenwaste', 80, 56);
+  gwCtx.font = '400 10px system-ui, sans-serif';
+  gwCtx.fillText('a brighter shade of green', 80, 72);
+  const gwTex = new THREE.CanvasTexture(gwCanvas);
+  gwTex.colorSpace = THREE.SRGBColorSpace;
+  const gwDecalMat = new THREE.MeshStandardMaterial({ map: gwTex, transparent: true, roughness: 0.7 });
+
   const binColors = [0x3d6d48, 0x365b84, 0x5c636b];
   for (let i = 0; i < 3; i++) {
     const bz = 20.6 + i * 0.95;
@@ -2262,6 +2449,13 @@ export function buildHomeScene(scene) {
     const body = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.94, 0.62), binMat));
     body.position.y = 0.51;
     binGroup.add(body);
+    const decalF = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.24), gwDecalMat);
+    decalF.position.set(0, 0.68, 0.314);
+    binGroup.add(decalF);
+    const decalS = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.24), gwDecalMat);
+    decalS.rotation.y = Math.PI / 2;
+    decalS.position.set(0.284, 0.68, 0);
+    binGroup.add(decalS);
     const lid = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 0.68), binMat));
     lid.position.set(0.01, 1.01, 0);
     binGroup.add(lid);
@@ -2373,9 +2567,9 @@ export function buildHomeScene(scene) {
   exportRoot.add(dragon);
   addContactShadow(7.42, 0.025, 25.38, 1.1, 1.2);
 
-  // White spiral light cone tree standing right beside the green dragon (fe_30_280s.jpg, d_22_285s.jpg!)
-  const drSpiralTree = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.18, 8, 5, true), whiteSpiralMat);
-  drSpiralTree.position.set(7.12, 0.6, 24.88);
+  // White helical spiral light tree standing right beside the green dragon (road_sheet_0.jpg 24s, fe_30_280s.jpg!)
+  const drSpiralTree = createHelicalSpiralTree(1.25, 0.28, 6.5);
+  drSpiralTree.position.set(7.12, 0.02, 24.88);
   exportRoot.add(drSpiralTree);
 
   // 3) Inflatable Snowman & Baby Snowman right beside Santa & HERBS planter (fe_30_280s.jpg, d_22_285s.jpg!)
@@ -2701,13 +2895,67 @@ export function buildHomeScene(scene) {
   owl.position.set(7.18, 1.62, -3.92);
   exportRoot.add(owl);
 
-  // Tall string-light & bird-feeder camera post right at the outer backyard fence corner (fe_00_220s.jpg, fe_40_433s.jpg!)
-  const bfPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.9, 0.11), woodPostMat));
-  bfPost.position.set(9.28, 1.45, -4.02);
+  // Complete Bird-Watching Station on right backyard cedar fence corner (front_entry_sheet_0.jpg 220s-230s!)
+  const bfPost = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.95, 0.11), woodPostMat));
+  bfPost.position.set(9.28, 1.48, -4.02);
   exportRoot.add(bfPost);
-  const bfBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.24), darkMetalMat));
-  bfBox.position.set(9.28, 1.88, -4.02);
-  exportRoot.add(bfBox);
+  // Smart Camera Bird Feeder (solar roof, dark body, camera lens, seed perch tray)
+  const bfGroup = new THREE.Group();
+  const bfBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.22), darkMetalMat));
+  bfGroup.add(bfBody);
+  const bfRoof = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.3), new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.4, metalness: 0.3 })));
+  bfRoof.position.set(0, 0.17, 0);
+  bfRoof.rotation.z = 0.18;
+  bfGroup.add(bfRoof);
+  const bfLens = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.2, metalness: 0.8 }));
+  bfLens.rotation.z = Math.PI / 2;
+  bfLens.position.set(-0.125, 0.02, 0);
+  bfGroup.add(bfLens);
+  const bfTray = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.035, 0.24), woodPostMat));
+  bfTray.position.set(-0.08, -0.15, 0);
+  bfGroup.add(bfTray);
+  bfGroup.position.set(9.18, 1.88, -4.02);
+  exportRoot.add(bfGroup);
+
+  // Curved black shepherd's hook hanging two lantern/tube bird feeders just past the fence (226s, 230s!)
+  const hookPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 2.35, 8), darkMetalMat);
+  hookPole.position.set(9.75, 1.18, -5.05);
+  exportRoot.add(hookPole);
+  const hookCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(9.75, 2.32, -5.05),
+    new THREE.Vector3(9.75, 2.52, -5.25),
+    new THREE.Vector3(9.75, 2.42, -5.48),
+  ]);
+  exportRoot.add(new THREE.Mesh(new THREE.TubeGeometry(hookCurve, 12, 0.014, 6, false), darkMetalMat));
+  // Lantern gazebo feeder hanging from hook
+  const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 6), darkMetalMat);
+  lanternRoof.position.set(9.75, 2.24, -5.48);
+  exportRoot.add(lanternRoof);
+  const lanternBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.22, 8),
+    new THREE.MeshPhysicalMaterial({ color: 0xdce4ea, roughness: 0.2, transparent: true, opacity: 0.65 })
+  );
+  lanternBody.position.set(9.75, 2.08, -5.48);
+  exportRoot.add(lanternBody);
+  const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.04, 8), darkMetalMat);
+  lanternBase.position.set(9.75, 1.96, -5.48);
+  exportRoot.add(lanternBase);
+  // Green/yellow tube feeder beside it
+  const tubeFeeder = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.28, 8),
+    new THREE.MeshStandardMaterial({ color: 0x9ab046, roughness: 0.55 })
+  );
+  tubeFeeder.position.set(9.75, 1.98, -4.72);
+  exportRoot.add(tubeFeeder);
+  const hookArm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 6), darkMetalMat);
+  hookArm2.rotation.x = Math.PI / 2;
+  hookArm2.position.set(9.75, 2.22, -4.88);
+  exportRoot.add(hookArm2);
+
+  // Small rustic wooden birdhouse mounted on the giant redwood trunk beyond the right fence (220s, 226s!)
+  const birdHouse = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.18), new THREE.MeshStandardMaterial({ color: 0xaa9272, roughness: 0.88 })));
+  birdHouse.position.set(10.55, 2.35, -6.2);
+  exportRoot.add(birdHouse);
 
   function createWireFenceRun(x1, z1, x2, z2, height = 1.48) {
     const g = new THREE.Group();
@@ -3067,10 +3315,20 @@ export function buildHomeScene(scene) {
     { x: 18.5, z: 2.5, h: 30, r: 0.64 },
     { x: 18.0, z: -8.0, h: 27, r: 0.56 },
     { x: 21.5, z: 19.0, h: 27, r: 0.55 },
-    // Wooded hillside trees across the front bend of the road
+    // Wooded hillside trees framing the front bend, front cabin, Victorian neighbor & right ravine
     { x: -12.5, z: 39.2, h: 28, r: 0.58 },
+    { x: -8.2, z: 43.0, h: 27, r: 0.54 },
     { x: 3.4, z: 39.4, h: 28, r: 0.58 },
+    { x: 8.6, z: 42.5, h: 29, r: 0.6 },
     { x: 13.8, z: 37.8, h: 29, r: 0.6 },
+    { x: 19.2, z: 34.5, h: 27, r: 0.54 },
+    { x: -18.5, z: 34.0, h: 28, r: 0.56 },
+    { x: -27.5, z: 28.5, h: 30, r: 0.64 },
+    { x: -30.0, z: 16.0, h: 29, r: 0.62 },
+    { x: -28.0, z: 6.5, h: 28, r: 0.58 },
+    { x: 22.5, z: 8.0, h: 28, r: 0.56 },
+    { x: 24.0, z: -16.5, h: 29, r: 0.6 },
+    { x: 31.0, z: -4.0, h: 30, r: 0.62 },
   ];
 
   redwoods.forEach((t, idx) => {
@@ -3088,6 +3346,47 @@ export function buildHomeScene(scene) {
     }
   });
 
+  // Weathered Wooden Utility Poles with Crossarms, Insulators & Sagging Overhead Power Lines along the Mountain Road (road_sheet_0.jpg 6s-18s, 65s!)
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x5c4a3a, roughness: 0.92 });
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x16181c });
+  const utilityPoles = [
+    { x: -16.8, y: 4.5, z: -2.0, rotY: 0.14 },
+    { x: -14.2, y: 1.55, z: 24.5, rotY: 0.42 },
+    { x: 9.8, y: -0.1, z: 34.2, rotY: -1.18 },
+  ];
+  const poleWireAnchors = [];
+  utilityPoles.forEach((p) => {
+    const pg = new THREE.Group();
+    const pole = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 11.2, 8), poleMat));
+    pole.position.y = 5.4;
+    pg.add(pole);
+    const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.14, 0.14), poleMat));
+    arm.position.set(0, 10.45, 0);
+    pg.add(arm);
+    const anchors = [];
+    for (const ox of [-0.95, 0, 0.95]) {
+      const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.14, 8), trimMat);
+      ins.position.set(ox, 10.58, 0);
+      pg.add(ins);
+      const wp = new THREE.Vector3(ox, 10.65, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.rotY).add(new THREE.Vector3(p.x, p.y, p.z));
+      anchors.push(wp);
+    }
+    pg.position.set(p.x, p.y, p.z);
+    pg.rotation.y = p.rotY;
+    exportRoot.add(pg);
+    poleWireAnchors.push(anchors);
+  });
+  for (let s = 0; s < poleWireAnchors.length - 1; s++) {
+    for (let w = 0; w < 3; w++) {
+      const a = poleWireAnchors[s][w];
+      const b = poleWireAnchors[s + 1][w];
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      mid.y -= 0.78;
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      exportRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(18)), wireMat));
+    }
+  }
+
   const fernSpots = [
     [-9.8, 1.6, -9.2, 1.15], [-9.9, 1.8, -5.0, 1.1], [-9.8, 2.0, 1.2, 1.0],
     [-9.9, 1.4, 14.5, 1.1], [9.5, -0.05, -2.2, 1.2], [9.6, -0.1, -7.8, 1.3],
@@ -3101,12 +3400,16 @@ export function buildHomeScene(scene) {
   });
 
   const shrubPositions = [
-    [-10.2, -8.5], [-10.2, -2.5], [9.8, -3.5], [9.9, -9.8],
-    [-4.5, -18.8], [1.5, -19.0], [5.8, -18.6],
+    [-10.2, -8.5, 0], [-10.2, -2.5, 0], [9.8, -3.5, 0], [9.9, -9.8, 0],
+    [-4.5, -18.8, 0], [1.5, -19.0, 0], [5.8, -18.6, 0],
+    // Lush forested hillside shrubs around front neighbor cabin, Victorian neighbor & right ravine
+    [-8.5, 38.5, 1.0], [-4.8, 39.2, 1.2], [2.4, 38.6, 1.0], [6.8, 39.0, 1.1],
+    [11.5, 36.2, 0.4], [-16.2, 26.5, 1.2], [-17.5, 18.0, 2.4], [14.5, 14.5, -0.9],
+    [15.2, 4.5, -1.0], [16.0, -4.5, -1.2],
   ];
-  shrubPositions.forEach(([sx, sz], i) => {
-    const sh = createShrub({ radius: 0.85, height: 0.95, leafMats: shrubLeafMats, seed: 80 + i });
-    sh.position.set(sx, 0, sz);
+  shrubPositions.forEach(([sx, sz, sy], i) => {
+    const sh = createShrub({ radius: 1.05 + (i % 3) * 0.25, height: 1.05 + (i % 2) * 0.35, leafMats: shrubLeafMats, seed: 80 + i });
+    sh.position.set(sx, sy, sz);
     exportRoot.add(sh);
   });
 
