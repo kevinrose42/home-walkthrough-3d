@@ -1,10 +1,19 @@
 import * as THREE from 'three';
 
+// Real-world orientation from North-up satellite view:
+//   +X = North (~2° true bearing — front entry deck & stepping-stone path)
+//   +Z = East  (~92° true bearing — front garage & driveway)
+//   -X = South (~182° true bearing — left shed alley & mountain road)
+//   -Z = West  (~272° true bearing — backyard deck & play lawn)
+// True solar azimuths below use standard compass degrees (0° = N, 90° = E, 180° = S, 270° = W)
+// for Northern California (~37°N latitude), where the sun arcs across the SOUTHERN sky.
+export const HOUSE_NORTH_BEARING_DEG = 2;
+
 export const TIME_PRESETS = {
   morning: {
     label: 'Morning',
-    sunElevation: 28,
-    sunAzimuth: 55,
+    sunElevation: 26,
+    sunAzimuth: 112, // East-Southeast (~9:00 AM): illuminates East-facing garage & driveway
     sunColor: 0xfff1dc,
     sunIntensity: 2.55,
     hemiSky: 0xb6d6f5,
@@ -20,7 +29,7 @@ export const TIME_PRESETS = {
   midday: {
     label: 'Midday',
     sunElevation: 52,
-    sunAzimuth: 145,
+    sunAzimuth: 172, // High South (~11:45 AM): sun arcs across Southern sky, shadows fall Northward
     sunColor: 0xfff8ed,
     sunIntensity: 3.0,
     hemiSky: 0xc2def7,
@@ -35,8 +44,8 @@ export const TIME_PRESETS = {
   },
   golden: {
     label: 'Golden Hour',
-    sunElevation: 13,
-    sunAzimuth: 242,
+    sunElevation: 14,
+    sunAzimuth: 254, // West-Southwest (~5:30 PM): golden sunset behind backyard redwoods
     sunColor: 0xffaa5c,
     sunIntensity: 2.45,
     hemiSky: 0x9b88b5,
@@ -51,8 +60,8 @@ export const TIME_PRESETS = {
   },
   dusk: {
     label: 'Evening',
-    sunElevation: 8,
-    sunAzimuth: 255,
+    sunElevation: 6,
+    sunAzimuth: 268, // Setting due West behind the backyard redwood grove
     sunColor: 0x9ab4e8,
     sunIntensity: 0.92,
     hemiSky: 0x5273b0,
@@ -72,25 +81,27 @@ export function createEnvironment(scene, renderer) {
   hemiLight.position.set(0, 40, 0);
   scene.add(hemiLight);
 
-  // Main Sun DirectionalLight with tight frustum around the house & yard for crisp shadows
+  // Main Sun DirectionalLight with tight frustum centered over the house, driveway & yard
   const sunLight = new THREE.DirectionalLight(0xfff8eb, 3.05);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 1024;
   sunLight.shadow.mapSize.height = 1024;
   sunLight.shadow.camera.near = 6;
-  sunLight.shadow.camera.far = 96;
-  const d = 24;
+  sunLight.shadow.camera.far = 105;
+  const d = 27;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
   sunLight.shadow.bias = -0.0005;
   sunLight.shadow.normalBias = 0.028;
+  sunLight.target.position.set(0, 0, 4);
   scene.add(sunLight);
+  scene.add(sunLight.target);
 
   // Forest canopy sky-bounce fill light
   const bounceLight = new THREE.DirectionalLight(0xaecff2, 0.42);
-  bounceLight.position.set(-22, 16, -18);
+  bounceLight.position.set(22, 16, 18);
   scene.add(bounceLight);
 
   // Procedural sky dome with clouds, forest horizon mist, and sun disc
@@ -213,15 +224,16 @@ export function createEnvironment(scene, renderer) {
     const p = TIME_PRESETS[key] || TIME_PRESETS.midday;
     currentPresetKey = key;
 
+    // Convert true compass azimuth (0°=N, 90°=E, 180°=S, 270°=W) into 3D world axes (+X=North, +Z=East)
     const elev = THREE.MathUtils.degToRad(p.sunElevation);
-    const azim = THREE.MathUtils.degToRad(p.sunAzimuth);
+    const relAzim = THREE.MathUtils.degToRad(p.sunAzimuth - HOUSE_NORTH_BEARING_DEG);
     const sunDir = new THREE.Vector3(
-      Math.cos(elev) * Math.sin(azim),
+      Math.cos(elev) * Math.cos(relAzim),
       Math.sin(elev),
-      Math.cos(elev) * Math.cos(azim)
+      Math.cos(elev) * Math.sin(relAzim)
     ).normalize();
 
-    sunLight.position.copy(sunDir).multiplyScalar(46);
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDir, 48);
     sunLight.color.setHex(p.sunColor);
     sunLight.intensity = p.sunIntensity;
 

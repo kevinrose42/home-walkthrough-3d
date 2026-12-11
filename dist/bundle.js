@@ -59694,11 +59694,20 @@ void main() {
 	  }
 	}
 
+	// Real-world orientation from North-up satellite view:
+	//   +X = North (~2° true bearing — front entry deck & stepping-stone path)
+	//   +Z = East  (~92° true bearing — front garage & driveway)
+	//   -X = South (~182° true bearing — left shed alley & mountain road)
+	//   -Z = West  (~272° true bearing — backyard deck & play lawn)
+	// True solar azimuths below use standard compass degrees (0° = N, 90° = E, 180° = S, 270° = W)
+	// for Northern California (~37°N latitude), where the sun arcs across the SOUTHERN sky.
+	const HOUSE_NORTH_BEARING_DEG = 2;
+
 	const TIME_PRESETS = {
 	  morning: {
 	    label: 'Morning',
-	    sunElevation: 28,
-	    sunAzimuth: 55,
+	    sunElevation: 26,
+	    sunAzimuth: 112, // East-Southeast (~9:00 AM): illuminates East-facing garage & driveway
 	    sunColor: 0xfff1dc,
 	    sunIntensity: 2.55,
 	    hemiSky: 0xb6d6f5,
@@ -59714,7 +59723,7 @@ void main() {
 	  midday: {
 	    label: 'Midday',
 	    sunElevation: 52,
-	    sunAzimuth: 145,
+	    sunAzimuth: 172, // High South (~11:45 AM): sun arcs across Southern sky, shadows fall Northward
 	    sunColor: 0xfff8ed,
 	    sunIntensity: 3.0,
 	    hemiSky: 0xc2def7,
@@ -59729,8 +59738,8 @@ void main() {
 	  },
 	  golden: {
 	    label: 'Golden Hour',
-	    sunElevation: 13,
-	    sunAzimuth: 242,
+	    sunElevation: 14,
+	    sunAzimuth: 254, // West-Southwest (~5:30 PM): golden sunset behind backyard redwoods
 	    sunColor: 0xffaa5c,
 	    sunIntensity: 2.45,
 	    hemiSky: 0x9b88b5,
@@ -59745,8 +59754,8 @@ void main() {
 	  },
 	  dusk: {
 	    label: 'Evening',
-	    sunElevation: 8,
-	    sunAzimuth: 255,
+	    sunElevation: 6,
+	    sunAzimuth: 268, // Setting due West behind the backyard redwood grove
 	    sunColor: 0x9ab4e8,
 	    sunIntensity: 0.92,
 	    hemiSky: 0x5273b0,
@@ -59766,25 +59775,27 @@ void main() {
 	  hemiLight.position.set(0, 40, 0);
 	  scene.add(hemiLight);
 
-	  // Main Sun DirectionalLight with tight frustum around the house & yard for crisp shadows
+	  // Main Sun DirectionalLight with tight frustum centered over the house, driveway & yard
 	  const sunLight = new DirectionalLight(0xfff8eb, 3.05);
 	  sunLight.castShadow = true;
 	  sunLight.shadow.mapSize.width = 1024;
 	  sunLight.shadow.mapSize.height = 1024;
 	  sunLight.shadow.camera.near = 6;
-	  sunLight.shadow.camera.far = 96;
-	  const d = 24;
+	  sunLight.shadow.camera.far = 105;
+	  const d = 27;
 	  sunLight.shadow.camera.left = -d;
 	  sunLight.shadow.camera.right = d;
 	  sunLight.shadow.camera.top = d;
 	  sunLight.shadow.camera.bottom = -d;
 	  sunLight.shadow.bias = -5e-4;
 	  sunLight.shadow.normalBias = 0.028;
+	  sunLight.target.position.set(0, 0, 4);
 	  scene.add(sunLight);
+	  scene.add(sunLight.target);
 
 	  // Forest canopy sky-bounce fill light
 	  const bounceLight = new DirectionalLight(0xaecff2, 0.42);
-	  bounceLight.position.set(-22, 16, -18);
+	  bounceLight.position.set(22, 16, 18);
 	  scene.add(bounceLight);
 
 	  // Procedural sky dome with clouds, forest horizon mist, and sun disc
@@ -59907,15 +59918,16 @@ void main() {
 	    const p = TIME_PRESETS[key] || TIME_PRESETS.midday;
 	    currentPresetKey = key;
 
+	    // Convert true compass azimuth (0°=N, 90°=E, 180°=S, 270°=W) into 3D world axes (+X=North, +Z=East)
 	    const elev = MathUtils.degToRad(p.sunElevation);
-	    const azim = MathUtils.degToRad(p.sunAzimuth);
+	    const relAzim = MathUtils.degToRad(p.sunAzimuth - HOUSE_NORTH_BEARING_DEG);
 	    const sunDir = new Vector3(
-	      Math.cos(elev) * Math.sin(azim),
+	      Math.cos(elev) * Math.cos(relAzim),
 	      Math.sin(elev),
-	      Math.cos(elev) * Math.cos(azim)
+	      Math.cos(elev) * Math.sin(relAzim)
 	    ).normalize();
 
-	    sunLight.position.copy(sunDir).multiplyScalar(46);
+	    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDir, 48);
 	    sunLight.color.setHex(p.sunColor);
 	    sunLight.intensity = p.sunIntensity;
 
@@ -60105,16 +60117,46 @@ void main() {
 	    ctx.lineWidth = 1.5;
 	    ctx.stroke();
 
-	    // Compass badge
-	    ctx.fillStyle = 'rgba(15, 20, 26, 0.72)';
+	    // True-North directional compass badge (+X right = True North, +Z down = East)
+	    const cx = s - 22;
+	    const cy = 22;
+	    ctx.fillStyle = 'rgba(15, 20, 26, 0.78)';
 	    ctx.beginPath();
-	    ctx.arc(s - 18, 18, 9, 0, Math.PI * 2);
+	    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
 	    ctx.fill();
-	    ctx.fillStyle = '#e7edf4';
-	    ctx.font = '700 9px system-ui, -apple-system, sans-serif';
+	    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+	    ctx.lineWidth = 1;
+	    ctx.stroke();
+
+	    // Red-tipped compass needle pointing right (+X = North, 2° CCW to true North)
+	    ctx.save();
+	    ctx.translate(cx, cy);
+	    ctx.rotate(-2 * (Math.PI / 180));
+	    // Red North arrowhead pointing right
+	    ctx.fillStyle = '#ef5b4f';
+	    ctx.beginPath();
+	    ctx.moveTo(9, 0);
+	    ctx.lineTo(1, -3.2);
+	    ctx.lineTo(2.4, 0);
+	    ctx.lineTo(1, 3.2);
+	    ctx.closePath();
+	    ctx.fill();
+	    // Subtle silver South tail pointing left
+	    ctx.fillStyle = 'rgba(220, 230, 240, 0.55)';
+	    ctx.beginPath();
+	    ctx.moveTo(-9, 0);
+	    ctx.lineTo(-1, -2.6);
+	    ctx.lineTo(-2.2, 0);
+	    ctx.lineTo(-1, 2.6);
+	    ctx.closePath();
+	    ctx.fill();
+	    ctx.restore();
+
+	    ctx.fillStyle = '#f4f6f8';
+	    ctx.font = '700 8px system-ui, -apple-system, sans-serif';
 	    ctx.textAlign = 'center';
 	    ctx.textBaseline = 'middle';
-	    ctx.fillText('N', s - 18, 18.5);
+	    ctx.fillText('N', cx + 4.5, cy - 7.5);
 
 	    ctx.restore();
 	  }
@@ -64545,18 +64587,22 @@ void main() {
 	  frontRoof.position.set(garCx, garH, wingZStart + wingLen / 2 - 0.1);
 	  frontWing.add(frontRoof);
 
-	  // Rectangular Skylight Dome on Roof + Stainless Chimney Flue + Vent Pipes
-	  const skylightFrame = addShadow(new Mesh(new BoxGeometry(1.08, 0.14, 1.4), trimMat));
-	  skylightFrame.position.set(garCx - 1.9, garH + 0.88, 6.4);
-	  skylightFrame.rotation.z = porchSlopeAngle;
-	  frontWing.add(skylightFrame);
-	  const skylightGlass = new Mesh(
-	    new BoxGeometry(0.94, 0.18, 1.26),
-	    new MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 })
-	  );
-	  skylightGlass.position.copy(skylightFrame.position).add(new Vector3(0, 0.04, 0));
-	  skylightGlass.rotation.copy(skylightFrame.rotation);
-	  frontWing.add(skylightGlass);
+	  // Twin Symmetrical Rectangular Skylight Domes straddling the front wing roof ridge (matching satellite view & interior porch skylight!)
+	  const skylightGlassMat = new MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 });
+	  const skylightSpecs = [
+	    { x: garCx - 1.9, y: garH + 0.88, z: 6.4, rz: porchSlopeAngle },
+	    { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
+	  ];
+	  for (const sk of skylightSpecs) {
+	    const skFrame = addShadow(new Mesh(new BoxGeometry(1.08, 0.14, 1.32), trimMat));
+	    skFrame.position.set(sk.x, sk.y, sk.z);
+	    skFrame.rotation.z = sk.rz;
+	    frontWing.add(skFrame);
+	    const skGlass = new Mesh(new BoxGeometry(0.94, 0.18, 1.18), skylightGlassMat);
+	    skGlass.position.set(sk.x, sk.y + 0.04, sk.z);
+	    skGlass.rotation.z = sk.rz;
+	    frontWing.add(skGlass);
+	  }
 
 	  const chimney = addShadow(new Mesh(new CylinderGeometry(0.13, 0.15, 1.08, 12), silverMetalMat));
 	  chimney.position.set(garCx + 0.65, garH + garRise + 0.34, 5.3);

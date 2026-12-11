@@ -2351,18 +2351,22 @@ export function buildHomeScene(scene) {
   frontRoof.position.set(garCx, garH, wingZStart + wingLen / 2 - 0.1);
   frontWing.add(frontRoof);
 
-  // Rectangular Skylight Dome on Roof + Stainless Chimney Flue + Vent Pipes
-  const skylightFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 1.4), trimMat));
-  skylightFrame.position.set(garCx - 1.9, garH + 0.88, 6.4);
-  skylightFrame.rotation.z = porchSlopeAngle;
-  frontWing.add(skylightFrame);
-  const skylightGlass = new THREE.Mesh(
-    new THREE.BoxGeometry(0.94, 0.18, 1.26),
-    new THREE.MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 })
-  );
-  skylightGlass.position.copy(skylightFrame.position).add(new THREE.Vector3(0, 0.04, 0));
-  skylightGlass.rotation.copy(skylightFrame.rotation);
-  frontWing.add(skylightGlass);
+  // Twin Symmetrical Rectangular Skylight Domes straddling the front wing roof ridge (matching satellite view & interior porch skylight!)
+  const skylightGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 });
+  const skylightSpecs = [
+    { x: garCx - 1.9, y: garH + 0.88, z: 6.4, rz: porchSlopeAngle },
+    { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
+  ];
+  for (const sk of skylightSpecs) {
+    const skFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 1.32), trimMat));
+    skFrame.position.set(sk.x, sk.y, sk.z);
+    skFrame.rotation.z = sk.rz;
+    frontWing.add(skFrame);
+    const skGlass = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.18, 1.18), skylightGlassMat);
+    skGlass.position.set(sk.x, sk.y + 0.04, sk.z);
+    skGlass.rotation.z = sk.rz;
+    frontWing.add(skGlass);
+  }
 
   const chimney = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.08, 12), silverMetalMat));
   chimney.position.set(garCx + 0.65, garH + garRise + 0.34, 5.3);

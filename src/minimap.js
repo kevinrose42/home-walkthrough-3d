@@ -155,16 +155,46 @@ export class Minimap {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Compass badge
-    ctx.fillStyle = 'rgba(15, 20, 26, 0.72)';
+    // True-North directional compass badge (+X right = True North, +Z down = East)
+    const cx = s - 22;
+    const cy = 22;
+    ctx.fillStyle = 'rgba(15, 20, 26, 0.78)';
     ctx.beginPath();
-    ctx.arc(s - 18, 18, 9, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#e7edf4';
-    ctx.font = '700 9px system-ui, -apple-system, sans-serif';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Red-tipped compass needle pointing right (+X = North, 2° CCW to true North)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-2 * (Math.PI / 180));
+    // Red North arrowhead pointing right
+    ctx.fillStyle = '#ef5b4f';
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(1, -3.2);
+    ctx.lineTo(2.4, 0);
+    ctx.lineTo(1, 3.2);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle silver South tail pointing left
+    ctx.fillStyle = 'rgba(220, 230, 240, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(-1, -2.6);
+    ctx.lineTo(-2.2, 0);
+    ctx.lineTo(-1, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#f4f6f8';
+    ctx.font = '700 8px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('N', s - 18, 18.5);
+    ctx.fillText('N', cx + 4.5, cy - 7.5);
 
     ctx.restore();
   }
