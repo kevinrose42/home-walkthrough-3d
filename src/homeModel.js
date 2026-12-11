@@ -40,6 +40,8 @@ import {
   createHerbsPlanterTexture,
   createGravelPBR,
   createHvacFrontTexture,
+  createClapboardTexture,
+  createBrickTexture,
 } from './textures.js';
 
 /**
@@ -898,9 +900,10 @@ export function buildHomeScene(scene) {
   // Verified in r_05_010s.jpg, 12s, and 291s (seen directly across the uphill road to the LEFT of the driveway & Tesla!)
   // =========================================================================
   const neighborHouse = new THREE.Group();
-  const nbBrownMat = new THREE.MeshStandardMaterial({ color: 0x6e473b, roughness: 0.86 });
+  const nbBrownMat = new THREE.MeshStandardMaterial({ map: createClapboardTexture('#6e473b', 4, 3), roughness: 0.86 });
   const nbFoundMat = new THREE.MeshStandardMaterial({ color: 0x563930, roughness: 0.92 });
   const nbCreamMat = new THREE.MeshStandardMaterial({ color: 0xe6e1cf, roughness: 0.72 });
+  const nbBrickMat = new THREE.MeshStandardMaterial({ map: createBrickTexture(2, 9), roughness: 0.88 });
   // Deep hillside brick/stone foundation extending into the sloped left bank under house AND porch!
   const nbFound = addShadow(new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.4, 10.6), nbFoundMat));
   nbFound.position.set(0, -1.2, -1.1);
@@ -917,7 +920,7 @@ export function buildHomeScene(scene) {
     ng.position.set(wx, 2.75, -4.03);
     neighborHouse.add(ng);
   }
-  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Under-Porch Piers & Vertical Spindle Balusters (r_05_010s.jpg!)
+  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Decorative Brackets, Under-Porch Piers & Vertical Spindle Balusters (r_05_010s.jpg!)
   const nbPorchFloor = addShadow(new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.22, 2.4), nbCreamMat));
   nbPorchFloor.position.set(0, 1.65, -5.1);
   neighborHouse.add(nbPorchFloor);
@@ -932,6 +935,13 @@ export function buildHomeScene(scene) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 2.6, 8), nbCreamMat);
     col.position.set(p, 2.95, -6.15);
     neighborHouse.add(col);
+    // Decorative Victorian angled corbel brackets at the top of each porch column (road_sheet_0.jpg 10s-12s!)
+    for (const side of [-1, 1]) {
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.06), nbCreamMat);
+      br.position.set(p + side * 0.18, 4.02, -6.15);
+      br.rotation.z = side * 0.62;
+      neighborHouse.add(br);
+    }
     // Grounded under-porch foundation piers reaching solidly into the hillside slope!
     const pier = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.0, 0.24), nbFoundMat));
     pier.position.set(p, -0.35, -6.05);
@@ -941,7 +951,7 @@ export function buildHomeScene(scene) {
     x1: -5.8, z1: -6.15, x2: 5.8, z2: -6.15,
     baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
   }));
-  // Upper gable roof + proper gable dormer with windows + tall reddish-brown brick chimney (r_05_010s.jpg, 291s!)
+  // Upper gable roof + proper gable dormer with windows + tall weathered red-brick chimney (r_05_010s.jpg, 291s!)
   const nbRoof = createGableRoof({
     span: 8.2, length: 11.6, rise: 2.5, eaveOverhang: 0.5, gableOverhang: 0.4,
     roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
@@ -971,12 +981,12 @@ export function buildHomeScene(scene) {
   nbDormerGroup.position.set(2.4, 5.75, -2.9);
   neighborHouse.add(nbDormerGroup);
 
-  const nbChimney = addShadow(new THREE.Mesh(
-    new THREE.BoxGeometry(1.05, 9.6, 0.95),
-    new THREE.MeshStandardMaterial({ color: 0x9b5748, roughness: 0.88 })
-  ));
+  const nbChimney = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.05, 9.6, 0.95), nbBrickMat));
   nbChimney.position.set(-2.4, 4.6, -4.1);
   neighborHouse.add(nbChimney);
+  const nbChimCap = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.14, 1.08), nbFoundMat);
+  nbChimCap.position.set(-2.4, 9.45, -4.1);
+  neighborHouse.add(nbChimCap);
   // Positioned across the uphill mountain road on the LEFT (-X) hillside facing +X toward your driveway & Tesla!
   neighborHouse.position.set(-23.2, 2.75, 21.0);
   neighborHouse.rotation.y = -Math.PI / 2 + 0.14;
@@ -2317,157 +2327,263 @@ export function buildHomeScene(scene) {
   // =========================================================================
   // 7. TWO-PART SCULPTED VEHICLES IN DRIVEWAY (Tesla Model 3 & Nissan Rogue)
   // =========================================================================
-  function createSculptedCar({ color, isSUV = false }) {
+  function createSculptedCar({ color, isSUV = false, plateText = '' }) {
     const car = new THREE.Group();
-    // Rich automotive lacquer without grazing-angle white Fresnel washout on flat side doors
+    // Rich automotive basecoat lacquer without grazing-angle white washout on vertical panels
     const paintMat = new THREE.MeshStandardMaterial({
       color,
-      roughness: 0.38,
-      metalness: 0.22,
-      envMapIntensity: 0.4,
+      roughness: 0.34,
+      metalness: 0.28,
+      envMapIntensity: 0.45,
     });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.88 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x6f7782, roughness: 0.34, metalness: 0.72 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.88 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x8b939e, roughness: 0.28, metalness: 0.78 });
+    const rimDarkMat = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.45, metalness: 0.6 });
     const carGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x151e29,
-      roughness: 0.14,
-      metalness: 0.15,
-      reflectivity: 0.85,
-      envMapIntensity: 0.65,
+      color: 0x131b26,
+      roughness: 0.12,
+      metalness: 0.18,
+      reflectivity: 0.88,
+      envMapIntensity: 0.72,
     });
-    const grilleMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.62 });
+    const grilleMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.68 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdce2ea, roughness: 0.22, metalness: 0.88 });
 
-    const wid = isSUV ? 1.82 : 1.84;
-    const wheelR = isSUV ? 0.36 : 0.33;
+    const wid = isSUV ? 1.82 : 1.85;
+    const wheelR = isSUV ? 0.365 : 0.335;
 
+    // Note: rotateY(+Math.PI/2) maps shape -X -> +Z (FRONT) and shape +X -> -Z (REAR)!
     const lowerProfile = new THREE.Shape();
     if (isSUV) {
-      lowerProfile.moveTo(-2.22, 0.36);
-      lowerProfile.lineTo(-2.14, 0.9);
-      lowerProfile.lineTo(-1.18, 1.04);
-      lowerProfile.lineTo(2.14, 1.06);
-      lowerProfile.lineTo(2.22, 0.92);
-      lowerProfile.lineTo(2.2, 0.36);
-      lowerProfile.closePath();
+      // Smooth aerodynamic Nissan Rogue crossover SUV lower body silhouette
+      lowerProfile.moveTo(-2.14, 0.34);
+      lowerProfile.quadraticCurveTo(-2.26, 0.56, -2.14, 0.84);  // curved front bumper & fascia
+      lowerProfile.quadraticCurveTo(-1.82, 0.98, -1.16, 1.04);  // sculpted hood
+      lowerProfile.lineTo(1.88, 1.06);                          // beltline to rear quarter
+      lowerProfile.quadraticCurveTo(2.16, 1.04, 2.22, 0.76);    // sculpted rear tailgate
+      lowerProfile.quadraticCurveTo(2.23, 0.44, 2.08, 0.36);    // curved rear bumper
+      lowerProfile.lineTo(-2.14, 0.34);
     } else {
-      lowerProfile.moveTo(-2.3, 0.28);
-      lowerProfile.lineTo(-2.2, 0.66);
-      lowerProfile.lineTo(-1.2, 0.88);
-      lowerProfile.lineTo(1.55, 0.96);
-      lowerProfile.lineTo(2.22, 0.9);
-      lowerProfile.lineTo(2.28, 0.32);
-      lowerProfile.closePath();
+      // Sleek curved Tesla Model 3 aerodynamic lower body silhouette (f_04_038s.jpg!)
+      lowerProfile.moveTo(-2.22, 0.24);
+      lowerProfile.quadraticCurveTo(-2.36, 0.42, -2.2, 0.62);   // low rounded Tesla nosecone
+      lowerProfile.quadraticCurveTo(-1.76, 0.8, -1.08, 0.88);   // long sleek sloping hood
+      lowerProfile.lineTo(1.52, 0.95);                          // clean beltline to rear haunch
+      lowerProfile.quadraticCurveTo(2.08, 0.95, 2.24, 0.82);    // ducktail trunk lip
+      lowerProfile.quadraticCurveTo(2.32, 0.54, 2.18, 0.28);    // curved rear bumper
+      lowerProfile.lineTo(-2.22, 0.24);
     }
 
     const lowerGeo = new THREE.ExtrudeGeometry(lowerProfile, {
-      depth: wid - 0.16,
+      depth: wid - 0.22,
+      curveSegments: 14,
       bevelEnabled: true,
-      bevelThickness: 0.08,
-      bevelSize: 0.07,
-      bevelSegments: 3,
+      bevelThickness: 0.11,
+      bevelSize: 0.08,
+      bevelSegments: 5,
     });
-    lowerGeo.translate(0, 0, -(wid - 0.16) / 2);
+    lowerGeo.translate(0, 0, -(wid - 0.22) / 2);
     lowerGeo.rotateY(Math.PI / 2);
     car.add(addShadow(new THREE.Mesh(lowerGeo, paintMat)));
 
-    // Dark lower rocker cladding & bumper diffuser along both sides
+    // Sculpted Greenhouse / Cabin with curved windshield & fastback roof arch
+    const cabinProfile = new THREE.Shape();
+    if (isSUV) {
+      cabinProfile.moveTo(-1.14, 1.0);
+      cabinProfile.quadraticCurveTo(-0.78, 1.38, -0.32, 1.56);  // raked SUV windshield
+      cabinProfile.lineTo(1.26, 1.58);                          // long crossover roofline
+      cabinProfile.quadraticCurveTo(1.74, 1.54, 1.98, 1.02);    // sloped rear hatch glass
+      cabinProfile.lineTo(-1.14, 1.0);
+    } else {
+      cabinProfile.moveTo(-1.12, 0.84);
+      cabinProfile.quadraticCurveTo(-0.56, 1.3, 0.06, 1.39);    // sleek curved Model 3 windshield
+      cabinProfile.quadraticCurveTo(0.66, 1.42, 1.62, 0.94);    // iconic panoramic fastback glass arch
+      cabinProfile.lineTo(1.62, 0.86);
+      cabinProfile.lineTo(-1.12, 0.84);
+    }
+    const cabGeo = new THREE.ExtrudeGeometry(cabinProfile, {
+      depth: wid - 0.44,
+      curveSegments: 14,
+      bevelEnabled: true,
+      bevelThickness: 0.09,
+      bevelSize: 0.055,
+      bevelSegments: 4,
+    });
+    cabGeo.translate(0, 0, -(wid - 0.44) / 2);
+    cabGeo.rotateY(Math.PI / 2);
+    car.add(addShadow(new THREE.Mesh(cabGeo, carGlassMat)));
+
+    // Painted curved roof cap & A/C-pillar side trim rails framing the glass greenhouse
+    if (isSUV) {
+      const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.42, 0.055, 1.62), paintMat);
+      roofPanel.position.set(0, 1.615, -0.44);
+      car.add(roofPanel);
+      // Rear black liftgate roof spoiler lip + rear wiper blade (f_04_038s.jpg!)
+      const spoiler = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.36, 0.07, 0.22), paintMat);
+      spoiler.position.set(0, 1.56, -1.82);
+      spoiler.rotation.x = 0.14;
+      car.add(spoiler);
+      const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.02), grilleMat);
+      wiper.position.set(0.12, 1.15, -2.01);
+      wiper.rotation.z = 0.08;
+      car.add(wiper);
+      // Silver roof rails
+      for (const rx of [-0.58, 0.58]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 1.66), chromeMat);
+        rail.position.set(rx, 1.665, -0.42);
+        car.add(rail);
+      }
+      // Chrome rear Nissan circular emblem + rear bumper diffuser/silver skid garnish + tow hitch (f_04_038s.jpg!)
+      const nBadge = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.015, 6, 16), chromeMat);
+      nBadge.position.set(0, 0.97, -2.255);
+      car.add(nBadge);
+      const nBar = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.025, 0.02), chromeMat);
+      nBar.position.set(0, 0.97, -2.26);
+      car.add(nBar);
+      const rearSkid = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.68, 0.15, 0.08), grilleMat);
+      rearSkid.position.set(0, 0.44, -2.285);
+      car.add(rearSkid);
+      const silverSkid = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.48, 0.055, 0.03), rimMat);
+      silverSkid.position.set(0, 0.41, -2.322);
+      car.add(silverSkid);
+      const hitch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.09), grilleMat);
+      hitch.position.set(0, 0.30, -2.29);
+      car.add(hitch);
+    } else {
+      // Tesla Model 3 curved painted A-to-C pillar roof arches hugging the panoramic glass silhouette
+      for (const rx of [-0.715, 0.715]) {
+        const archCurve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(rx, 0.90, 1.06),
+          new THREE.Vector3(rx, 1.91, -0.12),
+          new THREE.Vector3(rx, 0.98, -1.56)
+        );
+        car.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 18, 0.032, 6, false), paintMat));
+      }
+      // Silver Tesla "T" nose badge seated cleanly flush on top of the bevelled front hood
+      const tBadge = new THREE.Group();
+      const tTop = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.016, 0.022), chromeMat);
+      tTop.position.set(0, 0, -0.042);
+      tBadge.add(tTop);
+      const tStem = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.016, 0.095), chromeMat);
+      tStem.position.set(0, 0, 0.008);
+      tBadge.add(tStem);
+      tBadge.position.set(0, 0.742, 2.155);
+      tBadge.rotation.x = 0.38;
+      car.add(tBadge);
+    }
+
+    // Dark lower rocker cladding, wheel-arch brow trim & side door handles
     for (const sx of [-wid / 2 + 0.01, wid / 2 - 0.01]) {
-      const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 2.2), grilleMat);
-      rocker.position.set(sx, isSUV ? 0.34 : 0.27, 0);
+      const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 2.18), grilleMat);
+      rocker.position.set(sx, isSUV ? 0.34 : 0.25, 0);
       car.add(rocker);
-      for (const hz of [-0.55, 0.35]) {
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.16), isSUV ? silverMetalMat : grilleMat);
-        handle.position.set(sx + (sx > 0 ? 0.025 : -0.025), isSUV ? 0.92 : 0.8, hz);
+      for (const hz of [-0.52, 0.32]) {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.032, 0.16), isSUV ? chromeMat : grilleMat);
+        handle.position.set(sx + (sx > 0 ? 0.025 : -0.025), isSUV ? 0.94 : 0.8, hz);
         car.add(handle);
       }
     }
 
-    const cabinProfile = new THREE.Shape();
-    if (isSUV) {
-      cabinProfile.moveTo(-1.12, 1.0);
-      cabinProfile.lineTo(-0.52, 1.56);
-      cabinProfile.lineTo(1.32, 1.58);
-      cabinProfile.lineTo(1.98, 1.42);
-      cabinProfile.lineTo(2.06, 1.0);
-      cabinProfile.closePath();
-    } else {
-      cabinProfile.moveTo(-1.08, 0.85);
-      cabinProfile.lineTo(-0.3, 1.38);
-      cabinProfile.lineTo(0.46, 1.4);
-      cabinProfile.lineTo(1.54, 0.94);
-      cabinProfile.lineTo(1.54, 0.85);
-      cabinProfile.closePath();
-    }
-    const cabGeo = new THREE.ExtrudeGeometry(cabinProfile, {
-      depth: wid - 0.36,
-      bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.05,
-      bevelSegments: 2,
-    });
-    cabGeo.translate(0, 0, -(wid - 0.36) / 2);
-    cabGeo.rotateY(Math.PI / 2);
-    car.add(addShadow(new THREE.Mesh(cabGeo, carGlassMat)));
-
-    if (isSUV) {
-      const roofPanel = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.38, 0.05, 1.88), paintMat);
-      roofPanel.position.set(0, 1.62, -0.4);
-      car.add(roofPanel);
-      for (const rx of [-0.62, 0.62]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 1.75), silverMetalMat);
-        rail.position.set(rx, 1.67, -0.4);
-        car.add(rail);
-      }
-    }
-
-    const frontGrille = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.56, 0.16, 0.06), grilleMat);
-    frontGrille.position.set(0, isSUV ? 0.64 : 0.44, 2.26);
+    // Sleek lower front air intake grille (positioned cleanly outside ExtrudeGeometry bevelSize=0.08)
+    const frontGrille = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.56, isSUV ? 0.18 : 0.115, 0.09), grilleMat);
+    frontGrille.position.set(0, isSUV ? 0.62 : 0.34, isSUV ? 2.29 : 2.345);
     car.add(frontGrille);
 
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.04), trimMat);
-    plate.position.set(0, isSUV ? 0.72 : 0.66, -2.28);
+    // Crisp California License Plate (e.g. "7MMA279" on the Nissan Rogue from f_04_038s.jpg!)
+    let plateMat = trimMat;
+    if (plateText) {
+      const pc = document.createElement('canvas');
+      pc.width = 192; pc.height = 96;
+      const pctx = pc.getContext('2d');
+      pctx.fillStyle = '#f4f6f9';
+      pctx.fillRect(0, 0, 192, 96);
+      pctx.strokeStyle = '#8b95a5';
+      pctx.lineWidth = 5;
+      pctx.strokeRect(2.5, 2.5, 187, 91);
+      pctx.fillStyle = '#b42a2a';
+      pctx.font = 'italic 700 20px Georgia, serif';
+      pctx.textAlign = 'center';
+      pctx.fillText('California', 96, 26);
+      pctx.fillStyle = '#182850';
+      pctx.font = '700 36px ui-monospace, monospace';
+      pctx.fillText(plateText, 96, 70);
+      const pTex = new THREE.CanvasTexture(pc);
+      pTex.colorSpace = THREE.SRGBColorSpace;
+      plateMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.45 });
+    }
+    const plateZ = isSUV ? -2.318 : -2.35;
+    const plateY = isSUV ? 0.72 : 0.61;
+    const plateBezel = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, 0.022), grilleMat);
+    plateBezel.position.set(0, plateY, plateZ + 0.008);
+    car.add(plateBezel);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.165, 0.026), plateMat);
+    plate.position.set(0, plateY, plateZ);
+    if (plateText) plate.rotation.y = Math.PI; // face -Z rear cleanly left-to-right!
     car.add(plate);
 
-    for (const sx of [-wid / 2 - 0.07, wid / 2 + 0.07]) {
-      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.085, 0.11), paintMat);
-      mirror.position.set(sx, isSUV ? 1.08 : 0.94, 0.45);
+    // Sculpted side mirrors
+    for (const sx of [-wid / 2 - 0.08, wid / 2 + 0.08]) {
+      const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), paintMat);
+      mirror.scale.set(1.25, 0.68, 0.9);
+      mirror.position.set(sx, isSUV ? 1.08 : 0.94, 0.48);
       car.add(mirror);
     }
 
+    // 4 Realistic Wheels with dark wheel-well recesses & 5-spoke / aero alloy rims
     for (const wx of [-wid / 2 + 0.04, wid / 2 - 0.04]) {
       for (const wz of [-1.36, 1.36]) {
-        const tire = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.23, 18), tireMat));
+        const well = new THREE.Mesh(new THREE.CylinderGeometry(wheelR + 0.055, wheelR + 0.055, 0.18, 16), grilleMat);
+        well.rotation.z = Math.PI / 2;
+        well.position.set(wx * 0.93, wheelR + 0.02, wz);
+        car.add(well);
+        const tire = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.23, 20), tireMat));
         tire.rotation.z = Math.PI / 2;
         tire.position.set(wx, wheelR, wz);
         car.add(tire);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.64, wheelR * 0.64, 0.25, 14), rimMat);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.66, wheelR * 0.66, 0.245, 16), isSUV ? rimMat : rimDarkMat);
         rim.rotation.z = Math.PI / 2;
         rim.position.set(wx, wheelR, wz);
         car.add(rim);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.24, wheelR * 0.24, 0.258, 10), chromeMat);
+        hub.rotation.z = Math.PI / 2;
+        hub.position.set(wx, wheelR, wz);
+        car.add(hub);
       }
     }
 
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdce8ff, emissiveIntensity: 0.4 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xb81a24, emissive: 0x8c1018, emissiveIntensity: 0.35 });
-    for (const lx of [-wid * 0.34, wid * 0.34]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.08), headMat);
-      hl.position.set(lx, isSUV ? 0.82 : 0.66, 2.24);
-      car.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 0.08), tailMat);
-      tl.position.set(lx, isSUV ? 0.92 : 0.82, -2.24);
+    // Swept sculpted LED Headlights (with dark housing surround) & Wrap-Around Crimson Taillights
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, emissive: 0xdce8ff, emissiveIntensity: 0.45, roughness: 0.16 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0xb81a24, emissive: 0x8c1018, emissiveIntensity: 0.45, roughness: 0.22 });
+    for (const side of [-1, 1]) {
+      const lx = side * wid * 0.34;
+      const hlWrap = new THREE.Group();
+      const hlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.45, isSUV ? 0.13 : 0.11, 0.22), grilleMat);
+      hlWrap.add(hlHousing);
+      const hlLens = new THREE.Mesh(new THREE.BoxGeometry(0.41, isSUV ? 0.095 : 0.075, 0.235), headMat);
+      hlLens.position.z = 0.008;
+      hlWrap.add(hlLens);
+      hlWrap.position.set(lx, isSUV ? 0.82 : 0.65, isSUV ? 2.22 : 2.21);
+      hlWrap.rotation.x = isSUV ? -0.1 : -0.3;
+      hlWrap.rotation.y = side * -0.26;
+      hlWrap.rotation.z = side * 0.09;
+      car.add(hlWrap);
+
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, isSUV ? 0.14 : 0.1, 0.14), tailMat);
+      tl.position.set(lx, isSUV ? 0.94 : 0.84, isSUV ? -2.21 : -2.27);
+      tl.rotation.y = side * 0.18;
       car.add(tl);
     }
     return car;
   }
 
-  const tesla = createSculptedCar({ color: 0x8a1a24, isSUV: false });
+  const tesla = createSculptedCar({ color: 0x881a24, isSUV: false });
   tesla.position.set(0.7, 0.01, 16.8);
   tesla.rotation.y = 0.08;
   exportRoot.add(tesla);
   addContactShadow(0.7, 0.025, 16.8, 2.35, 5.1);
   addCollider(-0.35, 1.75, 14.4, 19.2, 2.0);
 
-  const nissan = createSculptedCar({ color: 0x2f343c, isSUV: true });
+  const nissan = createSculptedCar({ color: 0x30353d, isSUV: true, plateText: '7MMA279' });
   nissan.position.set(-2.75, 0.01, 16.85);
   nissan.rotation.y = Math.PI - 0.03;
   exportRoot.add(nissan);
@@ -2544,8 +2660,12 @@ export function buildHomeScene(scene) {
   const bootMat = new THREE.MeshStandardMaterial({ color: 0x22242a, roughness: 0.55 });
   const dragonGreen = new THREE.MeshStandardMaterial({ color: 0x458b42, roughness: 0.52 });
 
-  // 1) Tall (~2.45m) Inflatable Santa standing at far front-right driveway edge (x=6.28, z=25.55)
+  // 1) Tall (~2.45m) Inflatable Santa with cheerful bearded face, gold belt buckle & hugged teddy bear (road_sheet_0.jpg 22s-24s!)
   const santa = new THREE.Group();
+  const goldBuckleMat = new THREE.MeshStandardMaterial({ color: 0xe2b644, roughness: 0.35, metalness: 0.65 });
+  const cheekMat = new THREE.MeshStandardMaterial({ color: 0xe68c82, roughness: 0.68 });
+  const teddyMat = new THREE.MeshStandardMaterial({ color: 0xb68452, roughness: 0.8 });
+  const teddySnoutMat = new THREE.MeshStandardMaterial({ color: 0xe2c098, roughness: 0.8 });
   for (const bx of [-0.26, 0.26]) {
     const boot = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), bootMat));
     boot.scale.set(1.0, 0.72, 1.45);
@@ -2561,17 +2681,51 @@ export function buildHomeScene(scene) {
   const sBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.49, 0.15, 16), bootMat);
   sBelt.position.y = 1.08;
   santa.add(sBelt);
+  const sBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.16, 0.06), goldBuckleMat);
+  sBuckle.position.set(0, 1.08, 0.47);
+  santa.add(sBuckle);
   const sUpper = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.49, 16, 12), santaRed));
   sUpper.scale.set(1.0, 0.95, 0.96);
   sUpper.position.y = 1.4;
   santa.add(sUpper);
-  const sHead = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), new THREE.MeshStandardMaterial({ color: 0xf2c8a8, roughness: 0.65 })));
+  // White front coat trim strip + red sleeved arms with white cuffs hugging the teddy bear
+  const sCoatTrim = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.65, 0.06), santaWhite);
+  sCoatTrim.position.set(0, 1.38, 0.44);
+  santa.add(sCoatTrim);
+  for (const side of [-1, 1]) {
+    const arm = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.56, 10), santaRed));
+    arm.position.set(side * 0.4, 1.44, 0.24);
+    arm.rotation.z = side * 0.58;
+    arm.rotation.x = 0.72;
+    santa.add(arm);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 6, 12), santaWhite);
+    cuff.position.set(side * 0.26, 1.42, 0.44);
+    cuff.rotation.y = side * 0.6;
+    santa.add(cuff);
+  }
+  const sHead = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), new THREE.MeshStandardMaterial({ color: 0xf4cab0, roughness: 0.65 })));
   sHead.position.y = 1.96;
   santa.add(sHead);
-  const sBeard = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 10), santaWhite);
-  sBeard.scale.set(1.0, 1.2, 0.78);
-  sBeard.position.set(0, 1.82, 0.18);
+  const sBeard = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), santaWhite);
+  sBeard.scale.set(1.02, 1.15, 0.74);
+  sBeard.position.set(0, 1.78, 0.18);
   santa.add(sBeard);
+  // Mustache, nose, eyes & rosy cheeks
+  for (const side of [-1, 1]) {
+    const stache = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), santaWhite);
+    stache.scale.set(1.35, 0.65, 0.75);
+    stache.position.set(side * 0.085, 1.88, 0.28);
+    santa.add(stache);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), bootMat);
+    eye.position.set(side * 0.095, 2.0, 0.27);
+    santa.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), cheekMat);
+    cheek.position.set(side * 0.145, 1.94, 0.24);
+    santa.add(cheek);
+  }
+  const sNose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), cheekMat);
+  sNose.position.set(0, 1.94, 0.31);
+  santa.add(sNose);
   const sHatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.075, 8, 16), santaWhite);
   sHatTrim.rotation.x = Math.PI / 2;
   sHatTrim.position.y = 2.16;
@@ -2583,10 +2737,27 @@ export function buildHomeScene(scene) {
   const sPom = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), santaWhite);
   sPom.position.set(0, 2.66, -0.18);
   santa.add(sPom);
-  // Teddy bear gift held in Santa's arms
-  const teddy = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb48454, roughness: 0.78 }));
-  teddy.position.set(0, 1.44, 0.48);
-  santa.add(teddy);
+  // Cute detailed brown teddy bear hugged in Santa's arms (road_sheet_0.jpg 22s-24s!)
+  const teddyGroup = new THREE.Group();
+  const tdBody = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), teddyMat);
+  tdBody.scale.set(1.0, 1.15, 0.85);
+  teddyGroup.add(tdBody);
+  const tdHead = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), teddyMat);
+  tdHead.position.y = 0.21;
+  teddyGroup.add(tdHead);
+  const tdSnout = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), teddySnoutMat);
+  tdSnout.position.set(0, 0.19, 0.11);
+  teddyGroup.add(tdSnout);
+  for (const side of [-1, 1]) {
+    const tEar = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), teddyMat);
+    tEar.position.set(side * 0.095, 0.31, 0);
+    teddyGroup.add(tEar);
+    const tEye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), bootMat);
+    tEye.position.set(side * 0.045, 0.23, 0.11);
+    teddyGroup.add(tEye);
+  }
+  teddyGroup.position.set(0, 1.38, 0.49);
+  santa.add(teddyGroup);
 
   santa.position.set(6.28, 0, 25.55);
   santa.rotation.y = -Math.PI / 2 - 0.28;
@@ -2594,12 +2765,17 @@ export function buildHomeScene(scene) {
   addContactShadow(6.28, 0.025, 25.55, 1.3, 1.3);
   addCollider(5.68, 6.88, 24.95, 26.15, 2.8);
 
-  // 2) Green Inflatable Dinosaur/Dragon with Santa Hat right beside Santa at end of firewood logs (d_22_285s.jpg!)
+  // 2) Cute Green Inflatable T-Rex with Lime Belly, Big Eyes, Santa Hat & Yellow Gift Box (road_sheet_0.jpg 24s!)
   const dragon = new THREE.Group();
+  const drBellyMat = new THREE.MeshStandardMaterial({ color: 0x9ac86a, roughness: 0.56 });
   const drBody = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), dragonGreen));
   drBody.scale.set(0.92, 1.18, 1.15);
   drBody.position.y = 0.52;
   dragon.add(drBody);
+  const drBelly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), drBellyMat);
+  drBelly.scale.set(0.88, 1.12, 0.72);
+  drBelly.position.set(0, 0.52, 0.28);
+  dragon.add(drBelly);
   const drNeck = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.62, 10), dragonGreen));
   drNeck.position.set(0, 1.06, 0.15);
   drNeck.rotation.x = 0.18;
@@ -2608,14 +2784,40 @@ export function buildHomeScene(scene) {
   drHead.scale.set(0.9, 0.85, 1.35);
   drHead.position.set(0, 1.36, 0.34);
   dragon.add(drHead);
+  for (const side of [-1, 1]) {
+    const drEyeW = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), santaWhite);
+    drEyeW.position.set(side * 0.15, 1.44, 0.44);
+    dragon.add(drEyeW);
+    const drPupil = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), bootMat);
+    drPupil.position.set(side * 0.17, 1.44, 0.48);
+    dragon.add(drPupil);
+    const drArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.28, 8), dragonGreen);
+    drArm.position.set(side * 0.26, 0.86, 0.34);
+    drArm.rotation.x = 0.85;
+    dragon.add(drArm);
+  }
+  const drHatTrim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.045, 6, 12), santaWhite);
+  drHatTrim.rotation.x = Math.PI / 2 - 0.25;
+  drHatTrim.position.set(0, 1.51, 0.28);
+  dragon.add(drHatTrim);
   const drHat = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 10), santaRed);
-  drHat.position.set(0, 1.62, 0.22);
+  drHat.position.set(0, 1.68, 0.2);
   drHat.rotation.x = -0.35;
   dragon.add(drHat);
+  const drPom = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), santaWhite);
+  drPom.position.set(0, 1.82, 0.12);
+  dragon.add(drPom);
   const drTail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 10), dragonGreen);
   drTail.rotation.x = -Math.PI / 2 - 0.22;
   drTail.position.set(0, 0.26, -0.58);
   dragon.add(drTail);
+  // Little wrapped yellow gift box with red ribbon at the green T-Rex's feet (road_sheet_0.jpg 24s!)
+  const drGift = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.26), new THREE.MeshStandardMaterial({ color: 0xe6c84e, roughness: 0.6 })));
+  drGift.position.set(0, 0.12, 0.56);
+  dragon.add(drGift);
+  const drRib = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.25, 0.05), santaRed);
+  drRib.position.set(0, 0.12, 0.56);
+  dragon.add(drRib);
   dragon.position.set(7.42, 0, 25.38);
   dragon.rotation.y = -Math.PI / 2 - 0.12;
   exportRoot.add(dragon);
@@ -2626,8 +2828,10 @@ export function buildHomeScene(scene) {
   drSpiralTree.position.set(7.12, 0.02, 24.88);
   exportRoot.add(drSpiralTree);
 
-  // 3) Inflatable Snowman & Baby Snowman right beside Santa & HERBS planter (fe_30_280s.jpg, d_22_285s.jpg!)
-  function createSnowman(scale = 1.0) {
+  // 3) Cheerful 3-Piece Inflatable Snowmen Family with Carrot Noses, Coal Eyes & Twig Arms (road_sheet_0.jpg 22s!)
+  const carrotMat = new THREE.MeshStandardMaterial({ color: 0xe27228, roughness: 0.55 });
+  const greenScarfMat = new THREE.MeshStandardMaterial({ color: 0x3b8a48, roughness: 0.6 });
+  function createSnowman(scale = 1.0, scarfMat = santaRed, hatType = 'top') {
     const sm = new THREE.Group();
     const b1 = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.36 * scale, 12, 10), santaWhite));
     b1.position.y = 0.32 * scale;
@@ -2638,27 +2842,58 @@ export function buildHomeScene(scene) {
     const b3 = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.19 * scale, 12, 10), santaWhite));
     b3.position.y = 1.12 * scale;
     sm.add(b3);
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.19 * scale, 0.045 * scale, 8, 14), santaRed);
+    // Carrot nose, coal eyes & chest buttons
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.032 * scale, 0.16 * scale, 8), carrotMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 1.12 * scale, 0.24 * scale);
+    sm.add(nose);
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022 * scale, 6, 6), bootMat);
+      eye.position.set(side * 0.068 * scale, 1.17 * scale, 0.175 * scale);
+      sm.add(eye);
+      const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * scale, 0.016 * scale, 0.38 * scale, 6), woodPostMat);
+      twig.position.set(side * 0.32 * scale, 0.86 * scale, 0.04 * scale);
+      twig.rotation.z = side * -1.05;
+      sm.add(twig);
+    }
+    for (const by of [0.7, 0.82]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.025 * scale, 6, 6), bootMat);
+      btn.position.set(0, by * scale, 0.255 * scale);
+      sm.add(btn);
+    }
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.19 * scale, 0.045 * scale, 8, 14), scarfMat);
     scarf.rotation.x = Math.PI / 2;
     scarf.position.y = 0.96 * scale;
     sm.add(scarf);
-    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.22 * scale, 0.03 * scale, 12), bootMat);
-    hatBrim.position.y = 1.28 * scale;
-    sm.add(hatBrim);
-    const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.15 * scale, 0.24 * scale, 12), bootMat);
-    hatTop.position.y = 1.4 * scale;
-    sm.add(hatTop);
+    if (hatType === 'top') {
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.22 * scale, 0.03 * scale, 12), bootMat);
+      hatBrim.position.y = 1.28 * scale;
+      sm.add(hatBrim);
+      const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.15 * scale, 0.24 * scale, 12), bootMat);
+      hatTop.position.y = 1.4 * scale;
+      sm.add(hatTop);
+    } else {
+      const beanie = new THREE.Mesh(new THREE.ConeGeometry(0.17 * scale, 0.28 * scale, 10), scarfMat);
+      beanie.position.set(0, 1.38 * scale, -0.02 * scale);
+      beanie.rotation.x = -0.2;
+      sm.add(beanie);
+    }
     return sm;
   }
-  const bigSnowman = createSnowman(1.0);
-  bigSnowman.position.set(4.58, 0, 25.75);
-  bigSnowman.rotation.y = -Math.PI / 2 - 0.25;
+  const bigSnowman = createSnowman(1.0, santaRed, 'top');
+  bigSnowman.position.set(4.65, 0, 25.68);
+  bigSnowman.rotation.y = -Math.PI / 2 - 0.22;
   exportRoot.add(bigSnowman);
-  addContactShadow(4.58, 0.025, 25.75, 0.85, 0.85);
+  addContactShadow(4.65, 0.025, 25.68, 0.85, 0.85);
 
-  const miniSnowman = createSnowman(0.58);
-  miniSnowman.position.set(3.92, 0, 25.92);
-  miniSnowman.rotation.y = -Math.PI / 2 - 0.25;
+  const greenSnowkid = createSnowman(0.72, greenScarfMat, 'beanie');
+  greenSnowkid.position.set(5.32, 0, 25.42);
+  greenSnowkid.rotation.y = -Math.PI / 2 - 0.15;
+  exportRoot.add(greenSnowkid);
+
+  const miniSnowman = createSnowman(0.58, santaRed, 'top');
+  miniSnowman.position.set(3.98, 0, 25.92);
+  miniSnowman.rotation.y = -Math.PI / 2 - 0.3;
   exportRoot.add(miniSnowman);
 
   // Soft warm glow on the inflatable holiday display & trailer in Evening mode
@@ -3458,32 +3693,39 @@ export function buildHomeScene(scene) {
       }
     }
 
-    const startY = height * 0.36;
-    const tiers = 7;
+    // Lush 11-tier overlapping drooping California Coast Redwood bough whorls (f_04_038s.jpg!)
+    const startY = height * 0.27;
+    const tiers = 11;
     for (let i = 0; i < tiers; i++) {
       const t = i / (tiers - 1);
-      const y = startY + t * (height * 0.62);
-      const boughSpan = (5.2 + rand() * 1.6) * (1.06 - t * 0.68);
+      const y = startY + t * (height * 0.69);
+      const boughSpan = (6.8 + rand() * 1.8) * (1.14 - t * 0.72);
       const frondGeo = new THREE.PlaneGeometry(boughSpan, boughSpan);
+      const baseAz = rand() * Math.PI * 2;
 
-      const card1 = new THREE.Mesh(frondGeo, redwoodFrondMat);
-      card1.rotation.x = -Math.PI / 2 + (rand() - 0.5) * 0.32;
-      card1.rotation.z = rand() * Math.PI * 2;
-      card1.position.set((rand() - 0.5) * 0.45, y, (rand() - 0.5) * 0.45);
-      g.add(card1);
+      // 3 organically drooping radial frond cards staggered around the trunk for soft needle silhouettes from every angle
+      for (let k = 0; k < 3; k++) {
+        const az = baseAz + k * ((Math.PI * 2) / 3) + (rand() - 0.5) * 0.35;
+        const droop = 0.22 + rand() * 0.28 + (k === 2 ? 0.16 : 0);
+        const pivot = new THREE.Group();
+        pivot.position.set((rand() - 0.5) * 0.45, y - k * 0.34, (rand() - 0.5) * 0.45);
+        pivot.rotation.y = az;
 
-      const card2 = new THREE.Mesh(frondGeo, redwoodFrondMat);
-      card2.rotation.x = -Math.PI / 2 + (rand() > 0.5 ? 0.68 : -0.68);
-      card2.rotation.y = rand() * Math.PI;
-      card2.rotation.z = rand() * Math.PI * 2;
-      card2.position.set((rand() - 0.5) * 0.4, y - 0.4, (rand() - 0.5) * 0.4);
-      g.add(card2);
+        const card = new THREE.Mesh(frondGeo, redwoodFrondMat);
+        card.rotation.x = -Math.PI / 2 + droop;
+        card.rotation.z = rand() * Math.PI * 2;
+        pivot.add(card);
+        g.add(pivot);
+      }
     }
 
-    const topCard = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.8), redwoodFrondMat);
-    topCard.position.y = height * 0.96;
-    topCard.rotation.y = rand() * Math.PI;
-    g.add(topCard);
+    // Tapered crossed conifer crown spire at top of redwood
+    for (let c = 0; c < 2; c++) {
+      const topCard = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.4), redwoodFrondMat);
+      topCard.position.y = height * 0.96;
+      topCard.rotation.y = c * (Math.PI / 2) + rand() * 0.5;
+      g.add(topCard);
+    }
 
     return g;
   }

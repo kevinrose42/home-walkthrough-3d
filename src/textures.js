@@ -379,58 +379,58 @@ export function createRedwoodFrondTexture() {
   const rng = seededRandom(2201);
   ctx.clearRect(0, 0, 512, 512);
 
-  // Central woody branchlet stem + radiating sprays of flat redwood needles
+  // Central woody branchlet stem + radiating lush feathery sprays of flat redwood needles
   function drawSpray(cx, cy, angle, len, depth) {
     const ex = cx + Math.cos(angle) * len;
     const ey = cy + Math.sin(angle) * len;
 
-    // Twig
-    ctx.strokeStyle = depth === 0 ? '#4d3a2c' : '#3d4c2a';
-    ctx.lineWidth = depth === 0 ? 7 : 3.5;
+    ctx.strokeStyle = depth === 0 ? '#4a3728' : '#354826';
+    ctx.lineWidth = depth === 0 ? 7.5 : 3.6;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(ex, ey);
     ctx.stroke();
 
-    // Dense paired flat redwood needles along the twig
-    const steps = Math.floor(len / 5.5);
-    const greens = ['#284624', '#33582c', '#3d6634', '#233d1f', '#4b753b', '#2f5029'];
+    const steps = Math.floor(len / 4.6);
+    const innerGreens = ['#1e381b', '#264422', '#2d4f27', '#355c2e'];
+    const tipGreens = ['#436d35', '#527c3d', '#5f8743', '#3a6230'];
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       const px = cx + (ex - cx) * t;
       const py = cy + (ey - cy) * t;
-      const nLen = (1 - t * 0.45) * (depth === 0 ? 28 : 20) * (0.75 + rng() * 0.45);
+      const nLen = (1 - t * 0.42) * (depth === 0 ? 32 : 22) * (0.78 + rng() * 0.45);
+      const pal = t > 0.55 ? tipGreens : innerGreens;
       for (const side of [-1, 1]) {
-        const na = angle + side * (0.68 + (rng() - 0.5) * 0.25);
-        ctx.strokeStyle = greens[Math.floor(rng() * greens.length)];
-        ctx.lineWidth = 3.2 + rng() * 1.6;
+        const na = angle + side * (0.64 + (rng() - 0.5) * 0.28);
+        ctx.strokeStyle = pal[Math.floor(rng() * pal.length)];
+        ctx.lineWidth = 3.6 + rng() * 1.8;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.lineTo(px + Math.cos(na) * nLen, py + Math.sin(na) * nLen);
         ctx.stroke();
       }
-      // Sub-branchlets
-      if (depth === 0 && i % 4 === 0 && t > 0.15 && t < 0.88) {
+      if (depth === 0 && i % 3 === 0 && t > 0.14 && t < 0.88) {
         for (const side of [-1, 1]) {
-          drawSpray(px, py, angle + side * (0.52 + rng() * 0.25), len * (0.48 - t * 0.22), 1);
+          drawSpray(px, py, angle + side * (0.5 + rng() * 0.26), len * (0.52 - t * 0.24), 1);
         }
       }
     }
   }
 
-  // Build lush overlapping fan of sprays centered at (256, 256)
-  for (let i = 0; i < 9; i++) {
-    const ang = (i / 9) * Math.PI * 2 + (rng() - 0.5) * 0.25;
-    drawSpray(256, 256, ang, 175 + rng() * 55, 0);
+  // Lush 12-way overlapping redwood bough sprays centered at (256, 256)
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+    drawSpray(256, 256, ang, 185 + rng() * 52, 0);
   }
-  // Extra dense center needles so branch joins look full
-  for (let i = 0; i < 65; i++) {
+  // Full organic needle body around inner bough so canopies read lush rather than bare
+  for (let i = 0; i < 110; i++) {
     const a = rng() * Math.PI * 2;
-    const d = rng() * 95;
-    ctx.fillStyle = i % 3 === 0 ? '#3f6934' : i % 2 === 0 ? '#2b4a26' : '#33582c';
+    const d = rng() * 135;
+    const sunlit = d > 75 && rng() > 0.45;
+    ctx.fillStyle = sunlit ? '#4f7a3b' : i % 3 === 0 ? '#375f2f' : i % 2 === 0 ? '#244020' : '#2d4f28';
     ctx.beginPath();
-    ctx.ellipse(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 16, 6, a, 0, Math.PI * 2);
+    ctx.ellipse(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 19, 7, a + (rng() - 0.5) * 0.4, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -933,50 +933,153 @@ export function createPowerwallTexture() {
 }
 
 /**
- * 360-degree distant misty redwood mountain ridge backdrop texture (eliminates empty horizon void!).
+ * 360-degree distant misty Santa Cruz redwood mountain ridge backdrop (organic layered canopy, zero sawtooth spikes!).
  */
 export function createMountainRidgeTexture() {
   const c = makeCanvas(1024, 256);
   const ctx = c.getContext('2d');
-  const rng = seededRandom(4201);
+  const rng = seededRandom(4207);
   ctx.clearRect(0, 0, 1024, 256);
 
-  // Far misty mountain silhouette layer
-  ctx.fillStyle = '#536c5b';
+  // Layer 1: Soft hazy far blue-green mountain ridge
+  const farGrad = ctx.createLinearGradient(0, 56, 0, 210);
+  farGrad.addColorStop(0, '#78969e');
+  farGrad.addColorStop(1, '#58746d');
+  ctx.fillStyle = farGrad;
   ctx.beginPath();
   ctx.moveTo(0, 256);
-  for (let x = 0; x <= 1024; x += 8) {
+  for (let x = 0; x <= 1024; x += 4) {
     const t = (x / 1024) * Math.PI * 2;
-    const y = 92 + Math.sin(t * 3) * 24 + Math.cos(t * 7) * 14 + (rng() - 0.5) * 10;
+    const y = 96 + Math.sin(t * 2 + 0.4) * 24 + Math.cos(t * 5) * 12 + Math.sin(t * 11) * 5;
     ctx.lineTo(x, y);
   }
   ctx.lineTo(1024, 256);
   ctx.closePath();
   ctx.fill();
 
-  // Mid conifer ridge line with jagged redwood spires
-  ctx.fillStyle = '#2d452c';
+  // Layer 2: Mid forested ridge with soft organic irregular pine/redwood crown silhouettes
+  const midGrad = ctx.createLinearGradient(0, 90, 0, 235);
+  midGrad.addColorStop(0, '#4a6851');
+  midGrad.addColorStop(1, '#314934');
+  ctx.fillStyle = midGrad;
   ctx.beginPath();
   ctx.moveTo(0, 256);
-  for (let x = 0; x <= 1024; x += 6) {
+  for (let x = 0; x <= 1024; x += 4) {
     const t = (x / 1024) * Math.PI * 2;
-    const base = 136 + Math.sin(t * 4 + 1.2) * 18 + Math.cos(t * 9) * 10;
-    const spire = (x % 12 === 0) ? -14 - rng() * 18 : 0;
-    ctx.lineTo(x, base + spire);
+    const y = 128 + Math.sin(t * 3 + 1.6) * 18 + Math.cos(t * 7) * 9;
+    ctx.lineTo(x, y);
   }
   ctx.lineTo(1024, 256);
   ctx.closePath();
   ctx.fill();
+  // Organic irregular tapered conifer tufts along mid ridge
+  for (let i = 0; i < 95; i++) {
+    const cx = rng() * 1024;
+    const t = (cx / 1024) * Math.PI * 2;
+    const baseY = 132 + Math.sin(t * 3 + 1.6) * 18 + Math.cos(t * 7) * 9;
+    const th = 14 + rng() * 24;
+    const tw = 6 + rng() * 8;
+    ctx.fillStyle = rng() > 0.45 ? '#426047' : '#38543d';
+    for (let k = 0; k < 4; k++) {
+      const f = k / 3;
+      ctx.beginPath();
+      ctx.ellipse(cx + (rng() - 0.5) * 3, baseY - f * th, tw * (1.05 - f * 0.62), 5 + (1 - f) * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
-  // Foreground dark forest base blending to ground
-  ctx.fillStyle = '#1f331e';
-  ctx.fillRect(0, 198, 1024, 58);
+  // Layer 3: Closer misty redwood canopy bank blending into ground
+  const nearGrad = ctx.createLinearGradient(0, 145, 0, 256);
+  nearGrad.addColorStop(0, '#2e492e');
+  nearGrad.addColorStop(1, '#1e331f');
+  ctx.fillStyle = nearGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, 256);
+  for (let x = 0; x <= 1024; x += 4) {
+    const t = (x / 1024) * Math.PI * 2;
+    const y = 166 + Math.sin(t * 4 + 0.8) * 12 + Math.cos(t * 9) * 6;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(1024, 256);
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 110; i++) {
+    const cx = rng() * 1024;
+    const t = (cx / 1024) * Math.PI * 2;
+    const baseY = 170 + Math.sin(t * 4 + 0.8) * 12 + Math.cos(t * 9) * 6;
+    const th = 14 + rng() * 26;
+    const tw = 7 + rng() * 9;
+    ctx.fillStyle = rng() > 0.5 ? '#2a452b' : '#233b24';
+    for (let k = 0; k < 4; k++) {
+      const f = k / 3;
+      ctx.beginPath();
+      ctx.ellipse(cx + (rng() - 0.5) * 3, baseY - f * th, tw * (1.05 - f * 0.65), 5.5 + (1 - f) * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Subtle horizontal mountain mist veil tying ridges seamlessly to sky
+  const mist = ctx.createLinearGradient(0, 70, 0, 220);
+  mist.addColorStop(0, 'rgba(210, 228, 240, 0.24)');
+  mist.addColorStop(0.55, 'rgba(190, 212, 222, 0.12)');
+  mist.addColorStop(1, 'rgba(30, 50, 32, 0.0)');
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, 70, 1024, 150);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/**
+ * Warm cedar-brown horizontal Victorian clapboard siding texture (road_sheet_0.jpg 10s-14s).
+ */
+export function createClapboardTexture(baseHex = '#6d473a', repeatX = 3, repeatY = 3) {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  const rng = seededRandom(7701);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+  const rows = 12;
+  const rh = 256 / rows;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rh;
+    const shade = (rng() - 0.5) * 16;
+    ctx.fillStyle = shade > 0 ? `rgba(255,235,215,${shade / 260})` : `rgba(20,10,6,${-shade / 240})`;
+    ctx.fillRect(0, y, 256, rh);
+    // Horizontal lap shadow line
+    ctx.fillStyle = 'rgba(22, 12, 8, 0.42)';
+    ctx.fillRect(0, y + rh - 2.6, 256, 2.6);
+    ctx.fillStyle = 'rgba(255, 240, 225, 0.1)';
+    ctx.fillRect(0, y + 0.8, 256, 1.4);
+  }
+  return finalizeTexture(c, repeatX, repeatY, true);
+}
+
+/**
+ * Weathered reddish-brown brick masonry texture for the Victorian neighbor chimney (road_sheet_0.jpg 10s-12s).
+ */
+export function createBrickTexture(repeatX = 2, repeatY = 8) {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  const rng = seededRandom(8102);
+  ctx.fillStyle = '#a8a092'; // mortar
+  ctx.fillRect(0, 0, 256, 256);
+  const cols = 4;
+  const rows = 10;
+  const bw = 256 / cols;
+  const bh = 256 / rows;
+  const bricks = ['#945242', '#864839', '#a05d4c', '#7c4235', '#995747'];
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (bw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      ctx.fillStyle = bricks[Math.floor(rng() * bricks.length)];
+      ctx.fillRect(col * bw + off + 2.5, r * bh + 2.5, bw - 5, bh - 5);
+    }
+  }
+  return finalizeTexture(c, repeatX, repeatY, true);
 }
 
 /**
