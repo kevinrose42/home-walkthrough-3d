@@ -59224,6 +59224,7 @@ void main() {
 	    this.dragButton = 0;
 	    this.lastPointer = { x: 0, y: 0 };
 	    this.touchMove = { x: 0, y: 0 };
+	    this.touchLook = { x: 0, y: 0 };
 
 	    // Smooth camera transition
 	    this.transition = null;
@@ -59397,27 +59398,30 @@ void main() {
 	    let lastPinchMid = null;
 
 	    this.domElement.addEventListener('touchstart', (e) => {
-	      if (e.touches.length === 1) {
-	        const t = e.touches[0];
+	      const tt = e.targetTouches;
+	      if (tt.length === 1) {
+	        const t = tt[0];
 	        activeTouchId = t.identifier;
 	        this.lastPointer.x = t.clientX;
 	        this.lastPointer.y = t.clientY;
 	        lastPinchDist = null;
 	        lastPinchMid = null;
-	      } else if (e.touches.length === 2) {
+	      } else if (tt.length === 2) {
 	        activeTouchId = null;
-	        const t0 = e.touches[0];
-	        const t1 = e.touches[1];
+	        const t0 = tt[0];
+	        const t1 = tt[1];
 	        lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
 	        lastPinchMid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
 	      }
 	    }, { passive: true });
 
 	    this.domElement.addEventListener('touchmove', (e) => {
+	      const tt = e.targetTouches;
+	      if (tt.length === 0) return;
 	      e.preventDefault();
-	      if (e.touches.length === 2 && this.mode === 'drone') {
-	        const t0 = e.touches[0];
-	        const t1 = e.touches[1];
+	      if (tt.length === 2 && this.mode === 'drone') {
+	        const t0 = tt[0];
+	        const t1 = tt[1];
 	        const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
 	        const mid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
 	        if (lastPinchDist && dist > 10) {
@@ -59440,7 +59444,7 @@ void main() {
 	        return;
 	      }
 
-	      for (const t of e.touches) {
+	      for (const t of tt) {
 	        if (t.identifier === activeTouchId) {
 	          const dx = t.clientX - this.lastPointer.x;
 	          const dy = t.clientY - this.lastPointer.y;
@@ -59462,12 +59466,13 @@ void main() {
 	      for (const t of e.changedTouches) {
 	        if (t.identifier === activeTouchId) activeTouchId = null;
 	      }
-	      if (e.touches.length < 2) {
+	      const tt = e.targetTouches;
+	      if (tt.length < 2) {
 	        lastPinchDist = null;
 	        lastPinchMid = null;
 	      }
-	      if (e.touches.length === 1 && activeTouchId === null) {
-	        const t = e.touches[0];
+	      if (tt.length === 1 && activeTouchId === null) {
+	        const t = tt[0];
 	        activeTouchId = t.identifier;
 	        this.lastPointer.x = t.clientX;
 	        this.lastPointer.y = t.clientY;
@@ -59523,28 +59528,40 @@ void main() {
 
 	  update(dt) {
 	    const clampedDt = Math.min(dt, 0.05);
+	    const curveAxis = (v) => Math.sign(v) * (0.35 * Math.abs(v) + 0.65 * v * v);
 
 	    if (this.mode === 'drone') {
+	      // Right stick smoothly orbits drone yaw/pitch simultaneously with left-stick panning
+	      if (this.touchLook.x !== 0 || this.touchLook.y !== 0) {
+	        this.orbitTheta -= curveAxis(this.touchLook.x) * 2.1 * clampedDt;
+	        this.orbitPhi = MathUtils.clamp(
+	          this.orbitPhi - curveAxis(this.touchLook.y) * 1.45 * clampedDt,
+	          0.18,
+	          1.45
+	        );
+	      }
+
 	      const moveSpeed = 10 * clampedDt;
 	      const fwdX = -Math.sin(this.orbitTheta);
 	      const fwdZ = -Math.cos(this.orbitTheta);
 	      const rightX = Math.cos(this.orbitTheta);
 	      const rightZ = -Math.sin(this.orbitTheta);
-	      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) {
-	        this.orbitTarget.x += fwdX * moveSpeed;
-	        this.orbitTarget.z += fwdZ * moveSpeed;
+	      let panFwd = 0;
+	      let panRight = 0;
+	      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) panFwd += 1;
+	      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) panFwd -= 1;
+	      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) panRight += 1;
+	      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) panRight -= 1;
+	      panFwd += this.touchMove.y;
+	      panRight += this.touchMove.x;
+	      const panLen = Math.hypot(panFwd, panRight);
+	      if (panLen > 1) {
+	        panFwd /= panLen;
+	        panRight /= panLen;
 	      }
-	      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) {
-	        this.orbitTarget.x -= fwdX * moveSpeed;
-	        this.orbitTarget.z -= fwdZ * moveSpeed;
-	      }
-	      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) {
-	        this.orbitTarget.x += rightX * moveSpeed;
-	        this.orbitTarget.z += rightZ * moveSpeed;
-	      }
-	      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) {
-	        this.orbitTarget.x -= rightX * moveSpeed;
-	        this.orbitTarget.z -= rightZ * moveSpeed;
+	      if (panFwd !== 0 || panRight !== 0) {
+	        this.orbitTarget.x += (fwdX * panFwd + rightX * panRight) * moveSpeed;
+	        this.orbitTarget.z += (fwdZ * panFwd + rightZ * panRight) * moveSpeed;
 	      }
 	      if (this.keys.has('KeyE')) this.orbitTarget.y = Math.min(12, this.orbitTarget.y + 6 * clampedDt);
 	      if (this.keys.has('KeyQ')) this.orbitTarget.y = Math.max(0.5, this.orbitTarget.y - 6 * clampedDt);
@@ -59554,7 +59571,18 @@ void main() {
 	      return;
 	    }
 
-	    // Walk mode
+	    // Walk mode — apply Right Stick ("Mouse" look) & keyboard turn first so simultaneous movement steers seamlessly
+	    if (this.touchLook.x !== 0 || this.touchLook.y !== 0) {
+	      this.yaw -= curveAxis(this.touchLook.x) * 2.25 * clampedDt;
+	      this.pitch = MathUtils.clamp(
+	        this.pitch + curveAxis(this.touchLook.y) * 1.55 * clampedDt,
+	        -1.3,
+	        1.3
+	      );
+	    }
+	    if (this.keys.has('KeyQ')) this.yaw += 1.65 * clampedDt;
+	    if (this.keys.has('KeyE')) this.yaw -= 1.65 * clampedDt;
+
 	    let forwardInput = 0;
 	    let strafeInput = 0;
 	    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forwardInput += 1;
@@ -59565,18 +59593,20 @@ void main() {
 	    forwardInput += this.touchMove.y;
 	    strafeInput += this.touchMove.x;
 
-	    // Keyboard turn support (Q / E)
-	    if (this.keys.has('KeyQ')) this.yaw += 1.65 * clampedDt;
-	    if (this.keys.has('KeyE')) this.yaw -= 1.65 * clampedDt;
-
 	    const len = Math.hypot(forwardInput, strafeInput);
 	    if (len > 1) {
 	      forwardInput /= len;
 	      strafeInput /= len;
 	    }
 
-	    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-	    const targetSpeed = sprinting ? this.sprintSpeed : this.walkSpeed;
+	    const touchMag = Math.hypot(this.touchMove.x, this.touchMove.y);
+	    const touchSprint = touchMag > 0.88;
+	    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || touchSprint;
+	    const targetSpeed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
+	      ? this.sprintSpeed
+	      : touchSprint
+	        ? this.walkSpeed + (this.sprintSpeed - this.walkSpeed) * 0.72
+	        : this.walkSpeed;
 
 	    const fwdX = -Math.sin(this.yaw);
 	    const fwdZ = -Math.cos(this.yaw);
@@ -67070,69 +67100,195 @@ void main() {
 	  if (controls.mode === 'walk') controls.requestPointerLock();
 	});
 
-	// Smooth 360-degree Mobile Virtual Analog Thumbstick
-	const joystickEl = document.getElementById('mobile-joystick');
-	const joystickKnob = document.getElementById('joystick-knob');
-	if (joystickEl && joystickKnob) {
-	  const maxR = 30;
-	  let joyPointerId = null;
+	// Fullscreen toggle (Native Fullscreen API + graceful iOS Safari Cinema Fullscreen fallback)
+	const btnFullscreen = document.getElementById('btn-fullscreen');
+	let cinemaFullscreen = false;
+
+	function getNativeFullscreenEl() {
+	  return document.fullscreenElement || document.webkitFullscreenElement || null;
+	}
+
+	function resizeViewport() {
+	  const w = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+	  const h = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+	  if (w > 0 && h > 0) {
+	    camera.aspect = w / h;
+	    camera.updateProjectionMatrix();
+	    renderer.setSize(w, h);
+	    requestRender();
+	  }
+	}
+
+	function syncFullscreenUI() {
+	  const isFs = Boolean(getNativeFullscreenEl()) || cinemaFullscreen;
+	  document.body.classList.toggle('is-fullscreen', isFs);
+	  if (btnFullscreen) {
+	    btnFullscreen.classList.toggle('active', isFs);
+	    btnFullscreen.setAttribute('aria-pressed', String(isFs));
+	    btnFullscreen.title = isFs ? 'Exit full screen' : 'Full screen';
+	    btnFullscreen.setAttribute('aria-label', isFs ? 'Exit full screen' : 'Enter full screen');
+	  }
+	  resizeViewport();
+	}
+
+	async function toggleFullscreen() {
+	  closeMobileDrawers();
+	  const nativeEl = getNativeFullscreenEl();
+	  if (nativeEl) {
+	    cinemaFullscreen = false;
+	    try {
+	      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+	      if (exitFn) await exitFn.call(document);
+	    } catch {
+	      // ignore
+	    }
+	    syncFullscreenUI();
+	    return;
+	  }
+
+	  if (cinemaFullscreen) {
+	    cinemaFullscreen = false;
+	    syncFullscreenUI();
+	    return;
+	  }
+
+	  // Enter native OS fullscreen when supported (Android Chrome, Firefox, Desktop); fall back to Cinema Fullscreen on iOS Safari
+	  const rootEl = document.documentElement;
+	  const reqFn = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+	  if (reqFn) {
+	    try {
+	      const p = reqFn.call(rootEl, { navigationUI: 'hide' });
+	      if (p && typeof p.then === 'function') await p;
+	      if (getNativeFullscreenEl()) {
+	        cinemaFullscreen = false;
+	        syncFullscreenUI();
+	        return;
+	      }
+	    } catch {
+	      // Fall back to immersive cinema fullscreen when browser restricts native API (e.g. iOS Safari)
+	    }
+	  }
+
+	  cinemaFullscreen = true;
+	  try { window.scrollTo(0, 1); } catch { /* ignore */ }
+	  syncFullscreenUI();
+	}
+
+	if (btnFullscreen) {
+	  btnFullscreen.addEventListener('click', toggleFullscreen);
+	}
+	document.addEventListener('fullscreenchange', () => {
+	  if (!getNativeFullscreenEl()) cinemaFullscreen = false;
+	  syncFullscreenUI();
+	});
+	document.addEventListener('webkitfullscreenchange', () => {
+	  if (!getNativeFullscreenEl()) cinemaFullscreen = false;
+	  syncFullscreenUI();
+	});
+
+	// Simultaneous Dual Virtual Analog Thumbsticks (Left = WASD Move, Right = Mouse Look)
+	function bindVirtualStick(stickEl, knobEl, onChange) {
+	  if (!stickEl || !knobEl) return () => {};
+	  const ringEl = stickEl.querySelector('.joystick-ring') || stickEl;
+	  let activePointerId = null;
+	  let center = { x: 0, y: 0 };
+	  let maxR = 30;
 
 	  const updateStick = (clientX, clientY) => {
-	    const rect = joystickEl.getBoundingClientRect();
-	    const cx = rect.left + rect.width * 0.5;
-	    const cy = rect.top + rect.height * 0.5;
-	    let dx = clientX - cx;
-	    let dy = clientY - cy;
+	    let dx = clientX - center.x;
+	    let dy = clientY - center.y;
 	    const dist = Math.hypot(dx, dy);
 	    if (dist > maxR) {
 	      dx = (dx / dist) * maxR;
 	      dy = (dy / dist) * maxR;
 	    }
-	    joystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+	    knobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
 	    const nx = dx / maxR;
 	    const ny = -dy / maxR;
-	    controls.touchMove.x = Math.abs(nx) < 0.08 ? 0 : nx;
-	    controls.touchMove.y = Math.abs(ny) < 0.08 ? 0 : ny;
+	    const dead = 0.08;
+	    const mag = Math.hypot(nx, ny);
+	    if (mag < dead) {
+	      onChange(0, 0);
+	    } else {
+	      const scaled = (mag - dead) / (1 - dead);
+	      onChange((nx / mag) * scaled, (ny / mag) * scaled);
+	    }
 	  };
 
 	  const resetStick = () => {
-	    joyPointerId = null;
-	    joystickKnob.classList.remove('active');
-	    joystickKnob.style.transform = 'translate3d(0, 0, 0)';
-	    controls.touchMove.x = 0;
-	    controls.touchMove.y = 0;
+	    if (activePointerId === null) return;
+	    activePointerId = null;
+	    stickEl.classList.remove('engaging');
+	    knobEl.classList.remove('active');
+	    knobEl.style.transform = 'translate3d(0, 0, 0)';
+	    onChange(0, 0);
 	  };
 
-	  joystickEl.addEventListener('pointerdown', (e) => {
+	  stickEl.addEventListener('pointerdown', (e) => {
+	    if (activePointerId !== null) return;
 	    e.preventDefault();
 	    e.stopPropagation();
 	    closeMobileDrawers();
-	    joyPointerId = e.pointerId;
-	    joystickEl.setPointerCapture?.(e.pointerId);
-	    joystickKnob.classList.add('active');
+	    const rect = ringEl.getBoundingClientRect();
+	    center = { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 };
+	    maxR = Math.max(24, rect.width * 0.32);
+	    activePointerId = e.pointerId;
+	    try { stickEl.setPointerCapture?.(e.pointerId); } catch { /* synthetic events may not support capture */ }
+	    stickEl.classList.add('engaging');
+	    knobEl.classList.add('active');
 	    updateStick(e.clientX, e.clientY);
 	  });
 
-	  joystickEl.addEventListener('pointermove', (e) => {
-	    if (e.pointerId !== joyPointerId) return;
+	  const handleMove = (e) => {
+	    if (e.pointerId !== activePointerId) return;
 	    e.preventDefault();
 	    updateStick(e.clientX, e.clientY);
-	  });
+	  };
 
-	  joystickEl.addEventListener('pointerup', (e) => {
-	    if (e.pointerId === joyPointerId) resetStick();
-	  });
-	  joystickEl.addEventListener('pointercancel', (e) => {
-	    if (e.pointerId === joyPointerId) resetStick();
-	  });
+	  const handleEnd = (e) => {
+	    if (e.pointerId === activePointerId) resetStick();
+	  };
+
+	  window.addEventListener('pointermove', handleMove, { passive: false });
+	  window.addEventListener('pointerup', handleEnd);
+	  window.addEventListener('pointercancel', handleEnd);
+	  stickEl.addEventListener('lostpointercapture', handleEnd);
+
+	  return resetStick;
 	}
 
-	window.addEventListener('resize', () => {
-	  camera.aspect = window.innerWidth / window.innerHeight;
-	  camera.updateProjectionMatrix();
-	  renderer.setSize(window.innerWidth, window.innerHeight);
-	  requestRender();
+	const resetMoveStick = bindVirtualStick(
+	  document.getElementById('joystick-move'),
+	  document.getElementById('joystick-move-knob'),
+	  (x, y) => {
+	    controls.touchMove.x = x;
+	    controls.touchMove.y = y;
+	  }
+	);
+
+	const resetLookStick = bindVirtualStick(
+	  document.getElementById('joystick-look'),
+	  document.getElementById('joystick-look-knob'),
+	  (x, y) => {
+	    controls.touchLook.x = x;
+	    controls.touchLook.y = y;
+	  }
+	);
+
+	window.addEventListener('blur', () => {
+	  resetMoveStick();
+	  resetLookStick();
 	});
+	document.addEventListener('visibilitychange', () => {
+	  if (document.hidden) {
+	    resetMoveStick();
+	    resetLookStick();
+	  }
+	});
+
+	window.addEventListener('resize', resizeViewport);
+	window.addEventListener('orientationchange', () => setTimeout(resizeViewport, 120));
+	window.visualViewport?.addEventListener('resize', resizeViewport);
 
 	// HUD & render loop
 	const clock = new Clock();

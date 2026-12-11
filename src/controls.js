@@ -41,6 +41,7 @@ export class GameControls {
     this.dragButton = 0;
     this.lastPointer = { x: 0, y: 0 };
     this.touchMove = { x: 0, y: 0 };
+    this.touchLook = { x: 0, y: 0 };
 
     // Smooth camera transition
     this.transition = null;
@@ -214,27 +215,30 @@ export class GameControls {
     let lastPinchMid = null;
 
     this.domElement.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) {
-        const t = e.touches[0];
+      const tt = e.targetTouches;
+      if (tt.length === 1) {
+        const t = tt[0];
         activeTouchId = t.identifier;
         this.lastPointer.x = t.clientX;
         this.lastPointer.y = t.clientY;
         lastPinchDist = null;
         lastPinchMid = null;
-      } else if (e.touches.length === 2) {
+      } else if (tt.length === 2) {
         activeTouchId = null;
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
+        const t0 = tt[0];
+        const t1 = tt[1];
         lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
         lastPinchMid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
       }
     }, { passive: true });
 
     this.domElement.addEventListener('touchmove', (e) => {
+      const tt = e.targetTouches;
+      if (tt.length === 0) return;
       e.preventDefault();
-      if (e.touches.length === 2 && this.mode === 'drone') {
-        const t0 = e.touches[0];
-        const t1 = e.touches[1];
+      if (tt.length === 2 && this.mode === 'drone') {
+        const t0 = tt[0];
+        const t1 = tt[1];
         const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
         const mid = { x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 };
         if (lastPinchDist && dist > 10) {
@@ -257,7 +261,7 @@ export class GameControls {
         return;
       }
 
-      for (const t of e.touches) {
+      for (const t of tt) {
         if (t.identifier === activeTouchId) {
           const dx = t.clientX - this.lastPointer.x;
           const dy = t.clientY - this.lastPointer.y;
@@ -279,12 +283,13 @@ export class GameControls {
       for (const t of e.changedTouches) {
         if (t.identifier === activeTouchId) activeTouchId = null;
       }
-      if (e.touches.length < 2) {
+      const tt = e.targetTouches;
+      if (tt.length < 2) {
         lastPinchDist = null;
         lastPinchMid = null;
       }
-      if (e.touches.length === 1 && activeTouchId === null) {
-        const t = e.touches[0];
+      if (tt.length === 1 && activeTouchId === null) {
+        const t = tt[0];
         activeTouchId = t.identifier;
         this.lastPointer.x = t.clientX;
         this.lastPointer.y = t.clientY;
@@ -340,28 +345,40 @@ export class GameControls {
 
   update(dt) {
     const clampedDt = Math.min(dt, 0.05);
+    const curveAxis = (v) => Math.sign(v) * (0.35 * Math.abs(v) + 0.65 * v * v);
 
     if (this.mode === 'drone') {
+      // Right stick smoothly orbits drone yaw/pitch simultaneously with left-stick panning
+      if (this.touchLook.x !== 0 || this.touchLook.y !== 0) {
+        this.orbitTheta -= curveAxis(this.touchLook.x) * 2.1 * clampedDt;
+        this.orbitPhi = THREE.MathUtils.clamp(
+          this.orbitPhi - curveAxis(this.touchLook.y) * 1.45 * clampedDt,
+          0.18,
+          1.45
+        );
+      }
+
       const moveSpeed = 10 * clampedDt;
       const fwdX = -Math.sin(this.orbitTheta);
       const fwdZ = -Math.cos(this.orbitTheta);
       const rightX = Math.cos(this.orbitTheta);
       const rightZ = -Math.sin(this.orbitTheta);
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) {
-        this.orbitTarget.x += fwdX * moveSpeed;
-        this.orbitTarget.z += fwdZ * moveSpeed;
+      let panFwd = 0;
+      let panRight = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) panFwd += 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) panFwd -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) panRight += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) panRight -= 1;
+      panFwd += this.touchMove.y;
+      panRight += this.touchMove.x;
+      const panLen = Math.hypot(panFwd, panRight);
+      if (panLen > 1) {
+        panFwd /= panLen;
+        panRight /= panLen;
       }
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) {
-        this.orbitTarget.x -= fwdX * moveSpeed;
-        this.orbitTarget.z -= fwdZ * moveSpeed;
-      }
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) {
-        this.orbitTarget.x += rightX * moveSpeed;
-        this.orbitTarget.z += rightZ * moveSpeed;
-      }
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) {
-        this.orbitTarget.x -= rightX * moveSpeed;
-        this.orbitTarget.z -= rightZ * moveSpeed;
+      if (panFwd !== 0 || panRight !== 0) {
+        this.orbitTarget.x += (fwdX * panFwd + rightX * panRight) * moveSpeed;
+        this.orbitTarget.z += (fwdZ * panFwd + rightZ * panRight) * moveSpeed;
       }
       if (this.keys.has('KeyE')) this.orbitTarget.y = Math.min(12, this.orbitTarget.y + 6 * clampedDt);
       if (this.keys.has('KeyQ')) this.orbitTarget.y = Math.max(0.5, this.orbitTarget.y - 6 * clampedDt);
@@ -371,7 +388,18 @@ export class GameControls {
       return;
     }
 
-    // Walk mode
+    // Walk mode — apply Right Stick ("Mouse" look) & keyboard turn first so simultaneous movement steers seamlessly
+    if (this.touchLook.x !== 0 || this.touchLook.y !== 0) {
+      this.yaw -= curveAxis(this.touchLook.x) * 2.25 * clampedDt;
+      this.pitch = THREE.MathUtils.clamp(
+        this.pitch + curveAxis(this.touchLook.y) * 1.55 * clampedDt,
+        -1.3,
+        1.3
+      );
+    }
+    if (this.keys.has('KeyQ')) this.yaw += 1.65 * clampedDt;
+    if (this.keys.has('KeyE')) this.yaw -= 1.65 * clampedDt;
+
     let forwardInput = 0;
     let strafeInput = 0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forwardInput += 1;
@@ -382,18 +410,20 @@ export class GameControls {
     forwardInput += this.touchMove.y;
     strafeInput += this.touchMove.x;
 
-    // Keyboard turn support (Q / E)
-    if (this.keys.has('KeyQ')) this.yaw += 1.65 * clampedDt;
-    if (this.keys.has('KeyE')) this.yaw -= 1.65 * clampedDt;
-
     const len = Math.hypot(forwardInput, strafeInput);
     if (len > 1) {
       forwardInput /= len;
       strafeInput /= len;
     }
 
-    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const targetSpeed = sprinting ? this.sprintSpeed : this.walkSpeed;
+    const touchMag = Math.hypot(this.touchMove.x, this.touchMove.y);
+    const touchSprint = touchMag > 0.88;
+    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || touchSprint;
+    const targetSpeed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
+      ? this.sprintSpeed
+      : touchSprint
+        ? this.walkSpeed + (this.sprintSpeed - this.walkSpeed) * 0.72
+        : this.walkSpeed;
 
     const fwdX = -Math.sin(this.yaw);
     const fwdZ = -Math.cos(this.yaw);

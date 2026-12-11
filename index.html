@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>3D Home Exterior Walkthrough</title>
   <meta name="description" content="Interactive 3D architectural exterior walkthrough reconstructed from video." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23233427'/><path d='M6 16L16 7l10 9v10H6z' fill='%23adb8c9' stroke='%23f1f3f5' stroke-width='1.5'/><rect x='13' y='19' width='6' height='7' fill='%233b4254'/></svg>" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <canvas id="viewport"></canvas>
@@ -29,6 +32,10 @@
             <button id="btn-walk" class="btn active" type="button">Walk</button>
             <button id="btn-drone" class="btn" type="button">Drone</button>
           </div>
+          <button id="btn-fullscreen" class="btn btn-outline btn-icon" type="button" aria-label="Toggle full screen" aria-pressed="false" title="Full screen">
+            <svg class="icon-enter-fs" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+            <svg class="icon-exit-fs" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+          </button>
           <button id="btn-mobile-menu" class="btn btn-outline btn-icon mobile-only" type="button" aria-label="Controls and settings" aria-expanded="false" title="Controls & lighting">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
           </button>
@@ -68,10 +75,21 @@
     </aside>
 
     <div class="hud-bottom">
+      <div id="joystick-move" class="mobile-joystick joystick-move mobile-only" aria-label="Move controller (WASD)">
+        <div class="joystick-ring">
+          <span class="joy-arrow joy-up" aria-hidden="true">W</span>
+          <span class="joy-arrow joy-down" aria-hidden="true">S</span>
+          <span class="joy-arrow joy-left" aria-hidden="true">A</span>
+          <span class="joy-arrow joy-right" aria-hidden="true">D</span>
+          <div id="joystick-move-knob" class="joystick-knob"></div>
+        </div>
+        <span class="joystick-tag" aria-hidden="true">Move</span>
+      </div>
+
       <div class="bottom-left">
         <div id="waypoints" class="panel waypoints" role="group" aria-label="Quick viewpoints"></div>
         <button id="btn-mobile-places" class="panel mobile-places-btn mobile-only" type="button" aria-expanded="false">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
           <span id="mobile-wp-label">Front Driveway</span>
           <span class="places-chev" aria-hidden="true">▴</span>
         </button>
@@ -85,14 +103,15 @@
         </div>
       </div>
 
-      <div id="mobile-joystick" class="mobile-joystick mobile-only" aria-label="Walk thumbstick">
+      <div id="joystick-look" class="mobile-joystick joystick-look mobile-only" aria-label="Look controller (Mouse)">
         <div class="joystick-ring">
           <span class="joy-arrow joy-up" aria-hidden="true">▲</span>
           <span class="joy-arrow joy-down" aria-hidden="true">▼</span>
           <span class="joy-arrow joy-left" aria-hidden="true">◀</span>
           <span class="joy-arrow joy-right" aria-hidden="true">▶</span>
-          <div id="joystick-knob" class="joystick-knob"></div>
+          <div id="joystick-look-knob" class="joystick-knob joystick-knob-look"></div>
         </div>
+        <span class="joystick-tag" aria-hidden="true">Look</span>
       </div>
 
       <aside class="panel minimap-card" aria-label="Lot minimap">
@@ -113,15 +132,15 @@
         <div><strong>Quick Jump</strong>Press 1–9 or click the minimap</div>
       </div>
       <div class="intro-grid mobile-grid mobile-only">
-        <div><strong>Walk</strong>Slide the bottom-right thumbstick</div>
-        <div><strong>Look Around</strong>Drag anywhere on the screen</div>
-        <div><strong>Aerial Drone</strong>Tap Drone · drag &amp; pinch to zoom</div>
-        <div><strong>Quick Jump</strong>Tap Places to hop around the lot</div>
+        <div><strong>Left Stick (WASD)</strong>Slide to walk &amp; strafe (push rim to sprint)</div>
+        <div><strong>Right Stick (Mouse)</strong>Slide simultaneously to look around</div>
+        <div><strong>Full Screen</strong>Tap the ⛶ icon at top-right anytime</div>
+        <div><strong>Quick Jump</strong>Tap Places at bottom-center to hop spots</div>
       </div>
       <button id="btn-start" class="btn-primary" type="button">Start Walking Around</button>
     </div>
   </div>
 
-  <script src="dist/bundle.js?v=15"></script>
+  <script src="dist/bundle.js?v=16"></script>
 </body>
 </html>

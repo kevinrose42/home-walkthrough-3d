@@ -279,69 +279,195 @@ canvas.addEventListener('dblclick', () => {
   if (controls.mode === 'walk') controls.requestPointerLock();
 });
 
-// Smooth 360-degree Mobile Virtual Analog Thumbstick
-const joystickEl = document.getElementById('mobile-joystick');
-const joystickKnob = document.getElementById('joystick-knob');
-if (joystickEl && joystickKnob) {
-  const maxR = 30;
-  let joyPointerId = null;
+// Fullscreen toggle (Native Fullscreen API + graceful iOS Safari Cinema Fullscreen fallback)
+const btnFullscreen = document.getElementById('btn-fullscreen');
+let cinemaFullscreen = false;
+
+function getNativeFullscreenEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function resizeViewport() {
+  const w = window.visualViewport ? Math.round(window.visualViewport.width) : window.innerWidth;
+  const h = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+  if (w > 0 && h > 0) {
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    requestRender();
+  }
+}
+
+function syncFullscreenUI() {
+  const isFs = Boolean(getNativeFullscreenEl()) || cinemaFullscreen;
+  document.body.classList.toggle('is-fullscreen', isFs);
+  if (btnFullscreen) {
+    btnFullscreen.classList.toggle('active', isFs);
+    btnFullscreen.setAttribute('aria-pressed', String(isFs));
+    btnFullscreen.title = isFs ? 'Exit full screen' : 'Full screen';
+    btnFullscreen.setAttribute('aria-label', isFs ? 'Exit full screen' : 'Enter full screen');
+  }
+  resizeViewport();
+}
+
+async function toggleFullscreen() {
+  closeMobileDrawers();
+  const nativeEl = getNativeFullscreenEl();
+  if (nativeEl) {
+    cinemaFullscreen = false;
+    try {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFn) await exitFn.call(document);
+    } catch {
+      // ignore
+    }
+    syncFullscreenUI();
+    return;
+  }
+
+  if (cinemaFullscreen) {
+    cinemaFullscreen = false;
+    syncFullscreenUI();
+    return;
+  }
+
+  // Enter native OS fullscreen when supported (Android Chrome, Firefox, Desktop); fall back to Cinema Fullscreen on iOS Safari
+  const rootEl = document.documentElement;
+  const reqFn = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+  if (reqFn) {
+    try {
+      const p = reqFn.call(rootEl, { navigationUI: 'hide' });
+      if (p && typeof p.then === 'function') await p;
+      if (getNativeFullscreenEl()) {
+        cinemaFullscreen = false;
+        syncFullscreenUI();
+        return;
+      }
+    } catch {
+      // Fall back to immersive cinema fullscreen when browser restricts native API (e.g. iOS Safari)
+    }
+  }
+
+  cinemaFullscreen = true;
+  try { window.scrollTo(0, 1); } catch { /* ignore */ }
+  syncFullscreenUI();
+}
+
+if (btnFullscreen) {
+  btnFullscreen.addEventListener('click', toggleFullscreen);
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!getNativeFullscreenEl()) cinemaFullscreen = false;
+  syncFullscreenUI();
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  if (!getNativeFullscreenEl()) cinemaFullscreen = false;
+  syncFullscreenUI();
+});
+
+// Simultaneous Dual Virtual Analog Thumbsticks (Left = WASD Move, Right = Mouse Look)
+function bindVirtualStick(stickEl, knobEl, onChange) {
+  if (!stickEl || !knobEl) return () => {};
+  const ringEl = stickEl.querySelector('.joystick-ring') || stickEl;
+  let activePointerId = null;
+  let center = { x: 0, y: 0 };
+  let maxR = 30;
 
   const updateStick = (clientX, clientY) => {
-    const rect = joystickEl.getBoundingClientRect();
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
+    let dx = clientX - center.x;
+    let dy = clientY - center.y;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
       dy = (dy / dist) * maxR;
     }
-    joystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    knobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
     const nx = dx / maxR;
     const ny = -dy / maxR;
-    controls.touchMove.x = Math.abs(nx) < 0.08 ? 0 : nx;
-    controls.touchMove.y = Math.abs(ny) < 0.08 ? 0 : ny;
+    const dead = 0.08;
+    const mag = Math.hypot(nx, ny);
+    if (mag < dead) {
+      onChange(0, 0);
+    } else {
+      const scaled = (mag - dead) / (1 - dead);
+      onChange((nx / mag) * scaled, (ny / mag) * scaled);
+    }
   };
 
   const resetStick = () => {
-    joyPointerId = null;
-    joystickKnob.classList.remove('active');
-    joystickKnob.style.transform = 'translate3d(0, 0, 0)';
-    controls.touchMove.x = 0;
-    controls.touchMove.y = 0;
+    if (activePointerId === null) return;
+    activePointerId = null;
+    stickEl.classList.remove('engaging');
+    knobEl.classList.remove('active');
+    knobEl.style.transform = 'translate3d(0, 0, 0)';
+    onChange(0, 0);
   };
 
-  joystickEl.addEventListener('pointerdown', (e) => {
+  stickEl.addEventListener('pointerdown', (e) => {
+    if (activePointerId !== null) return;
     e.preventDefault();
     e.stopPropagation();
     closeMobileDrawers();
-    joyPointerId = e.pointerId;
-    joystickEl.setPointerCapture?.(e.pointerId);
-    joystickKnob.classList.add('active');
+    const rect = ringEl.getBoundingClientRect();
+    center = { x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.5 };
+    maxR = Math.max(24, rect.width * 0.32);
+    activePointerId = e.pointerId;
+    try { stickEl.setPointerCapture?.(e.pointerId); } catch { /* synthetic events may not support capture */ }
+    stickEl.classList.add('engaging');
+    knobEl.classList.add('active');
     updateStick(e.clientX, e.clientY);
   });
 
-  joystickEl.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== joyPointerId) return;
+  const handleMove = (e) => {
+    if (e.pointerId !== activePointerId) return;
     e.preventDefault();
     updateStick(e.clientX, e.clientY);
-  });
+  };
 
-  joystickEl.addEventListener('pointerup', (e) => {
-    if (e.pointerId === joyPointerId) resetStick();
-  });
-  joystickEl.addEventListener('pointercancel', (e) => {
-    if (e.pointerId === joyPointerId) resetStick();
-  });
+  const handleEnd = (e) => {
+    if (e.pointerId === activePointerId) resetStick();
+  };
+
+  window.addEventListener('pointermove', handleMove, { passive: false });
+  window.addEventListener('pointerup', handleEnd);
+  window.addEventListener('pointercancel', handleEnd);
+  stickEl.addEventListener('lostpointercapture', handleEnd);
+
+  return resetStick;
 }
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  requestRender();
+const resetMoveStick = bindVirtualStick(
+  document.getElementById('joystick-move'),
+  document.getElementById('joystick-move-knob'),
+  (x, y) => {
+    controls.touchMove.x = x;
+    controls.touchMove.y = y;
+  }
+);
+
+const resetLookStick = bindVirtualStick(
+  document.getElementById('joystick-look'),
+  document.getElementById('joystick-look-knob'),
+  (x, y) => {
+    controls.touchLook.x = x;
+    controls.touchLook.y = y;
+  }
+);
+
+window.addEventListener('blur', () => {
+  resetMoveStick();
+  resetLookStick();
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    resetMoveStick();
+    resetLookStick();
+  }
+});
+
+window.addEventListener('resize', resizeViewport);
+window.addEventListener('orientationchange', () => setTimeout(resizeViewport, 120));
+window.visualViewport?.addEventListener('resize', resizeViewport);
 
 // HUD & render loop
 const clock = new THREE.Clock();
