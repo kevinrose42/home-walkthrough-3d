@@ -163,9 +163,9 @@ export function createStampedPaverPBR(repeatX = 1, repeatY = 1) {
   const bctx = b.getContext('2d');
   const rng = seededRandom(1202);
 
-  ctx.fillStyle = '#626058';
+  ctx.fillStyle = '#4e4b43';
   ctx.fillRect(0, 0, 512, 512);
-  bctx.fillStyle = '#202020';
+  bctx.fillStyle = '#1c1c1c';
   bctx.fillRect(0, 0, 512, 512);
 
   const stones = [
@@ -174,7 +174,8 @@ export function createStampedPaverPBR(repeatX = 1, repeatY = 1) {
     [0, 256, 204, 128], [204, 256, 136, 128], [340, 256, 172, 128],
     [0, 384, 152, 128], [152, 384, 182, 128], [334, 384, 178, 128],
   ];
-  const palette = ['#c7c4b8', '#bcb9ae', '#cfccc1', '#b4b1a6', '#c1beb3', '#b8b6ac'];
+  // Authentic weathered California stamped Ashlar slate concrete tones (warm buff-taupe & slate-grey, not stark white!)
+  const palette = ['#9d998d', '#928e83', '#a5a195', '#88847a', '#969287', '#8d897f'];
 
   for (const [x, y, w, h] of stones) {
     ctx.fillStyle = palette[Math.floor(rng() * palette.length)];
@@ -182,40 +183,48 @@ export function createStampedPaverPBR(repeatX = 1, repeatY = 1) {
     bctx.fillStyle = '#d4d4d4';
     bctx.fillRect(x + 4, y + 4, w - 8, h - 8);
 
-    // Slate stone surface undulation
-    for (let i = 0; i < 16; i++) {
+    // Slate stone surface undulation & organic rainwater mottling
+    for (let i = 0; i < 18; i++) {
       const sx = x + 8 + rng() * (w - 16);
       const sy = y + 8 + rng() * (h - 16);
-      const sr = 12 + rng() * 32;
+      const sr = 12 + rng() * 34;
       const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
-      g.addColorStop(0, rng() > 0.5 ? 'rgba(255,252,244,0.08)' : 'rgba(55,52,44,0.09)');
+      g.addColorStop(0, rng() > 0.45 ? 'rgba(235,230,218,0.1)' : 'rgba(48,44,36,0.13)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
 
       const bg = bctx.createRadialGradient(sx, sy, 2, sx, sy, sr);
-      bg.addColorStop(0, rng() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(90,90,90,0.22)');
+      bg.addColorStop(0, rng() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(86,86,86,0.22)');
       bg.addColorStop(1, 'rgba(0,0,0,0)');
       bctx.fillStyle = bg;
       bctx.fillRect(x + 4, y + 4, w - 8, h - 8);
     }
 
-    // Fine aggregate & subtle bevel highlight
-    for (let i = 0; i < 220; i++) {
-      ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(35,33,28,0.08)';
+    // Fine aggregate & subtle stone bevel highlight
+    for (let i = 0; i < 240; i++) {
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(240,236,226,0.07)' : 'rgba(32,30,24,0.1)';
       ctx.fillRect(x + 5 + rng() * (w - 10), y + 5 + rng() * (h - 10), 2.5, 2.5);
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.strokeStyle = 'rgba(240,235,222,0.18)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
   }
 
-  // Subtle moss tint in random joints
-  for (let i = 0; i < 18; i++) {
+  // Subtle moss tint in random grout joints + tiny scattered redwood twigs/leaves
+  for (let i = 0; i < 22; i++) {
     const my = Math.floor(rng() * 4) * 128;
     const mx = rng() * 460;
-    ctx.fillStyle = 'rgba(72, 92, 48, 0.25)';
+    ctx.fillStyle = 'rgba(66, 84, 44, 0.28)';
     ctx.fillRect(mx, my - 2, 22 + rng() * 35, 5);
+  }
+  for (let i = 0; i < 26; i++) {
+    ctx.save();
+    ctx.translate(rng() * 512, rng() * 512);
+    ctx.rotate(rng() * Math.PI);
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(84, 62, 42, 0.42)' : 'rgba(104, 82, 54, 0.36)';
+    ctx.fillRect(-5, -1, 10 + rng() * 6, 2);
+    ctx.restore();
   }
 
   return {
@@ -572,29 +581,56 @@ export function createPorchGatherWallTexture() {
 }
 
 /**
- * Colorful patterned outdoor deck rugs (f_16_146s.jpg, f_44_398s.jpg).
+ * Colorful starburst teardrop-petal outdoor deck rugs (f_16_146s.jpg, f_44_398s.jpg).
  */
 export function createDeckRugTexture() {
   const c = makeCanvas(512, 384);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#dbd5c3';
+  ctx.fillStyle = '#ddd7c7';
   ctx.fillRect(0, 0, 512, 384);
-  // Subtle geometric sunburst medallion pattern
-  const palette = ['#b95043', '#6b8f6e', '#d6b35c', '#5b7c8d'];
-  for (let gx = 48; gx < 512; gx += 96) {
-    for (let gy = 48; gy < 384; gy += 96) {
-      for (let r = 40; r >= 10; r -= 10) {
-        ctx.strokeStyle = palette[(gx + gy + r) % palette.length];
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(gx, gy, r, 0, Math.PI * 2);
-        ctx.stroke();
+  // Subtle woven textile texture
+  for (let y = 0; y < 384; y += 4) {
+    ctx.fillStyle = y % 8 === 0 ? 'rgba(90,82,66,0.05)' : 'rgba(255,252,244,0.06)';
+    ctx.fillRect(0, y, 512, 2);
+  }
+
+  // Starburst floral teardrop-petal medallions (chartreuse-yellow, coral-red, sky-blue)
+  const bursts = [
+    [132, 118, '#b9c255', '#bf5752', '#7ba1b8'],
+    [378, 120, '#bf5752', '#b9c255', '#7ba1b8'],
+    [256, 268, '#7ba1b8', '#b9c255', '#bf5752'],
+    [70, 290, '#b9c255', '#7ba1b8', '#bf5752'],
+    [445, 290, '#b9c255', '#bf5752', '#7ba1b8'],
+  ];
+  function drawTeardrop(x, y, ang, len, wid, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.55, -wid, len, 0);
+    ctx.quadraticCurveTo(len * 0.55, wid, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+  for (const [cx, cy, c1, c2, c3] of bursts) {
+    const rings = [
+      { r: 16, n: 10, len: 22, wid: 7, col: c1 },
+      { r: 44, n: 16, len: 26, wid: 8, col: c2 },
+      { r: 76, n: 22, len: 28, wid: 8.5, col: c3 },
+    ];
+    for (const ring of rings) {
+      for (let i = 0; i < ring.n; i++) {
+        const a = (i / ring.n) * Math.PI * 2;
+        drawTeardrop(cx + Math.cos(a) * ring.r, cy + Math.sin(a) * ring.r, a, ring.len, ring.wid, ring.col);
       }
     }
   }
-  ctx.strokeStyle = '#9c9482';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(5, 5, 502, 374);
+
+  ctx.strokeStyle = '#a59e8d';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 504, 376);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
