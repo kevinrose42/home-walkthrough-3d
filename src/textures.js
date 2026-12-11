@@ -489,43 +489,83 @@ export function createContactShadowTexture() {
 export function createPorchGatherWallTexture() {
   const c = makeCanvas(512, 384);
   const ctx = c.getContext('2d');
-  // Blue-grey vertical T1-11 backdrop
-  ctx.fillStyle = '#9aa5b6';
+  // Soft light blue-grey vertical T1-11 siding backdrop matching interior porch wall
+  ctx.fillStyle = '#aeb9c8';
   ctx.fillRect(0, 0, 512, 384);
-  for (let x = 0; x < 512; x += 38) {
-    ctx.fillStyle = 'rgba(24,30,42,0.26)';
+  for (let x = 0; x < 512; x += 36) {
+    ctx.fillStyle = 'rgba(32,40,54,0.22)';
     ctx.fillRect(x, 0, 2.5, 384);
   }
-  // Decorative woven sunburst medallions
+
+  // Delicate woven floral / wreath wall medallions
   const discs = [
-    [130, 200, 26, '#8b4642'], [220, 265, 24, '#c7a455'],
-    [305, 258, 25, '#8c4e4a'], [390, 232, 26, '#c59d4b'],
+    [122, 198, 25, '#a4544c', '#e6c878'],
+    [206, 266, 23, '#cfa852', '#f3e5c2'],
+    [304, 262, 24, '#9b5a52', '#e8d0b8'],
+    [392, 224, 25, '#c99e4b', '#f2e4bd'],
+    [146, 258, 17, '#70877a', '#dce5de'],
   ];
-  for (const [dx, dy, dr, col] of discs) {
+  for (const [dx, dy, dr, col, innerCol] of discs) {
+    // Petals around medallion
     ctx.fillStyle = col;
+    for (let p = 0; p < 10; p++) {
+      const a = (p / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.ellipse(dx + Math.cos(a) * (dr * 0.62), dy + Math.sin(a) * (dr * 0.62), dr * 0.36, dr * 0.22, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = innerCol;
     ctx.beginPath();
-    ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+    ctx.arc(dx, dy, dr * 0.38, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#38302c';
+    ctx.fillStyle = '#5a4a3c';
     ctx.beginPath();
-    ctx.arc(dx, dy, dr * 0.3, 0, Math.PI * 2);
+    ctx.arc(dx, dy, dr * 0.16, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Cursive "gather" lettering
-  ctx.fillStyle = '#2d3138';
-  ctx.font = 'italic 600 62px Georgia, serif';
+
+  // Cursive "gather" wooden script lettering
+  ctx.fillStyle = '#2d333d';
+  ctx.font = 'italic 600 66px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('gather', 265, 175);
+  ctx.fillText('gather', 260, 174);
 
-  // Decorative butterflies above
-  for (const [bx, by, col] of [[210, 110, '#443d38'], [295, 96, '#c9a653'], [405, 130, '#4a433d']]) {
+  // Authentic 4-wing butterflies above "gather"
+  const butterflies = [
+    [186, 108, 1.0, '#463f3a', -0.18],
+    [282, 86, 0.9, '#c9a14a', 0.12],
+    [378, 118, 1.05, '#524b45', 0.22],
+    [232, 126, 0.72, '#8b574e', -0.1],
+  ];
+  for (const [bx, by, sc, col, rot] of butterflies) {
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(rot);
+    ctx.scale(sc, sc);
     ctx.fillStyle = col;
+    // Upper forewings (larger, angled upward)
     ctx.beginPath();
-    ctx.ellipse(bx - 10, by, 12, 8, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(bx + 10, by, 12, 8, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(-11, -5, 11, 7, -0.55, 0, Math.PI * 2);
+    ctx.ellipse(11, -5, 11, 7, 0.55, 0, Math.PI * 2);
     ctx.fill();
+    // Lower hindwings (smaller, angled downward)
+    ctx.beginPath();
+    ctx.ellipse(-8, 6, 7, 5, 0.45, 0, Math.PI * 2);
+    ctx.ellipse(8, 6, 7, 5, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    // Slender body & antennae
+    ctx.fillStyle = '#25211e';
+    ctx.fillRect(-1.5, -9, 3, 18);
+    ctx.strokeStyle = '#25211e';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-1, -9); ctx.quadraticCurveTo(-5, -15, -8, -14);
+    ctx.moveTo(1, -9); ctx.quadraticCurveTo(5, -15, 8, -14);
+    ctx.stroke();
+    ctx.restore();
   }
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
