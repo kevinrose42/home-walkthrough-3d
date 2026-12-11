@@ -593,28 +593,103 @@ export function buildHomeScene(scene) {
   exportRoot.add(rightGravel);
   minimapFeatures.push({ type: 'walkway', x: 7.96, z: 11.05, w: 3.32, d: 30.5 });
 
-  // Smooth pale concrete stepping stones curving past the front deck, HVAC alcove & rear 3-window bay to the backyard gate (fe_02_224s.jpg, fe_11_242s.jpg!)
+  // Smooth pale concrete stepping stones curving past the front deck, HVAC alcove & deeper rear 3-window bay to the backyard gate (f_008, f_023!)
   for (let i = 0; i < 16; i++) {
     const sz = 8.4 - i * 0.78;
-    const sx = 8.02 + Math.sin(i * 0.34) * 0.24;
+    const sx = sz < 0.2 ? 8.58 + Math.sin(i * 0.4) * 0.08 : 8.15 + Math.sin(i * 0.34) * 0.18;
     const stone = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.54), stepStoneMat), false, true);
     stone.position.set(sx, 0.025, sz);
     exportRoot.add(stone);
   }
 
-  // Low horizontal natural cedar wood guardrail fence along outer right (+X) ravine near backyard gate (fe_01_222s.jpg, fe_06_232s.jpg!)
+  // Low horizontal weathered cedar timber retaining rail & posts along outer right (+X) ravine with hanging grey rail planters (f_023.jpg!)
   const sideRailFence = new THREE.Group();
   for (let p = 0; p < 5; p++) {
-    const plank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 4.1), woodPostMat));
-    plank.position.set(9.28, 0.12 + p * 0.2, -2.05);
+    const plank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.18, 7.6), woodPostMat));
+    plank.position.set(9.28, 0.12 + p * 0.2, -0.25);
     sideRailFence.add(plank);
   }
-  for (const pz of [-4.05, -2.05, -0.05]) {
-    const post = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.1, 0.09), woodPostMat));
-    post.position.set(9.32, 0.55, pz);
+  for (const pz of [-4.05, -2.55, -1.05, 0.45, 1.95, 3.45]) {
+    const post = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.12, 0.11), woodPostMat));
+    post.position.set(9.34, 0.56, pz);
     sideRailFence.add(post);
   }
+  // 3 grey hook-over rail planters mounted along the top edge of the timber ravine rail (f_023.jpg!)
+  const railPotMat = new THREE.MeshStandardMaterial({ color: 0x6f757c, roughness: 0.72 });
+  for (const hz of [-2.95, -1.75, -0.45]) {
+    const hookPot = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.095, 0.2, 10), railPotMat));
+    hookPot.position.set(9.44, 0.86, hz);
+    sideRailFence.add(hookPot);
+    const hookStrap = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.014, 5, 10, Math.PI), railPotMat);
+    hookStrap.position.set(9.34, 1.02, hz);
+    sideRailFence.add(hookStrap);
+  }
   exportRoot.add(sideRailFence);
+
+  // Steep ivy-draped North (+X) ravine slope & lower paved neighborhood road with concrete retaining curb below (f_014..f_024, image.png!)
+  // Draped directly over computeSceneGroundY so it hugs the real USGS LiDAR ravine terrain with zero burying or floating!
+  const northIvyGeo = new THREE.PlaneGeometry(8.8, 36, 16, 36);
+  northIvyGeo.rotateX(-Math.PI / 2);
+  const niPos = northIvyGeo.attributes.position;
+  for (let i = 0; i < niPos.count; i++) {
+    const wx = niPos.getX(i) + 13.9;
+    const wz = niPos.getZ(i) - 4.0;
+    niPos.setY(i, computeSceneGroundY(wx, wz) + 0.14);
+  }
+  northIvyGeo.computeVertexNormals();
+  const northIvyBank = addShadow(new THREE.Mesh(northIvyGeo, ivyMat), false, true);
+  northIvyBank.position.set(13.9, 0, -4.0);
+  exportRoot.add(northIvyBank);
+
+  const lowerRoadGeo = new THREE.PlaneGeometry(4.8, 48, 8, 48);
+  lowerRoadGeo.rotateX(-Math.PI / 2);
+  const lrPos = lowerRoadGeo.attributes.position;
+  for (let i = 0; i < lrPos.count; i++) {
+    const lx = lrPos.getX(i);
+    const lz = lrPos.getZ(i);
+    const wz = lz - 4.0;
+    const roadCx = 19.8 - (wz + 5.0) * 0.09;
+    const wx = roadCx + lx;
+    lrPos.setX(i, wx);
+    lrPos.setZ(i, wz);
+    lrPos.setY(i, computeSceneGroundY(roadCx, wz) + 0.18);
+  }
+  lowerRoadGeo.computeVertexNormals();
+  const lowerRavineRoad = addShadow(new THREE.Mesh(lowerRoadGeo, asphaltMat), false, true);
+  exportRoot.add(lowerRavineRoad);
+
+  // Low weathered concrete retaining curb wall with square cap pillars along the far edge of the lower ravine road (f_023.jpg, f_024.jpg!)
+  const ravineCurbMat = new THREE.MeshStandardMaterial({ color: 0x8e8f84, roughness: 0.92 });
+  for (let cz = -20; cz < 10; cz += 5) {
+    const zMid = cz + 2.5;
+    const curbX = 22.35 - (zMid + 5.0) * 0.09;
+    const curbY = computeSceneGroundY(19.8 - (zMid + 5.0) * 0.09, zMid) + 0.18;
+    const seg = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 5.08), ravineCurbMat), true, true);
+    seg.position.set(curbX, curbY + 0.34, zMid);
+    seg.rotation.y = -0.09;
+    exportRoot.add(seg);
+  }
+  for (let cz = -20; cz <= 10; cz += 5) {
+    const capX = 22.35 - (cz + 5.0) * 0.09;
+    const capY = computeSceneGroundY(19.8 - (cz + 5.0) * 0.09, cz) + 0.18;
+    const cap = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.94, 0.46), ravineCurbMat));
+    cap.position.set(capX, capY + 0.42, cz);
+    exportRoot.add(cap);
+  }
+  // Wooden birdhouse mounted flush against the surveyed North-ravine LiDAR redwood trunk [16.83, -3.65, -5.13, tr=0.64] (f_023.jpg, f_024.jpg!)
+  const ravineBirdhouse = new THREE.Group();
+  const rbhWoodMat = new THREE.MeshStandardMaterial({ color: 0x9b8266, roughness: 0.9 });
+  ravineBirdhouse.add(addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.2), rbhWoodMat)));
+  const rbhRoof = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.28), rbhWoodMat));
+  rbhRoof.position.set(0.02, 0.17, 0);
+  rbhRoof.rotation.z = -0.22;
+  ravineBirdhouse.add(rbhRoof);
+  const rbhHole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.04, 10), darkMetalMat);
+  rbhHole.rotation.z = Math.PI / 2;
+  rbhHole.position.set(-0.1, 0.03, 0);
+  ravineBirdhouse.add(rbhHole);
+  ravineBirdhouse.position.set(16.14, -0.95, -5.13);
+  exportRoot.add(ravineBirdhouse);
 
   // Organic continuous varied boxwood & fern hedgerow along outer right (+X) ravine edge + rustic stacked-wood planter box (fe_11_242s.jpg, fe_30_280s.jpg, fe_31_282s.jpg!)
   let hedgeSeed = 8081;
@@ -1273,13 +1348,21 @@ export function buildHomeScene(scene) {
   houseGroup.name = 'MainTwoStoryHouse';
   exportRoot.add(houseGroup);
 
-  // Main 2-story footprint: x = -5.6 .. +6.4 (width 12.0m, centered at x = +0.4), z = -3.9 .. +3.9
-  // Roof height & pitch calibrated to USGS 3DEP LiDAR (~3.9:12 pitch, 7.6m ridge above 2-story pad)
+  // Main 2-story footprint verified by new 1080p front-entry video (f_001..f_032) & USGS 3DEP LiDAR:
+  //   Width X = -5.60 .. +6.40 (12.0m, center +0.40)
+  //   1st floor (y = 0 .. 3.30): rear/main body z = -3.90 .. +3.90, plus left enclosed wing behind sunroom (x = -5.60 .. +3.60, z = +3.90 .. +5.02);
+  //     Front entry alcove (x = +3.60 .. +6.40, z = +3.90 .. +5.02) is RECESSED beneath the flush 2nd story!
+  //   2nd floor (y = 3.30 .. 6.14): ONE continuous flush front wall at z = +5.02 spanning the full 12.0m width under ONE unbroken gable roof!
   const mainW = 12.0;
   const mainCx = 0.4;
-  const mainD = 7.8;
+  const mainD = 7.8;          // 1st-floor entry alcove depth (-3.90 .. +3.90)
+  const ovD = 1.12;           // front entry recess depth (+3.90 .. +5.02)
+  const upperFrontZ = mainD / 2 + ovD; // +5.02
+  const fullMainD = mainD + ovD;       // 8.92m full 2nd-story roof & wall span (-3.90 .. +5.02)
+  const mainRoofCz = (-mainD / 2 + upperFrontZ) / 2; // +0.56
+  const cantileverY = 3.3;
   const mainH = 6.14;
-  const mainRise = 1.44;
+  const mainRise = 1.46;      // 18.1° (3.9:12) USGS 3DEP LiDAR-surveyed pitch!
   const mainMinX = mainCx - mainW / 2; // -5.6
   const mainMaxX = mainCx + mainW / 2; // +6.4
 
@@ -1290,44 +1373,70 @@ export function buildHomeScene(scene) {
   mainFound.position.set(mainCx, 0.13, 0);
   houseGroup.add(mainFound);
 
-  const mainBody = createWorldTiledBox(mainW, mainH, mainD, sidingMat, 2.35, 2.35);
-  mainBody.position.set(mainCx, mainH / 2, 0);
-  houseGroup.add(mainBody);
-  addCollider(mainMinX, mainMaxX, -mainD / 2, mainD / 2, 10);
-  minimapFeatures.push({ type: 'house', x: mainCx, z: 0, w: mainW, d: mainD });
+  // 1st-floor main recessed volume (y = 0 .. 3.30, z = -3.90 .. +3.90)
+  const mainLowerBody = createWorldTiledBox(mainW, cantileverY, mainD, sidingMat, 2.35, 2.35);
+  mainLowerBody.position.set(mainCx, cantileverY / 2, 0);
+  houseGroup.add(mainLowerBody);
+  // 1st-floor enclosed extension behind left edge & above sunroom roof (inset 2cm from x=3.60 & starting at y=2.84 over sunBox so zero coplanar z-fighting with sunBox or the 3 sunroom windows!)
+  const mainLowerLeft = createWorldTiledBox(0.82, cantileverY, ovD, sidingMat, 2.35, 2.35);
+  mainLowerLeft.position.set(mainMinX + 0.41, cantileverY / 2, mainD / 2 + ovD / 2);
+  houseGroup.add(mainLowerLeft);
+  const aboveSunW = 3.58 - (-4.8);
+  const aboveSunH = cantileverY - 2.84;
+  const mainLowerAboveSun = createWorldTiledBox(aboveSunW, aboveSunH, ovD, sidingMat, 2.35, 2.35);
+  mainLowerAboveSun.position.set(-4.8 + aboveSunW / 2, 2.84 + aboveSunH / 2, mainD / 2 + ovD / 2);
+  houseGroup.add(mainLowerAboveSun);
 
-  // Crisp white corner trim boards (real T1-11 siding has NO horizontal mid-story trim band!)
-  for (const cx of [mainMinX, mainMaxX]) {
-    for (const cz of [-mainD / 2, mainD / 2]) {
-      const corner = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.14, mainH, 0.14), trimMat));
-      corner.position.set(cx, mainH / 2, cz);
-      houseGroup.add(corner);
-    }
+  // 2nd-floor ONE continuous flush box spanning full width (-5.60 .. +6.40) and full depth (-3.90 .. +5.02) (f_001.jpg, f_004.jpg!)
+  const upperH = mainH - cantileverY;
+  const mainUpperBody = createWorldTiledBox(mainW, upperH, fullMainD, sidingMat, 2.35, 2.35);
+  mainUpperBody.position.set(mainCx, cantileverY + upperH / 2, mainRoofCz);
+  houseGroup.add(mainUpperBody);
+
+  addCollider(mainMinX, mainMaxX, -mainD / 2, mainD / 2, 10);
+  minimapFeatures.push({ type: 'house', x: mainCx, z: mainRoofCz, w: mainW, d: fullMainD });
+
+  // Clean corner trim boards on rear & left corners (front-right cantilever corner has a crisp seamless vertical siding mitre per f_004.jpg & f_007.jpg!)
+  for (const [cx, cz, h0, h1] of [
+    [mainMinX, -mainD / 2, 0, mainH],
+    [mainMaxX, -mainD / 2, 0, mainH],
+    [mainMinX, upperFrontZ, cantileverY, mainH],
+  ]) {
+    const corner = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.13, h1 - h0, 0.13), trimMat));
+    corner.position.set(cx, (h0 + h1) / 2, cz);
+    houseGroup.add(corner);
   }
 
+  // Full-depth Left (-X) & Right (+X) gable triangles spanning z = -3.90 .. +5.02 cleanly under ONE continuous roof!
   for (const side of [-1, 1]) {
     const gx = side < 0 ? mainMinX + 0.11 : mainMaxX - 0.11;
-    const gable = createGablePrism(mainD, mainRise, 0.24, sidingMat, 2.35, 2.35);
+    const gable = createGablePrism(fullMainD, mainRise, 0.24, sidingMat, 2.35, 2.35);
     gable.rotation.y = Math.PI / 2;
-    gable.position.set(gx, mainH, 0);
+    gable.position.set(gx, mainH, mainRoofCz);
     houseGroup.add(gable);
 
-    const vent = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.42), trimMat));
-    vent.position.set(side < 0 ? mainMinX - 0.02 : mainMaxX + 0.02, mainH + mainRise * 0.56, 0);
+    // Rectangular attic louver vent (on -X centered; on +X high under the gable peak directly above the tall stairwell window per f_027.jpg & f_028.jpg!)
+    const ventZ = side < 0 ? mainRoofCz : 0.66;
+    const ventY = side < 0 ? mainH + mainRise * 0.56 : 6.72;
+    const ventW = side < 0 ? 0.42 : 0.34;
+    const ventH = side < 0 ? 0.56 : 0.42;
+    const vent = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, ventH, ventW), trimMat));
+    vent.position.set(side < 0 ? mainMinX - 0.02 : mainMaxX + 0.02, ventY, ventZ);
     houseGroup.add(vent);
     for (let l = 0; l < 6; l++) {
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.34), darkMetalMat);
-      slat.position.set(side < 0 ? mainMinX - 0.025 : mainMaxX + 0.025, mainH + mainRise * 0.56 - 0.18 + l * 0.072, 0);
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.02, ventW - 0.08), darkMetalMat);
+      slat.position.set(side < 0 ? mainMinX - 0.025 : mainMaxX + 0.025, ventY - ventH * 0.34 + l * (ventH * 0.135), ventZ);
       houseGroup.add(slat);
     }
   }
 
+  // ONE single continuous gable roof over the entire 2-story house & cantilevered front entry (f_001.jpg, f_004.jpg, f_032.jpg!)
   const mainRoof = createGableRoof({
-    span: mainD,
+    span: fullMainD,
     length: mainW,
     rise: mainRise,
     eaveOverhang: 0.58,
-    gableOverhang: 0.4,
+    gableOverhang: 0.42,
     thickness: 0.18,
     roofMat,
     trimMat,
@@ -1335,106 +1444,58 @@ export function buildHomeScene(scene) {
     gutterMat,
     addGutters: true,
     exposedRafters: true,
-    rafterSpacing: 0.65,
+    rafterSpacing: 0.62,
   });
   mainRoof.rotation.y = Math.PI / 2;
-  mainRoof.position.set(mainCx, mainH, 0);
+  mainRoof.position.set(mainCx, mainH, mainRoofCz);
   houseGroup.add(mainRoof);
 
-  // --- 2-STORY STEPPED-OUT REAR RIGHT BAY (3 tall picture windows near backyard gate: fe_01_222s.jpg, fe_08_236s.jpg, fe_33_412s.jpg, fe_39_430s.jpg!) ---
-  const bayOut = 0.62;                 // steps out +0.62m from mainMaxX (6.40 -> 7.02)
-  const bayMaxX = mainMaxX + bayOut;   // 7.02
-  const bayMinZ = -mainD / 2;          // -3.90 (flush with backyard wall)
-  const bayMaxZ = -0.25;               // inside corner right behind Mitsubishi HVAC unit!
-  const bayD = bayMaxZ - bayMinZ;      // 3.65m
-  const bayCz = (bayMinZ + bayMaxZ) / 2;
-
-  const bayFound = addShadow(new THREE.Mesh(
-    new THREE.BoxGeometry(bayOut + 0.06, 0.26, bayD + 0.08),
-    new THREE.MeshStandardMaterial({ color: 0x7b7d7c, roughness: 0.95 })
-  ));
-  bayFound.position.set(mainMaxX + bayOut / 2, 0.13, bayCz);
-  houseGroup.add(bayFound);
-
-  const bayBody = createWorldTiledBox(bayOut, mainH, bayD, sidingMat, 2.35, 2.35);
-  bayBody.position.set(mainMaxX + bayOut / 2, mainH / 2, bayCz);
-  houseGroup.add(bayBody);
-  addCollider(mainMaxX - 0.02, bayMaxX + 0.04, bayMinZ - 0.02, bayMaxZ + 0.02, 10);
-  minimapFeatures.push({ type: 'house', x: mainMaxX + bayOut / 2, z: bayCz, w: bayOut, d: bayD });
-
-  // Crisp white corner trim boards on the stepped-out rear bay & inside alcove corner (fe_08_236s.jpg, fe_39_430s.jpg!)
-  for (const [bx, bz] of [[bayMaxX, bayMinZ], [bayMaxX, bayMaxZ], [mainMaxX, bayMaxZ]]) {
-    const bc = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.13, mainH, 0.13), trimMat));
-    bc.position.set(bx, mainH / 2, bz);
-    houseGroup.add(bc);
+  // Subtle louvered grey eave soffit vents tilted flush against the sloped underside between exposed rafters (f_001.jpg, f_004.jpg!)
+  const mainRoofSlope = Math.atan2(mainRise, fullMainD / 2);
+  const soffitVentMat = new THREE.MeshStandardMaterial({ color: 0x676f78, roughness: 0.82 });
+  for (const vx of [1.2, 2.75, 4.35, 5.75]) {
+    const sv = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 0.14), soffitVentMat);
+    sv.position.set(vx, mainH - 0.015, upperFrontZ + 0.16);
+    sv.rotation.x = mainRoofSlope;
+    houseGroup.add(sv);
   }
 
-  // Sloped upper gable wall triangle + seamless rear roof extension covering the stepped-out bay!
-  const bayTopAtMaxZ = mainRise * (1 - Math.abs(bayMaxZ) / (mainD / 2));
-  const bayGableShape = new THREE.Shape();
-  bayGableShape.moveTo(bayMinZ, 0);
-  bayGableShape.lineTo(bayMaxZ, 0);
-  bayGableShape.lineTo(bayMaxZ, bayTopAtMaxZ);
-  bayGableShape.closePath();
-  const bayGableGeo = new THREE.ExtrudeGeometry(bayGableShape, { depth: bayOut, bevelEnabled: false });
-  const bgUV = bayGableGeo.attributes.uv;
-  for (let i = 0; i < bgUV.count; i++) {
-    bgUV.setXY(i, bgUV.getX(i) / 2.35, bgUV.getY(i) / 2.35);
-  }
-  bgUV.needsUpdate = true;
-  bayGableGeo.rotateY(-Math.PI / 2);
-  const bayGable = addShadow(new THREE.Mesh(bayGableGeo, sidingMat));
-  bayGable.position.set(bayMaxX, mainH, 0);
-  houseGroup.add(bayGable);
+  // Continuous upper-front white downspout dropping straight down the flush 2nd-story siding onto the sunroom roof (f_001.jpg, f_004.jpg!)
+  const upperDsX = 3.62;
+  const upperDsElbowTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.56), gutterMat));
+  upperDsElbowTop.position.set(upperDsX, mainH - 0.18, upperFrontZ + 0.28);
+  upperDsElbowTop.rotation.x = -0.42;
+  houseGroup.add(upperDsElbowTop);
+  const upperDsPipe = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.9, 0.075), gutterMat));
+  upperDsPipe.position.set(upperDsX, mainH - 1.72, upperFrontZ + 0.055);
+  houseGroup.add(upperDsPipe);
+  const upperDsSpout = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.075, 0.34), gutterMat);
+  upperDsSpout.position.set(upperDsX, 3.06, upperFrontZ + 0.18);
+  upperDsSpout.rotation.x = 0.24;
+  houseGroup.add(upperDsSpout);
 
-  const baySlopeAng = Math.atan2(mainRise, mainD / 2);
-  const bayEave = 0.58;
-  const bayHalfSpan = mainD / 2 + bayEave;
-  const baySlopeDrop = bayEave * Math.tan(baySlopeAng);
-  const baySlopeLen = Math.hypot(bayHalfSpan, mainRise + baySlopeDrop);
-  const bayRoofW = bayOut + 0.42;
-  const bayRoofSlab = createWorldTiledBox(bayRoofW, 0.18, baySlopeLen, roofMat, 1.85, 1.85);
-  bayRoofSlab.position.set(
-    mainMaxX + bayRoofW / 2 + 0.02,
-    mainH + mainRise - (mainRise + baySlopeDrop) / 2 + 0.09,
-    -bayHalfSpan / 2
-  );
-  bayRoofSlab.rotation.x = -baySlopeAng;
-  houseGroup.add(bayRoofSlab);
-  const bayFascia = addShadow(new THREE.Mesh(new THREE.BoxGeometry(bayRoofW + 0.04, 0.19, 0.055), trimMat));
-  bayFascia.position.set(mainMaxX + bayRoofW / 2 + 0.02, mainH - baySlopeDrop - 0.01, -bayHalfSpan - 0.01);
-  houseGroup.add(bayFascia);
-
-  // --- CANTILEVERED 2ND-STORY OVERHANG DIRECTLY ABOVE THE FRONT DOOR (fe_20_260s.jpg, fe_10_240s.jpg!) ---
-  // Flush with mainMaxX (+6.40) so the right wall rises smoothly into the 2nd-story overhang!
-  const ovW = 2.86;    // x = +3.54 .. +6.40
-  const ovCx = 4.97;
-  const ovD = 1.12;    // projects forward from z = +3.90 to z = +5.02
-  const ovH = mainH - 3.3;
-  const overhangBox = createWorldTiledBox(ovW, ovH, ovD, sidingMat, 2.35, 2.35);
-  overhangBox.position.set(ovCx, 3.3 + ovH / 2, mainD / 2 + ovD / 2);
-  houseGroup.add(overhangBox);
-
-  // White painted underside ceiling + subtle joists under the cantilevered 2nd-story overhang (fe_10_240s.jpg, fe_20_260s.jpg!)
+  // --- RECESSED FRONT-ENTRY CANTILEVER UNDERSIDE SOFFIT, EXPOSED JOISTS, LANTERN & WIND CHIME (f_004.jpg, f_007.jpg, f_008.jpg!) ---
+  const ovW = mainMaxX - 3.6; // 2.80m (x = +3.60 .. +6.40)
+  const ovCx = 3.6 + ovW / 2; // +5.00
   const ovSoffit = addShadow(new THREE.Mesh(new THREE.BoxGeometry(ovW, 0.06, ovD), soffitMat), false, true);
-  ovSoffit.position.set(ovCx, 3.29, mainD / 2 + ovD / 2);
+  ovSoffit.position.set(ovCx, cantileverY - 0.01, mainD / 2 + ovD / 2);
   houseGroup.add(ovSoffit);
   for (let j = 0; j <= 5; j++) {
-    const jx = ovCx - ovW / 2 + 0.08 + ((ovW - 0.16) * j) / 5;
-    const joist = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, ovD - 0.04), trimMat);
-    joist.position.set(jx, 3.255, mainD / 2 + ovD / 2);
+    const jx = 3.68 + ((ovW - 0.16) * j) / 5;
+    const joist = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, ovD - 0.04), trimMat);
+    joist.position.set(jx, cantileverY - 0.055, mainD / 2 + ovD / 2);
     houseGroup.add(joist);
   }
-  // Roof extension covering the cantilevered overhang
-  const ovRoof = createWorldTiledBox(ovW + 0.55, 0.14, ovD + 0.58, roofMat, 1.85, 1.85);
-  ovRoof.position.set(ovCx + 0.12, mainH - 0.04, mainD / 2 + ovD / 2 + 0.12);
-  ovRoof.rotation.x = 0.22;
-  houseGroup.add(ovRoof);
-  const ovFascia = addShadow(new THREE.Mesh(new THREE.BoxGeometry(ovW + 0.6, 0.18, 0.06), trimMat));
-  ovFascia.position.set(ovCx + 0.12, mainH - 0.2, mainD / 2 + ovD + 0.4);
-  houseGroup.add(ovFascia);
+  // Crisp thin dark metal drip-edge trim wrapping front & right bottom lip of cantilevered 2nd floor (f_004.jpg, f_007.jpg!)
+  const dripMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.65 });
+  const dripFront = new THREE.Mesh(new THREE.BoxGeometry(ovW + 0.02, 0.016, 0.02), dripMat);
+  dripFront.position.set(ovCx, cantileverY - 0.01, upperFrontZ + 0.004);
+  houseGroup.add(dripFront);
+  const dripRight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.016, ovD + 0.02), dripMat);
+  dripRight.position.set(mainMaxX + 0.004, cantileverY - 0.01, mainD / 2 + ovD / 2);
+  houseGroup.add(dripRight);
 
-  // Flush Black Entry Ceiling Lantern mounted under the cantilevered overhang (fe_20_260s.jpg!)
+  // Flush Black Entry Ceiling Lantern mounted under the cantilevered overhang (f_007.jpg, f_008.jpg!)
   const entryFixture = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.24), darkMetalMat);
   entryFixture.position.set(4.82, 3.2, mainD / 2 + 0.62);
   houseGroup.add(entryFixture);
@@ -1445,6 +1506,97 @@ export function buildHomeScene(scene) {
   entryLight.position.set(4.82, 2.95, mainD / 2 + 0.8);
   houseGroup.add(entryLight);
   eveningPointLights.push({ light: entryLight, maxIntensity: 3.4 });
+
+  // Delicate Hanging Tubular Wind Chime dangling from front-right corner of cantilever ceiling (f_007.jpg, f_008.jpg, f_031.jpg!)
+  const entryChimeGroup = new THREE.Group();
+  const entryChimeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 8), silverMetalMat);
+  entryChimeTop.position.y = -0.18;
+  entryChimeGroup.add(entryChimeTop);
+  const entryChimeWire = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 5), darkMetalMat);
+  entryChimeWire.position.y = -0.09;
+  entryChimeGroup.add(entryChimeWire);
+  for (let t = 0; t < 5; t++) {
+    const a = (t / 5) * Math.PI * 2;
+    const len = 0.28 + (t % 3) * 0.06;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, len, 6), silverMetalMat);
+    tube.position.set(Math.cos(a) * 0.032, -0.22 - len / 2, Math.sin(a) * 0.032);
+    entryChimeGroup.add(tube);
+  }
+  entryChimeGroup.position.set(6.14, cantileverY - 0.04, upperFrontZ - 0.22);
+  houseGroup.add(entryChimeGroup);
+
+  // --- 2-STORY STEPPED-OUT REAR RIGHT (+X NORTH) BAY WITH ITS OWN PARALLEL GABLE ROOF (f_001, f_007, f_008, f_012, f_027, f_028 & 43.2 pts/m² LiDAR!) ---
+  // LiDAR proves the North bay's front (+Z) eave lands right under the main gable ridge (z ≈ +0.50), with eave height ~0.25m below mainH and ridge ~0.95m below mainRidge!
+  const bayOut = 1.48;                 // steps out +1.48m from mainMaxX (6.40 -> 7.88)
+  const bayMaxX = mainMaxX + bayOut;   // 7.88
+  const bayMinZ = -mainD / 2;          // -3.90 (flush with backyard wall)
+  const bayMaxZ = 0.05;                // inside corner right behind Mitsubishi HVAC; +0.44m front eave lands at z=+0.49 right under main ridge (+0.56)!
+  const bayD = bayMaxZ - bayMinZ;      // 3.95m
+  const bayCz = (bayMinZ + bayMaxZ) / 2; // -1.925
+  const bayH = 5.86;                   // matches LiDAR bay eave (~0.28m below mainH, passing cleanly ABOVE the tall stairwell window per f_027 & f_028!)
+  const bayRise = 0.78;                // matching ~18° parallel gable pitch (bayRidge = 6.64m, 0.96m below mainRidge 7.60m per USGS LiDAR!)
+
+  const bayFound = addShadow(new THREE.Mesh(
+    new THREE.BoxGeometry(bayOut + 0.06, 0.26, bayD + 0.08),
+    new THREE.MeshStandardMaterial({ color: 0x7b7d7c, roughness: 0.95 })
+  ));
+  bayFound.position.set(mainMaxX + bayOut / 2, 0.13, bayCz);
+  houseGroup.add(bayFound);
+
+  const bayBody = createWorldTiledBox(bayOut, bayH, bayD, sidingMat, 2.35, 2.35);
+  bayBody.position.set(mainMaxX + bayOut / 2, bayH / 2, bayCz);
+  houseGroup.add(bayBody);
+  addCollider(mainMaxX - 0.02, bayMaxX + 0.04, bayMinZ - 0.02, bayMaxZ + 0.02, 10);
+  minimapFeatures.push({ type: 'house', x: mainMaxX + bayOut / 2, z: bayCz, w: bayOut, d: bayD });
+
+  // Outer (+X) gable triangle & small rectangular attic louver vent on the stepped-out bay (f_027.jpg!)
+  const bayGable = createGablePrism(bayD, bayRise, 0.24, sidingMat, 2.35, 2.35);
+  bayGable.rotation.y = Math.PI / 2;
+  bayGable.position.set(bayMaxX - 0.11, bayH, bayCz);
+  houseGroup.add(bayGable);
+
+  const bayVent = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.36), trimMat));
+  bayVent.position.set(bayMaxX + 0.02, bayH + bayRise * 0.45, bayCz);
+  houseGroup.add(bayVent);
+  for (let l = 0; l < 4; l++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.018, 0.28), darkMetalMat);
+    slat.position.set(bayMaxX + 0.025, bayH + bayRise * 0.45 - 0.08 + l * 0.052, bayCz);
+    houseGroup.add(slat);
+  }
+
+  // Crisp white corner trim boards on outer corners & white vertical corner downspout on front-outer (+X, +Z) corner (f_012.jpg, f_027.jpg!)
+  for (const [bx, bz] of [[bayMaxX, bayMinZ], [bayMaxX, bayMaxZ]]) {
+    const bc = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, bayH, 0.11), trimMat));
+    bc.position.set(bx, bayH / 2, bz);
+    houseGroup.add(bc);
+  }
+  const bayDsPipe = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.085, bayH - 0.14, 0.085), gutterMat));
+  bayDsPipe.position.set(bayMaxX + 0.05, (bayH - 0.14) / 2, bayMaxZ + 0.05);
+  houseGroup.add(bayDsPipe);
+  const bayDsElbow = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.48), gutterMat));
+  bayDsElbow.position.set(bayMaxX + 0.05, bayH - 0.14, bayMaxZ + 0.24);
+  bayDsElbow.rotation.x = -0.35;
+  houseGroup.add(bayDsElbow);
+
+  // Parallel lower gable roof covering the stepped-out North bay with exposed rafters & white gutters (f_012.jpg, f_027.jpg!)
+  const bayRoof = createGableRoof({
+    span: bayD,
+    length: bayOut + 0.45,
+    rise: bayRise,
+    eaveOverhang: 0.44,
+    gableOverhang: 0.34,
+    thickness: 0.16,
+    roofMat,
+    trimMat,
+    soffitMat,
+    gutterMat,
+    addGutters: true,
+    exposedRafters: true,
+    rafterSpacing: 0.56,
+  });
+  bayRoof.rotation.y = Math.PI / 2;
+  bayRoof.position.set(mainMaxX + bayOut / 2 - 0.2, bayH, bayCz);
+  houseGroup.add(bayRoof);
 
   // --- HELPER TO PLACE WINDOWS ---
   function placeWindow(parent, cfg, x, y, z, rotY) {
@@ -1465,14 +1617,14 @@ export function buildHomeScene(scene) {
     parent.add(win);
   }
 
-  // --- FRONT ENTRY DOOR & ENTRY WINDOWS ON +Z WALL OF 2-STORY HOUSE (fe_20_260s.jpg, fe_25_270s.jpg!) ---
+  // --- FRONT ENTRY DOOR & ENTRY WINDOWS ON +Z WALL OF 2-STORY HOUSE (f_001, f_004, f_007, f_008!) ---
   const frontDeckY = 0.68;
 
-  // 2nd-story wide horizontal slider window right on the cantilevered front entry overhang (fe_20_260s.jpg!)
-  placeWindow(houseGroup, { w: 1.95, h: 1.15, cols: 2, rows: 1 }, ovCx - 0.05, 5.2, mainD / 2 + ovD + 0.01, 0);
+  // 2nd-story wide horizontal slider window on the flush upper front wall directly above Front Door (f_001.jpg, f_004.jpg!)
+  placeWindow(houseGroup, { w: 1.98, h: 1.12, cols: 2, rows: 1 }, ovCx - 0.08, 5.1, upperFrontZ + 0.01, 0);
 
-  // 2nd-story front slider window above garage roof (f_04_038s.jpg!)
-  placeWindow(houseGroup, { w: 1.92, h: 1.18, cols: 2, rows: 1 }, -2.2, 5.05, mainD / 2 + 0.01, 0);
+  // 2nd-story front slider window above garage/sunroom roof on the EXACT SAME flush +Z plane (f_001.jpg, f_004.jpg, front.jpg!)
+  placeWindow(houseGroup, { w: 1.92, h: 1.14, cols: 2, rows: 1 }, -1.85, 5.08, upperFrontZ + 0.01, 0);
 
   // Dark Charcoal-Navy 6-Panel Front Door with Lush Evergreen Wreath (cleanly clear of left eave!)
   const frontDoor = createEntryDoor({
@@ -1486,7 +1638,7 @@ export function buildHomeScene(scene) {
   frontDoor.position.set(4.82, frontDeckY, mainD / 2 + 0.01);
   houseGroup.add(frontDoor);
 
-  // Black wrought-iron scrolled "WELCOME" topper cutout centered cleanly above Front Door frame (fe_20_260s.jpg!)
+  // Black wrought-iron scrolled "WELCOME" topper cutout centered cleanly above Front Door frame (f_007.jpg, f_008.jpg!)
   const welTopCanvas = document.createElement('canvas');
   welTopCanvas.width = 320;
   welTopCanvas.height = 96;
@@ -1540,11 +1692,11 @@ export function buildHomeScene(scene) {
   doormat.position.set(4.82, frontDeckY + 0.015, mainD / 2 + 0.45);
   houseGroup.add(doormat);
 
-  // Tall vertical picture window to the RIGHT of Front Door (fe_20_260s.jpg!)
+  // Tall vertical picture window to the RIGHT of Front Door (f_007.jpg, f_008.jpg!)
   placeWindow(houseGroup, { w: 0.86, h: 2.08, cols: 1, rows: 1 }, 6.02, frontDeckY + 1.08, mainD / 2 + 0.01, 0);
 
-  // Narrow tall sidelight window to the LEFT of Front Door (fe_25_270s.jpg!)
-  placeWindow(houseGroup, { w: 0.42, h: 2.04, cols: 1, rows: 1 }, 3.92, frontDeckY + 1.06, mainD / 2 + 0.01, 0);
+  // Narrow tall sidelight window to the LEFT of Front Door (f_007.jpg, f_008.jpg!)
+  placeWindow(houseGroup, { w: 0.42, h: 2.04, cols: 1, rows: 1 }, 4.02, frontDeckY + 1.06, mainD / 2 + 0.01, 0);
 
   // --- LEFT (-X) GABLE WALL WINDOWS (f_09_083s.jpg & f_11_101s.jpg) ---
   placeWindow(houseGroup, { w: 0.68, h: 0.94, cols: 2, rows: 1 }, mainMinX - 0.01, 4.82, -2.75, -Math.PI / 2);
@@ -1553,29 +1705,31 @@ export function buildHomeScene(scene) {
   placeWindow(houseGroup, { w: 1.48, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 1.65, -1.55, -Math.PI / 2);
   placeWindow(houseGroup, { w: 1.48, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 1.65, 1.55, -Math.PI / 2);
 
-  // --- RIGHT (+X) STEPPED WALL: WINDOWS, CORAL-RED ADIRONDACK CHAIR & MITSUBISHI HVAC ---
-  // Exact front-to-back layout from fe_01_222s.jpg, fe_08_236s.jpg, fe_09_238s.jpg, fe_10_240s.jpg, fe_33_412s.jpg, fe_39_430s.jpg!
+  // --- RIGHT (+X) STEPPED WALL: WINDOWS, CORAL-PINK LAWN CHAIR & MITSUBISHI HVAC (f_007, f_008, f_027..f_032!) ---
 
-  // 1) Front recessed wall (x = mainMaxX = +6.40, z = +3.90 back to -0.25):
-  //    2nd-floor wide 2-pane horizontal slider over front corner & cantilever (fe_10_240s.jpg, fe_09_238s.jpg!)
-  placeWindow(houseGroup, { w: 1.85, h: 1.12, cols: 2, rows: 1 }, mainMaxX + 0.01, 4.92, 3.55, Math.PI / 2);
-  //    1st-floor single tall vertical picture window right beside the Front Entry Deck corner (fe_09_238s.jpg, fe_41_436s.jpg!)
-  placeWindow(houseGroup, { w: 0.96, h: 1.72, cols: 1, rows: 1 }, mainMaxX + 0.01, 1.78, 2.85, Math.PI / 2);
-  //    Small high horizontal window directly above the Mitsubishi HVAC unit, tucked up against the stepped-out bay corner (fe_39_430s.jpg!)
-  placeWindow(houseGroup, { w: 0.78, h: 0.50, cols: 1, rows: 1 }, mainMaxX + 0.01, 2.42, 0.28, Math.PI / 2);
+  // 1) Front recessed wall (x = mainMaxX = +6.40, z = +5.02 back to +0.05):
+  //    2nd-floor wide 2-pane horizontal slider spanning right over the cantilevered entry corner (f_004, f_007, f_031, f_032!)
+  placeWindow(houseGroup, { w: 1.88, h: 1.12, cols: 2, rows: 1 }, mainMaxX + 0.01, 4.98, 3.74, Math.PI / 2);
+  //    2nd-floor TALL vertical stairwell picture window tucked cleanly into the inside corner right below bayRoof front eave (f_007, f_008, f_027, f_028!)
+  placeWindow(houseGroup, { w: 0.84, h: 1.88, cols: 1, rows: 1 }, mainMaxX + 0.01, 4.44, 0.66, Math.PI / 2);
+  //    1st-floor tall vertical picture window right beside the Front Entry Deck corner (f_008, f_029, f_030!)
+  placeWindow(houseGroup, { w: 0.96, h: 1.72, cols: 1, rows: 1 }, mainMaxX + 0.01, 1.78, 3.06, Math.PI / 2);
+  //    Small high horizontal window directly above the Mitsubishi HVAC unit, vertically stacked below the tall 2nd-floor stairwell window (f_028, f_029!)
+  placeWindow(houseGroup, { w: 0.84, h: 0.48, cols: 1, rows: 1 }, mainMaxX + 0.01, 2.52, 0.66, Math.PI / 2);
 
-  // 2) Stepped-out rear right bay (x = bayMaxX = +7.02, z = -0.25 back to backyard gate -3.90):
-  //    3 closely-spaced tall vertical picture windows running right up to the backyard gate (fe_01_222s.jpg, fe_02_224s.jpg, fe_33_412s.jpg, fe_38_427s.jpg!)
-  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -0.95, Math.PI / 2);
-  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -2.05, Math.PI / 2);
-  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -3.15, Math.PI / 2);
-  //    2nd-floor slider window above the 3 tall rear windows (fe_33_412s.jpg top!)
-  placeWindow(houseGroup, { w: 1.45, h: 1.05, cols: 2, rows: 1 }, bayMaxX + 0.01, 4.85, -2.10, Math.PI / 2);
+  // 2) Stepped-out rear right bay (x = +6.40 .. +7.88, z = +0.05 back to -3.90):
+  //    FRONT (+Z) face of stepped-out bay: tall vertical picture window with lower 2-pane horizontal slider transom (f_008.jpg, f_029.jpg!)
+  placeWindow(houseGroup, { w: 0.96, h: 1.48, cols: 1, rows: 1 }, mainMaxX + bayOut * 0.54, 1.98, bayMaxZ + 0.01, 0);
+  placeWindow(houseGroup, { w: 0.96, h: 0.4, cols: 2, rows: 1 }, mainMaxX + bayOut * 0.54, 1.02, bayMaxZ + 0.01, 0);
+  //    OUTER (+X) face of stepped-out bay: 3 tall 1st-floor picture windows + WIDE 3-pane 2nd-floor horizontal slider (f_027.jpg!)
+  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -0.78, Math.PI / 2);
+  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -1.92, Math.PI / 2);
+  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -3.06, Math.PI / 2);
+  placeWindow(houseGroup, { w: 2.32, h: 1.1, cols: 3, rows: 1 }, bayMaxX + 0.01, 4.68, -1.92, Math.PI / 2);
 
-  // 3) Grounded Slatted Coral-Red / Salmon Plastic Adirondack Chair sitting on the gravel right beside the HVAC unit (fe_09_238s.jpg, fe_39_430s.jpg!)
-  const redChairMat = new THREE.MeshStandardMaterial({ color: 0xc65b50, roughness: 0.65 });
+  // 3) Grounded Slatted Coral-Pink Plastic Lawn Armchair sitting on the white river pebbles beside the HVAC unit (f_030.jpg!)
+  const redChairMat = new THREE.MeshStandardMaterial({ color: 0xc8615d, roughness: 0.62 });
   const adirChair = new THREE.Group();
-  // Front & rear angled legs touching y = 0 cleanly
   for (const lz of [-0.26, 0.26]) {
     const fLeg = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.06), redChairMat));
     fLeg.position.set(0.24, 0.28, lz);
@@ -1584,17 +1738,14 @@ export function buildHomeScene(scene) {
     rLeg.position.set(-0.24, 0.21, lz);
     rLeg.rotation.z = 0.28;
     adirChair.add(rLeg);
-    // Wide slanted Adirondack armrests
     const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.11), redChairMat));
     arm.position.set(0.04, 0.56, lz * 1.08);
     adirChair.add(arm);
   }
-  // Slanted seat slats
   const acSeat = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.055, 0.52), redChairMat));
   acSeat.position.set(0.02, 0.35, 0);
   acSeat.rotation.z = 0.16;
   adirChair.add(acSeat);
-  // 5-slat fan-shaped curved Adirondack backrest
   for (let s = -2; s <= 2; s++) {
     const slatH = 0.72 - Math.abs(s) * 0.045;
     const slat = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.04, slatH, 0.085), redChairMat));
@@ -1603,12 +1754,12 @@ export function buildHomeScene(scene) {
     slat.rotation.x = -s * 0.06;
     adirChair.add(slat);
   }
-  adirChair.position.set(mainMaxX + 0.42, 0.015, 1.55);
+  adirChair.position.set(mainMaxX + 0.42, 0.015, 1.92);
   adirChair.rotation.y = 0.14;
   houseGroup.add(adirChair);
-  addContactShadow(mainMaxX + 0.42, 0.025, 1.55, 0.8, 0.8);
+  addContactShadow(mainMaxX + 0.42, 0.025, 1.92, 0.8, 0.8);
 
-  // 4) Mitsubishi Stacked Dual-Fan Heat Pump Condenser tucked inside the stepped-in alcove right below the small high window (fe_08_236s.jpg, fe_39_430s.jpg!)
+  // 4) Mitsubishi Stacked Dual-Fan Heat Pump Condenser + Grey Disconnect Box & Flex Conduit tucked in alcove (f_029.jpg, f_030.jpg!)
   const hvacGroup = new THREE.Group();
   const hvacPad = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.09, 1.12), stepStoneMat));
   hvacPad.position.y = 0.045;
@@ -1619,14 +1770,20 @@ export function buildHomeScene(scene) {
   const hvacBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.34, 0.96), hvacMats));
   hvacBody.position.set(0, 0.76, 0);
   hvacGroup.add(hvacBody);
-  // Top steel wall-mount tie bracket seated on cabinet top & vertical white line-set conduit tucked cleanly into the inside corner (fe_08_236s.jpg!)
   const hvacBracket = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.05), silverMetalMat);
   hvacBracket.position.set(-0.08, 1.44, 0.26);
   hvacGroup.add(hvacBracket);
+  // Grey NEMA wall electrical disconnect box mounted upper-right of the Mitsubishi unit (f_029.jpg, f_030.jpg!)
+  const discBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.18), new THREE.MeshStandardMaterial({ color: 0x8f949a, roughness: 0.62, metalness: 0.25 })));
+  discBox.position.set(-0.24, 1.56, -0.44);
+  hvacGroup.add(discBox);
+  const discWhip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6), darkMetalMat);
+  discWhip.position.set(-0.24, 1.24, -0.44);
+  hvacGroup.add(discWhip);
   const hvacConduit = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.55, 0.09), trimMat);
   hvacConduit.position.set(-0.26, 2.1, -0.55);
   hvacGroup.add(hvacConduit);
-  hvacGroup.position.set(mainMaxX + 0.32, 0.015, 0.34);
+  hvacGroup.position.set(mainMaxX + 0.32, 0.015, 0.66);
   houseGroup.add(hvacGroup);
 
   // --- REAR (-Z) FACADE WINDOWS, SLIDING DOOR, STAIRS, POWERWALLS ---
@@ -1841,12 +1998,18 @@ export function buildHomeScene(scene) {
       frontDeckGroup.add(post);
     }
   }
-  // Stacked firewood neatly stored under the raised front deck (436s!)
-  for (let i = 0; i < 6; i++) {
-    const fw = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.65, 7), redwoodBarkMat));
-    fw.rotation.z = Math.PI / 2;
-    fw.position.set(fdMaxX - 0.65, 0.12 + (i % 3) * 0.16, fdMinZ + 0.65 + Math.floor(i / 3) * 0.25);
-    frontDeckGroup.add(fw);
+  // Neatly stacked grey concrete paver bricks stored under the front deck beside the gravel path (f_030.jpg!)
+  const brickMatA = new THREE.MeshStandardMaterial({ color: 0xa29d93, roughness: 0.94 });
+  const brickMatB = new THREE.MeshStandardMaterial({ color: 0x8d887e, roughness: 0.94 });
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 3; col++) {
+      const paver = addShadow(new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.068, 0.16),
+        (row + col) % 2 === 0 ? brickMatA : brickMatB
+      ));
+      paver.position.set(fdMaxX - 0.34, 0.045 + row * 0.072, fdMinZ + 0.34 + col * 0.175 + (row % 2) * 0.03);
+      frontDeckGroup.add(paver);
+    }
   }
 
   // Dark-Stained Vertical Baluster Railing along outer +X edge of Front Deck (fe_11_242s.jpg, fe_20_260s.jpg!)
@@ -2370,24 +2533,34 @@ export function buildHomeScene(scene) {
   frontRoof.position.set(garCx, garH, wingZStart + wingLen / 2 - 0.1);
   frontWing.add(frontRoof);
 
-  // Twin Symmetrical Rectangular Skylight Domes straddling the front wing roof ridge (matching satellite view & interior porch skylight!)
-  const skylightGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xcbe2f6, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.78 });
+  // Twin Symmetrical Bubble-Dome Skylights straddling the front wing roof ridge (f_031.jpg, f_032.jpg & satellite view!)
+  const skylightDomeMat = new THREE.MeshPhysicalMaterial({ color: 0xecf3f9, roughness: 0.14, metalness: 0.06, transparent: true, opacity: 0.88 });
   const skylightSpecs = [
     { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * (garRise / (garW / 2)) + 0.14, z: 6.4, rz: porchSlopeAngle },
     { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
   ];
   for (const sk of skylightSpecs) {
-    const skFrame = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 1.32), trimMat));
-    skFrame.position.set(sk.x, sk.y, sk.z);
-    skFrame.rotation.z = sk.rz;
-    frontWing.add(skFrame);
-    const skGlass = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.18, 1.18), skylightGlassMat);
-    skGlass.position.set(sk.x, sk.y + 0.04, sk.z);
-    skGlass.rotation.z = sk.rz;
-    frontWing.add(skGlass);
+    const skGrp = new THREE.Group();
+    skGrp.position.set(sk.x, sk.y, sk.z);
+    skGrp.rotation.z = sk.rz;
+    skGrp.add(addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 1.32), trimMat)));
+    const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), skylightDomeMat);
+    bubble.scale.set(0.86, 0.44, 1.06);
+    bubble.position.y = 0.05;
+    skGrp.add(bubble);
+    frontWing.add(skGrp);
   }
 
-  const chimney = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.08, 12), silverMetalMat));
+  // Sunroom-corner white downspout elbowing off the sunroom eave gutter down the post between covered porch & 3 sunroom windows (f_001.jpg!)
+  const sunDsElbow = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.08), gutterMat));
+  sunDsElbow.position.set(3.86, garH - 0.18, 7.22);
+  sunDsElbow.rotation.z = 0.42;
+  frontWing.add(sunDsElbow);
+  const sunDsPipe = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.55, 0.08), gutterMat));
+  sunDsPipe.position.set(3.66, 1.32, 7.22);
+  frontWing.add(sunDsPipe);
+
+  const chimney = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.08, 12), darkMetalMat));
   chimney.position.set(garCx + 0.65, garH + garRise + 0.34, 5.3);
   frontWing.add(chimney);
   const chimneyCap = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12), darkMetalMat));
@@ -3596,11 +3769,11 @@ export function buildHomeScene(scene) {
   addCollider(9.1, 9.48, -17.6, -3.95, 2.2);
   minimapFeatures.push({ type: 'fence', x1: 9.28, z1: -17.6, x2: 9.28, z2: -3.95 });
 
-  // Wooden backyard gate opening directly from the stepping-stone path (z=-3.92) INTO the green fenced backyard (fe_00_220s.jpg, fe_01_222s.jpg, fe_33_412s.jpg!)
-  // Left latch post & short fence wing attached to the stepped-out rear house corner (x=7.02..7.52)
-  exportRoot.add(createFenceRun({ x1: 7.02, z1: -3.92, x2: 7.52, z2: -3.92, height: 1.48, fenceMat, postMat: woodPostMat }));
-  // Right gate leaf swung open inward into the backyard from the outer corner (x=9.28, z=-3.95) -> wide walkable entry (x=7.52..8.85)!
-  exportRoot.add(createFenceRun({ x1: 9.28, z1: -3.95, x2: 8.82, z2: -4.85, height: 1.48, fenceMat, postMat: woodPostMat }));
+  // Wooden backyard gate opening directly from the stepping-stone path (z=-3.92) INTO the green fenced backyard (fe_00_220s.jpg, fe_01_222s.jpg, f_008.jpg!)
+  // Left latch post & short fence wing attached to the deeper stepped-out rear bay corner (x=7.88..8.12)
+  exportRoot.add(createFenceRun({ x1: 7.88, z1: -3.92, x2: 8.12, z2: -3.92, height: 1.48, fenceMat, postMat: woodPostMat }));
+  // Right gate leaf swung open inward into the backyard from the outer corner (x=9.28, z=-3.95) -> wide walkable entry (x=8.12..9.05)!
+  exportRoot.add(createFenceRun({ x1: 9.28, z1: -3.95, x2: 8.95, z2: -4.85, height: 1.48, fenceMat, postMat: woodPostMat }));
 
   // Sculpted Ceramic Lantern Owl perched right on the wooden gate rail beside the back-right corner (sheet_3.jpg 416s!)
   const owlGroup = new THREE.Group();
@@ -3632,7 +3805,7 @@ export function buildHomeScene(scene) {
   owlBeak.rotation.x = Math.PI / 2 + 0.35;
   owlBeak.position.set(0, 0.185, 0.105);
   owlGroup.add(owlBeak);
-  owlGroup.position.set(7.18, 1.48, -3.92);
+  owlGroup.position.set(8.0, 1.48, -3.92);
   owlGroup.rotation.y = Math.PI;
   exportRoot.add(owlGroup);
 
