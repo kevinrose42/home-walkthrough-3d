@@ -29146,6 +29146,164 @@
 	}
 
 	/**
+	 * A class for generating a two-dimensional ring geometry.
+	 *
+	 * ```js
+	 * const geometry = new THREE.RingGeometry( 1, 5, 32 );
+	 * const material = new THREE.MeshBasicMaterial( { color: 0xffff00, side: THREE.DoubleSide } );
+	 * const mesh = new THREE.Mesh( geometry, material );
+	 * scene.add( mesh );
+	 * ```
+	 *
+	 * @augments BufferGeometry
+	 * @demo scenes/geometry-browser.html#RingGeometry
+	 */
+	class RingGeometry extends BufferGeometry {
+
+		/**
+		 * Constructs a new ring geometry.
+		 *
+		 * @param {number} [innerRadius=0.5] - The inner radius of the ring.
+		 * @param {number} [outerRadius=1] - The outer radius of the ring.
+		 * @param {number} [thetaSegments=32] - Number of segments. A higher number means the ring will be more round. Minimum is `3`.
+		 * @param {number} [phiSegments=1] - Number of segments per ring segment. Minimum is `1`.
+		 * @param {number} [thetaStart=0] - Starting angle in radians.
+		 * @param {number} [thetaLength=Math.PI*2] - Central angle in radians.
+		 */
+		constructor( innerRadius = 0.5, outerRadius = 1, thetaSegments = 32, phiSegments = 1, thetaStart = 0, thetaLength = Math.PI * 2 ) {
+
+			super();
+
+			this.type = 'RingGeometry';
+
+			/**
+			 * Holds the constructor parameters that have been
+			 * used to generate the geometry. Any modification
+			 * after instantiation does not change the geometry.
+			 *
+			 * @type {Object}
+			 */
+			this.parameters = {
+				innerRadius: innerRadius,
+				outerRadius: outerRadius,
+				thetaSegments: thetaSegments,
+				phiSegments: phiSegments,
+				thetaStart: thetaStart,
+				thetaLength: thetaLength
+			};
+
+			thetaSegments = Math.max( 3, thetaSegments );
+			phiSegments = Math.max( 1, phiSegments );
+
+			// buffers
+
+			const indices = [];
+			const vertices = [];
+			const normals = [];
+			const uvs = [];
+
+			// some helper variables
+
+			let radius = innerRadius;
+			const radiusStep = ( ( outerRadius - innerRadius ) / phiSegments );
+			const vertex = new Vector3();
+			const uv = new Vector2();
+
+			// generate vertices, normals and uvs
+
+			for ( let j = 0; j <= phiSegments; j ++ ) {
+
+				for ( let i = 0; i <= thetaSegments; i ++ ) {
+
+					// values are generate from the inside of the ring to the outside
+
+					const segment = thetaStart + i / thetaSegments * thetaLength;
+
+					// vertex
+
+					vertex.x = radius * Math.cos( segment );
+					vertex.y = radius * Math.sin( segment );
+
+					vertices.push( vertex.x, vertex.y, vertex.z );
+
+					// normal
+
+					normals.push( 0, 0, 1 );
+
+					// uv
+
+					uv.x = ( vertex.x / outerRadius + 1 ) / 2;
+					uv.y = ( vertex.y / outerRadius + 1 ) / 2;
+
+					uvs.push( uv.x, uv.y );
+
+				}
+
+				// increase the radius for next row of vertices
+
+				radius += radiusStep;
+
+			}
+
+			// indices
+
+			for ( let j = 0; j < phiSegments; j ++ ) {
+
+				const thetaSegmentLevel = j * ( thetaSegments + 1 );
+
+				for ( let i = 0; i < thetaSegments; i ++ ) {
+
+					const segment = i + thetaSegmentLevel;
+
+					const a = segment;
+					const b = segment + thetaSegments + 1;
+					const c = segment + thetaSegments + 2;
+					const d = segment + 1;
+
+					// faces
+
+					indices.push( a, b, d );
+					indices.push( b, c, d );
+
+				}
+
+			}
+
+			// build geometry
+
+			this.setIndex( indices );
+			this.setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) );
+			this.setAttribute( 'normal', new Float32BufferAttribute( normals, 3 ) );
+			this.setAttribute( 'uv', new Float32BufferAttribute( uvs, 2 ) );
+
+		}
+
+		copy( source ) {
+
+			super.copy( source );
+
+			this.parameters = Object.assign( {}, source.parameters );
+
+			return this;
+
+		}
+
+		/**
+		 * Factory method for creating an instance of this class from the given
+		 * JSON object.
+		 *
+		 * @param {Object} data - A JSON object representing the serialized geometry.
+		 * @return {RingGeometry} A new instance.
+		 */
+		static fromJSON( data ) {
+
+			return new RingGeometry( data.innerRadius, data.outerRadius, data.thetaSegments, data.phiSegments, data.thetaStart, data.thetaLength );
+
+		}
+
+	}
+
+	/**
 	 * Creates an one-sided polygonal geometry from one or more path shapes.
 	 *
 	 * ```js
@@ -64206,12 +64364,21 @@ void main() {
 	  ovB2.rotation.z = Math.PI / 2 - 0.14;
 	  ovB2.position.set(8.95, 0.13, -3.72);
 	  sideRailFence.add(ovB2);
-	  // Pale granite slope rock resting on the North ivy bank (v2_44s_rail.jpg!)
+	  // Pale granite slope rock resting on the North ivy bank + 2 weathered cut tree stumps below front entry deck railing (v2_44s_rail.jpg, v3_345s.jpg!)
 	  const slopeRockY = computeSceneGroundY(12.2, -1.2);
 	  const slopeRock = addShadow(new Mesh(new DodecahedronGeometry(0.28, 0), new MeshStandardMaterial({ color: 0xa8a69c, roughness: 0.94 })));
 	  slopeRock.scale.set(1.25, 0.75, 0.95);
 	  slopeRock.position.set(12.2, slopeRockY + 0.16, -1.2);
 	  sideRailFence.add(slopeRock);
+	  const cutStumpBarkMat = new MeshStandardMaterial({ color: 0x564c3d, roughness: 0.96 });
+	  const cutStumpTopMat = new MeshStandardMaterial({ color: 0x8f836d, roughness: 0.92 });
+	  for (const [sx, sz, rad, h] of [[10.35, 5.15, 0.34, 0.62], [10.85, 6.05, 0.25, 0.44]]) {
+	    const sy = computeSceneGroundY(sx, sz);
+	    const stump = addShadow(new Mesh(new CylinderGeometry(rad * 0.92, rad * 1.18, h, 9), [cutStumpBarkMat, cutStumpTopMat, cutStumpBarkMat]));
+	    stump.position.set(sx, sy + h * 0.35, sz);
+	    stump.rotation.set(0.08, sx, -0.06);
+	    sideRailFence.add(stump);
+	  }
 	  exportRoot.add(sideRailFence);
 
 	  // Steep ivy-draped North (+X) ravine slope stretching cleanly from retaining rail (x=9.5) down to Glenwood Dr (x=22.1) (hr_320s, hr_345s, hr_395s!)
@@ -64619,17 +64786,76 @@ void main() {
 	  const car2 = addShadow(new Mesh(new BoxGeometry(0.76, 0.52, 0.62), gaWhiteMat));
 	  car2.position.set(1.22, 0.41, 0);
 	  trainGroup.add(car2);
+	  // Miniature festive green Christmas trees riding on the rear train car (v3_225s.jpg!)
+	  for (const [tx, th, tr] of [[1.08, 0.54, 0.22], [1.44, 0.42, 0.17]]) {
+	    const miniTree = addShadow(new Mesh(new ConeGeometry(tr, th, 8), gaGreenMat));
+	    miniTree.position.set(tx, 0.67 + th * 0.46, 0);
+	    trainGroup.add(miniTree);
+	  }
+	  // Black-and-white striped front cowcatcher angled at the nose of the Santa locomotive (v3_215s.jpg, v3_225s.jpg!)
+	  const cowBase = addShadow(new Mesh(new BoxGeometry(0.36, 0.24, 0.68), gaWhiteMat));
+	  cowBase.position.set(-1.58, 0.22, 0);
+	  cowBase.rotation.z = 0.28;
+	  trainGroup.add(cowBase);
+	  for (let cs = -2; cs <= 2; cs++) {
+	    const cBar = new Mesh(new BoxGeometry(0.38, 0.25, 0.065), darkMetalMat);
+	    cBar.position.set(-1.58, 0.22, cs * 0.14);
+	    cBar.rotation.z = 0.28;
+	    trainGroup.add(cBar);
+	  }
+	  // Red-and-white peppermint pinwheel swirl discs on every Christmas train wheel (v3_225s.jpg!)
+	  const pepC = document.createElement('canvas');
+	  pepC.width = 64; pepC.height = 64;
+	  const pCtx = pepC.getContext('2d');
+	  pCtx.fillStyle = '#f4f2ee';
+	  pCtx.fillRect(0, 0, 64, 64);
+	  for (let w = 0; w < 6; w++) {
+	    pCtx.fillStyle = w % 2 === 0 ? '#cc242c' : '#f4f2ee';
+	    pCtx.beginPath();
+	    pCtx.moveTo(32, 32);
+	    pCtx.arc(32, 32, 30, (w / 6) * Math.PI * 2, ((w + 1) / 6) * Math.PI * 2);
+	    pCtx.closePath();
+	    pCtx.fill();
+	  }
+	  const pepTex = new CanvasTexture(pepC);
+	  pepTex.colorSpace = SRGBColorSpace;
+	  const pepMat = new MeshStandardMaterial({ map: pepTex, roughness: 0.5 });
 	  for (const wx of [-1.2, -0.68, 0.15, 0.55, 1.22]) {
 	    for (const wz of [-0.34, 0.34]) {
-	      const wh = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), gaWhiteMat);
+	      const wh = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), [gaWhiteMat, pepMat, pepMat]);
 	      wh.rotation.x = Math.PI / 2;
 	      wh.position.set(wx, 0.16, wz);
 	      trainGroup.add(wh);
 	    }
 	  }
+	  // Taut white guy-wire tether anchoring the inflatable train cab down to the hillside mound (v3_215s.jpg!)
+	  const tetherP0 = new Vector3(-0.68, 0.96, 0.34);
+	  const tetherP1 = new Vector3(-0.35, 0.02, 1.48);
+	  const tetherDir = tetherP1.clone().sub(tetherP0);
+	  const tetherMesh = new Mesh(new CylinderGeometry(0.008, 0.008, tetherDir.length(), 5), gaWhiteMat);
+	  tetherMesh.position.copy(tetherP0).add(tetherP1).multiplyScalar(0.5);
+	  tetherMesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), tetherDir.normalize());
+	  trainGroup.add(tetherMesh);
 	  trainGroup.position.set(19.7, gaCornerY + 0.15, 37.8);
 	  trainGroup.rotation.y = 0.86;
 	  exportRoot.add(trainGroup);
+	  // Iconic long mossy fallen timber log resting diagonally across the Glenwood Acres hillside mound between the candy canes and Santa train (v3_215s.jpg!)
+	  const gaLogP0 = new Vector3(16.0, computeSceneGroundY(16.0, 35.15) + 0.16, 35.15);
+	  const gaLogP1 = new Vector3(19.35, computeSceneGroundY(19.35, 37.15) + 0.18, 37.15);
+	  const gaLogDir = gaLogP1.clone().sub(gaLogP0);
+	  const gaLogBarkMat = new MeshStandardMaterial({ color: 0x4b5239, roughness: 0.96 });
+	  const gaFallenLog = addShadow(new Mesh(new CylinderGeometry(0.19, 0.25, gaLogDir.length(), 10), gaLogBarkMat));
+	  gaFallenLog.position.copy(gaLogP0).add(gaLogP1).multiplyScalar(0.5);
+	  gaFallenLog.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), gaLogDir.clone().normalize());
+	  exportRoot.add(gaFallenLog);
+	  const gaMossStrip = new Mesh(
+	    new CylinderGeometry(0.20, 0.255, gaLogDir.length() * 0.82, 8, 1, false, -0.7, 1.4),
+	    new MeshStandardMaterial({ color: 0x566e38, roughness: 0.95 })
+	  );
+	  gaMossStrip.position.copy(gaFallenLog.position);
+	  gaMossStrip.position.y += 0.035;
+	  gaMossStrip.quaternion.copy(gaFallenLog.quaternion);
+	  exportRoot.add(gaMossStrip);
 
 	  // Hooked red/white/green candy-cane holiday verge stakes lining the Glenwood Acres corner mound (v3_190s_corner.jpg!)
 	  for (const [cx, cz] of [[15.2, 34.6], [16.8, 35.9], [18.3, 37.2], [19.8, 38.4], [21.1, 39.4]]) {
@@ -65411,6 +65637,44 @@ void main() {
 	  const rnLoftGlass = new Mesh(new ExtrudeGeometry(rnLoftGlassShape, { depth: 0.12, bevelEnabled: false }), glassMat);
 	  rnLoftGlass.position.set(-0.95, 3.32, 4.79);
 	  rightNeighbor.add(rnLoftGlass);
+	  // Dark-trimmed triangular clerestory attic window nestled directly under 3333's long right roof slope beside the loft window (v3_355s.jpg!)
+	  const rnTriFrameShape = new Shape();
+	  rnTriFrameShape.moveTo(0, 0);
+	  rnTriFrameShape.lineTo(2.45, 0);
+	  rnTriFrameShape.lineTo(0, 0.94);
+	  rnTriFrameShape.closePath();
+	  const rnTriFrame = new Mesh(new ExtrudeGeometry(rnTriFrameShape, { depth: 0.1, bevelEnabled: false }), rnTrimMat);
+	  rnTriFrame.position.set(-0.08, 3.74, 4.78);
+	  rightNeighbor.add(rnTriFrame);
+	  const rnTriGlassShape = new Shape();
+	  rnTriGlassShape.moveTo(0.11, 0.1);
+	  rnTriGlassShape.lineTo(2.08, 0.1);
+	  rnTriGlassShape.lineTo(0.11, 0.82);
+	  rnTriGlassShape.closePath();
+	  const rnTriGlass = new Mesh(new ExtrudeGeometry(rnTriGlassShape, { depth: 0.12, bevelEnabled: false }), glassMat);
+	  rnTriGlass.position.set(-0.08, 3.74, 4.79);
+	  rightNeighbor.add(rnTriGlass);
+	  // 2 flush rectangular roof skylights seated cleanly on 3333's sweeping right roof plane (v3_355s.jpg!)
+	  const skyCos = Math.cos(rnRightSlope), skySin = Math.sin(rnRightSlope);
+	  for (const sOff of [1.45, 2.75]) {
+	    const sx = 2.25 + sOff * skyCos - 0.15 * skySin;
+	    const sy = 4.46 + sOff * skySin + 0.15 * skyCos;
+	    const skyCurb = addShadow(new Mesh(new BoxGeometry(0.95, 0.09, 1.38), rnTrimMat));
+	    skyCurb.position.set(sx, sy, 2.35);
+	    skyCurb.rotation.z = rnRightSlope;
+	    rightNeighbor.add(skyCurb);
+	    const skyPane = new Mesh(new BoxGeometry(0.82, 0.105, 1.24), glassMat);
+	    skyPane.position.set(sx, sy + 0.008, 2.35);
+	    skyPane.rotation.z = rnRightSlope;
+	    rightNeighbor.add(skyPane);
+	  }
+	  // Wild sword-fern clusters sprouting along the gravel apron right in front of 3333's white garage door (v3_355s.jpg!)
+	  const rnFernMat = new MeshStandardMaterial({ color: 0x557343, roughness: 0.88, side: DoubleSide });
+	  for (const [fx, fz, fsc] of [[1.45, 5.25, 0.95], [2.45, 5.42, 1.15], [4.15, 5.38, 1.05], [5.25, 5.55, 1.2]]) {
+	    const rFern = createSwordFern(rnFernMat, fsc, Math.round(fx * 10));
+	    rFern.position.set(fx, 0.04, fz);
+	    rightNeighbor.add(rFern);
+	  }
 	  for (const [wx, wy, ww, wh] of [[-3.7, 3.45, 1.55, 1.15], [-5.2, 1.7, 1.45, 1.15]]) {
 	    const wf = new Mesh(new BoxGeometry(ww, wh, 0.1), rnTrimMat);
 	    wf.position.set(wx, wy, 4.83);
@@ -65548,7 +65812,7 @@ void main() {
 	  trDoorWin.position.set(-trW / 2 - 0.04, 1.88, -1.55);
 	  trailer.add(trDoorWin);
 
-	  // Curtained camper windows on -X (driveway-facing) side: smaller square window (left) + wide curtained window over HERBS (right, hr_145s.jpg!)
+	  // Curtained camper windows on -X (driveway-facing) side with aluminum horizontal jalousie mullions & exterior wall outlet (v3_145s.jpg!)
 	  const curtainMat = new MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.9 });
 	  for (const [wz, ww, wh] of [[1.12, 0.96, 0.64], [-0.48, 0.56, 0.54]]) {
 	    const wf = new Mesh(new BoxGeometry(0.06, wh + 0.08, ww + 0.08), silverMetalMat);
@@ -65560,7 +65824,16 @@ void main() {
 	    const wg = new Mesh(new BoxGeometry(0.08, wh, ww), glassMat);
 	    wg.position.set(-trW / 2 - 0.05, 1.74, wz);
 	    trailer.add(wg);
+	    const midBar = new Mesh(new BoxGeometry(0.09, 0.025, ww + 0.02), silverMetalMat);
+	    midBar.position.set(-trW / 2 - 0.055, 1.74, wz);
+	    trailer.add(midBar);
+	    const vertBar = new Mesh(new BoxGeometry(0.09, wh, 0.022), silverMetalMat);
+	    vertBar.position.set(-trW / 2 - 0.055, 1.74, wz);
+	    trailer.add(vertBar);
 	  }
+	  const trOutlet = new Mesh(new BoxGeometry(0.05, 0.13, 0.1), trailerCreamMat);
+	  trOutlet.position.set(-trW / 2 - 0.055, 0.88, 1.82);
+	  trailer.add(trOutlet);
 
 	  // Chassis A-frame hitch tongue sticking out front (+Z -> road side right of HERBS!) + twin LP propane tanks, battery box, tongue jack & rear stabilizer jacks!
 	  const tongue = new Mesh(new BoxGeometry(0.55, 0.1, 0.95), darkMetalMat);
@@ -65980,9 +66253,16 @@ void main() {
 	  wtctx.quadraticCurveTo(160, 62, 292, 76);
 	  wtctx.stroke();
 	  wtctx.beginPath();
-	  wtctx.moveTo(58, 26);
-	  wtctx.quadraticCurveTo(160, 4, 262, 26);
+	  wtctx.moveTo(58, 28);
+	  wtctx.quadraticCurveTo(160, 12, 262, 28);
 	  wtctx.stroke();
+	  // 3 cute wrought-iron silhouette birds perched along the top branch above WELCOME (v2_14s.jpg!)
+	  wtctx.fillStyle = '#1b1f24';
+	  for (const [bx, by, dir] of [[104, 18, 1], [160, 14, -1], [216, 18, -1]]) {
+	    wtctx.beginPath(); wtctx.ellipse(bx, by, 10, 6, 0, 0, Math.PI * 2); wtctx.fill();
+	    wtctx.beginPath(); wtctx.arc(bx + dir * 9, by - 5, 4.5, 0, Math.PI * 2); wtctx.fill();
+	    wtctx.beginPath(); wtctx.moveTo(bx - dir * 8, by); wtctx.lineTo(bx - dir * 16, by - 4); wtctx.lineTo(bx - dir * 12, by + 3); wtctx.fill();
+	  }
 	  for (const [sx, dir] of [[34, 1], [286, -1]]) {
 	    wtctx.beginPath();
 	    wtctx.arc(sx + dir * 10, 56, 12, 0, Math.PI * 1.5);
@@ -65992,7 +66272,7 @@ void main() {
 	  wtctx.font = '700 38px Georgia, serif';
 	  wtctx.textAlign = 'center';
 	  wtctx.textBaseline = 'middle';
-	  wtctx.fillText('WELCOME', 160, 50);
+	  wtctx.fillText('WELCOME', 160, 52);
 	  const welTopTex = new CanvasTexture(welTopCanvas);
 	  welTopTex.colorSpace = SRGBColorSpace;
 	  const welTopMesh = new Mesh(
@@ -66030,11 +66310,18 @@ void main() {
 	  placeWindow(houseGroup, { w: 1.08, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 4.92, -2.25, -Math.PI / 2);
 	  placeWindow(houseGroup, { w: 0.78, h: 0.90, cols: 2, rows: 1 }, mainMinX - 0.01, 4.92, 0.05, -Math.PI / 2);
 	  placeWindow(houseGroup, { w: 1.48, h: 1.05, cols: 2, rows: 1 }, mainMinX - 0.01, 4.78, 2.65, -Math.PI / 2);
-	  // 1st floor: far rear-left wide kitchen/dining slider, center medium slider, front-right slider
+	  // 1st floor: far rear-left wide kitchen/dining slider, center medium slider, front-right slider with sunlit room interiors (v3_515s.jpg!)
 	  placeWindow(houseGroup, { w: 1.85, h: 1.18, cols: 2, rows: 1 }, mainMinX - 0.01, 1.55, -2.8, -Math.PI / 2);
 	  placeWindow(houseGroup, { w: 1.48, h: 1.08, cols: 2, rows: 1 }, mainMinX - 0.01, 1.72, 0.35, -Math.PI / 2);
 	  placeWindow(houseGroup, { w: 1.15, h: 0.95, cols: 2, rows: 1 }, mainMinX - 0.01, 1.72, 2.65, -Math.PI / 2);
-	  // Upper rear-left twin-head white security floodlight & lower corner dual-lens white security camera (hr_515s.jpg!)
+	  const leftRoomMat = new MeshStandardMaterial({ color: 0xc8bfa8, emissive: 0xffe8ba, emissiveIntensity: 0.24, roughness: 0.26 });
+	  for (const [lz, lw, lh, ly] of [[-2.8, 1.66, 1.02, 1.55], [0.35, 1.3, 0.92, 1.72]]) {
+	    const lPane = new Mesh(new PlaneGeometry(lw, lh), leftRoomMat);
+	    lPane.rotation.y = -Math.PI / 2;
+	    lPane.position.set(mainMinX - 0.055, ly, lz);
+	    houseGroup.add(lPane);
+	  }
+	  // Upper rear-left twin-head white security floodlight & lower corner dual-lens white security camera with draped cable loop (v3_515s.jpg!)
 	  const leftFloodBase = new Mesh(new CylinderGeometry(0.06, 0.06, 0.05, 8), trimMat);
 	  leftFloodBase.rotation.z = Math.PI / 2;
 	  leftFloodBase.position.set(mainMinX - 0.025, 5.42, -3.35);
@@ -66049,6 +66336,12 @@ void main() {
 	  leftCornerCam.rotation.z = Math.PI / 2 + 0.25;
 	  leftCornerCam.position.set(mainMinX - 0.08, 2.38, -3.78);
 	  houseGroup.add(leftCornerCam);
+	  const leftCamCord = new Mesh(new TubeGeometry(new QuadraticBezierCurve3(
+	    new Vector3(mainMinX - 0.06, 2.36, -3.78),
+	    new Vector3(mainMinX - 0.05, 2.02, -3.86),
+	    new Vector3(mainMinX - 0.03, 1.88, -3.72)
+	  ), 10, 0.006, 5, false), trimMat);
+	  houseGroup.add(leftCamCord);
 
 	  // --- RIGHT (+X) STEPPED WALL: WINDOWS, CORAL-PINK LAWN CHAIR & MITSUBISHI HVAC (f_007, f_008, f_027..f_032!) ---
 
@@ -66246,8 +66539,28 @@ void main() {
 	  sliderDoor.position.set(0.25, 1.45, -mainD / 2 - 0.01);
 	  sliderDoor.rotation.y = Math.PI;
 	  houseGroup.add(sliderDoor);
+	  // Aluminum vertical pull handle & lower brushed-aluminum sill track on rear sliding glass patio door (f_16_146s.jpg!)
+	  const sliderAlumMat = new MeshStandardMaterial({ color: 0xbcc4cc, roughness: 0.34, metalness: 0.72 });
+	  const sliderHandle = new Mesh(new BoxGeometry(0.032, 0.24, 0.048), sliderAlumMat);
+	  sliderHandle.position.set(-0.62, 1.38, -mainD / 2 - 0.08);
+	  houseGroup.add(sliderHandle);
+	  const sliderTrack = new Mesh(new BoxGeometry(2.1, 0.04, 0.085), sliderAlumMat);
+	  sliderTrack.position.set(0.25, 0.38, -mainD / 2 - 0.04);
+	  houseGroup.add(sliderTrack);
+	  // Wall-mounted dark utility/pump junction box with twin grey conduits & white outlet receptacle beneath rear-left bedroom window (f_16_146s.jpg!)
+	  const rearUtilBox = addShadow(new Mesh(new BoxGeometry(0.26, 0.24, 0.14), darkMetalMat));
+	  rearUtilBox.position.set(-3.98, 0.74, -mainD / 2 - 0.08);
+	  houseGroup.add(rearUtilBox);
+	  const rearUtilOutlet = new Mesh(new BoxGeometry(0.085, 0.125, 0.045), trimMat);
+	  rearUtilOutlet.position.set(-3.72, 0.78, -mainD / 2 - 0.03);
+	  houseGroup.add(rearUtilOutlet);
+	  for (const cx of [-4.05, -3.92]) {
+	    const uPipe = new Mesh(new CylinderGeometry(0.016, 0.016, 0.78, 6), sliderAlumMat);
+	    uPipe.position.set(cx, 0.38, -mainD / 2 - 0.06);
+	    houseGroup.add(uPipe);
+	  }
 
-	  // Clean modern rear cedar-tread steps with twin white angled side-handrails (f_16_146s.jpg, f_19_173s.jpg!)
+	  // Clean modern rear cedar-tread steps with twin white angled side-handrails & post caps (f_16_146s.jpg, f_19_173s.jpg!)
 	  const stepZ0 = -mainD / 2;
 	  for (let s = 0; s < 3; s++) {
 	    const treadY = 0.2 + (2 - s) * 0.14;
@@ -66266,6 +66579,11 @@ void main() {
 	    const lowerPost = addShadow(new Mesh(new BoxGeometry(0.068, 0.84, 0.068), trimMat));
 	    lowerPost.position.set(hx, 0.56, stepZ0 - 0.96);
 	    houseGroup.add(lowerPost);
+	    for (const [py, pz] of [[1.40, stepZ0 - 0.12], [1.00, stepZ0 - 0.96]]) {
+	      const cap = new Mesh(new BoxGeometry(0.095, 0.025, 0.095), trimMat);
+	      cap.position.set(hx, py, pz);
+	      houseGroup.add(cap);
+	    }
 	    const pTop = new Vector3(hx, 1.38, stepZ0 - 0.12);
 	    const pBot = new Vector3(hx, 0.98, stepZ0 - 0.96);
 	    const railLen = pTop.distanceTo(pBot) + 0.08;
@@ -66512,10 +66830,25 @@ void main() {
 
 	  // Pumpkins & colorful mini succulent pots lined atop the deck railing cap (y = frontDeckY + 0.965, matching v3_665s_cat.jpg!)
 	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 4.25, 0.13, 0);
-	  // Tan saddle planter straddling railing near house end
+	  // Tan saddle planter straddling railing near house end with delicate solar firefly wire-stalk bulbs (v2_14s.jpg!)
 	  const saddlePlanter = addShadow(new Mesh(new BoxGeometry(0.28, 0.2, 0.44), new MeshStandardMaterial({ color: 0xa2836a, roughness: 0.82 })));
 	  saddlePlanter.position.set(fdMaxX - 0.08, frontDeckY + 1.02, 4.68);
 	  frontDeckGroup.add(saddlePlanter);
+	  for (let ff = 0; ff < 5; ff++) {
+	    const a = (ff / 5) * Math.PI * 2 + 0.3;
+	    const fx = fdMaxX - 0.08 + Math.cos(a) * 0.16;
+	    const fz = 4.68 + Math.sin(a) * 0.18;
+	    const fy = frontDeckY + 1.38 + (ff % 2) * 0.12;
+	    const wire = new Mesh(new TubeGeometry(new QuadraticBezierCurve3(
+	      new Vector3(fdMaxX - 0.08, frontDeckY + 1.1, 4.68),
+	      new Vector3((fdMaxX - 0.08 + fx) * 0.5, fy + 0.05, (4.68 + fz) * 0.5),
+	      new Vector3(fx, fy, fz)
+	    ), 6, 0.003, 4, false), darkMetalMat);
+	    frontDeckGroup.add(wire);
+	    const ffBulb = new Mesh(new SphereGeometry(0.015, 5, 5), stringBulbMat);
+	    ffBulb.position.set(fx, fy, fz);
+	    frontDeckGroup.add(ffBulb);
+	  }
 	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 5.14, 0.15, 1);
 	  // Trio of colorful lavender-blue, charcoal & terracotta mini succulent pots (v3_665s_cat.jpg!)
 	  for (const [pz, pCol, pSeed] of [[5.48, 0x7078b4, 51], [5.72, 0x4b5058, 52], [5.94, 0x9e6c4e, 53]]) {
@@ -66527,14 +66860,21 @@ void main() {
 	    frontDeckGroup.add(rosette);
 	  }
 	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.24, 0.12, 1);
-	  // White fluted bowl planter with trailing green succulent tendrils (v3_665s_cat.jpg!)
+	  // White fluted bowl planter with trailing green succulent tendrils & black curved shepherd hanger hook (v2_14s.jpg!)
 	  const whiteBowl = addShadow(new Mesh(new CylinderGeometry(0.15, 0.1, 0.16, 12), trimMat));
 	  whiteBowl.position.set(fdMaxX - 0.08, frontDeckY + 1.045, 6.62);
 	  frontDeckGroup.add(whiteBowl);
 	  const bowlSucc = createShrub({ radius: 0.17, height: 0.14, leafMats: shrubLeafMats, seed: 66 });
 	  bowlSucc.position.set(fdMaxX - 0.08, frontDeckY + 1.13, 6.62);
 	  frontDeckGroup.add(bowlSucc);
-	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.95, 0.1, 0);
+	  const bowlHook = new Mesh(new TubeGeometry(new CatmullRomCurve3([
+	    new Vector3(fdMaxX - 0.08, frontDeckY + 1.12, 6.46),
+	    new Vector3(fdMaxX - 0.08, frontDeckY + 1.56, 6.62),
+	    new Vector3(fdMaxX - 0.08, frontDeckY + 1.12, 6.78),
+	  ]), 12, 0.007, 5, false), darkMetalMat);
+	  frontDeckGroup.add(bowlHook);
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.95, 0.11, 3);
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 1.12, 6.95, 0.072, 0); // cute stacked mini orange pumpkin atop pale green gourd (v2_14s.jpg!)
 	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 7.18, 0.16, 1);
 
 	  // Pumpkins clustered along the right deck floor & top step (v3_660s_deck.jpg!)
@@ -66873,6 +67213,15 @@ void main() {
 	    innerView.position.set(sw.x, 1.52, 7.255);
 	    frontWing.add(innerView);
 	  }
+	  // White louvered exterior foundation air grille centered below right sunroom window (v3_40s.jpg!)
+	  const sunGrille = new Mesh(new BoxGeometry(0.46, 0.2, 0.03), trimMat);
+	  sunGrille.position.set(2.02, 0.34, 7.22);
+	  frontWing.add(sunGrille);
+	  for (let sl = 0; sl < 5; sl++) {
+	    const louver = new Mesh(new BoxGeometry(0.38, 0.014, 0.038), darkMetalMat);
+	    louver.position.set(2.02, 0.27 + sl * 0.034, 7.225);
+	    frontWing.add(louver);
+	  }
 
 	  // Colorful patterned outdoor rug inside Covered Lounge Porch (fe_28_276s.jpg, t_025s.jpg!)
 	  const porchRug = new Mesh(
@@ -66998,15 +67347,31 @@ void main() {
 	  eyePupil.position.set(2.58, 0.47, 8.24);
 	  frontWing.add(eyePupil);
 
-	  // Recessed dark vertical-slat screen door & threshold step tucked behind the fridge on the sunroom wall (vid3 035s, 045s, 050s!)
+	  // Recessed dark vertical-slat patio door with grey vertical blinds, wooden entry step & copper pipe loop tucked behind freezer (v3_50s.jpg!)
 	  const screenDoorTrim = new Mesh(new BoxGeometry(0.88, 2.02, 0.05), trimMat);
 	  screenDoorTrim.position.set(-0.36, 1.08, 7.22);
 	  frontWing.add(screenDoorTrim);
 	  const screenDoorPane = new Mesh(new BoxGeometry(0.76, 1.92, 0.06), new MeshStandardMaterial({ color: 0x353940, roughness: 0.78 }));
 	  screenDoorPane.position.set(-0.36, 1.06, 7.23);
 	  frontWing.add(screenDoorPane);
+	  const blindMat = new MeshStandardMaterial({ color: 0x565c66, roughness: 0.82 });
+	  for (let bl = 0; bl < 8; bl++) {
+	    const slat = new Mesh(new BoxGeometry(0.065, 1.88, 0.022), blindMat);
+	    slat.position.set(-0.68 + bl * 0.09, 1.06, 7.265);
+	    slat.rotation.y = 0.25;
+	    frontWing.add(slat);
+	  }
+	  const doorWoodStep = addShadow(new Mesh(new BoxGeometry(0.78, 0.14, 0.34), woodPostMat));
+	  doorWoodStep.position.set(-0.36, 0.12, 7.42);
+	  frontWing.add(doorWoodStep);
+	  const porchPipe = new Mesh(new TubeGeometry(new CatmullRomCurve3([
+	    new Vector3(-0.76, 1.15, 7.92),
+	    new Vector3(-0.72, 1.56, 7.92),
+	    new Vector3(-0.72, 1.56, 7.72),
+	  ]), 10, 0.012, 6, false), copperMat);
+	  frontWing.add(porchPipe);
 
-	  // White upright refrigerator/freezer in back-right corner of Covered Lounge Porch (t_025s.jpg!)
+	  // White upright refrigerator/freezer + tall brown shipping box + blue Kirkland bottled-water pack in back-right corner (v3_25s.jpg!)
 	  const fridgeMat = new MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.36, metalness: 0.08 });
 	  const fridgeBody = addShadow(new Mesh(new BoxGeometry(0.68, 1.68, 0.68), fridgeMat));
 	  fridgeBody.position.set(-0.36, 0.9, 7.58);
@@ -67014,23 +67379,55 @@ void main() {
 	  const fridgeSeam = new Mesh(new BoxGeometry(0.02, 0.015, 0.69), darkMetalMat);
 	  fridgeSeam.position.set(-0.015, 1.24, 7.58);
 	  frontWing.add(fridgeSeam);
+	  const porchBoxMat = new MeshStandardMaterial({ color: 0x9b8870, roughness: 0.9 });
+	  const tallPorchBox = addShadow(new Mesh(new BoxGeometry(0.36, 1.08, 0.36), porchBoxMat));
+	  tallPorchBox.position.set(-0.48, 0.6, 8.04);
+	  frontWing.add(tallPorchBox);
+	  const waterCase = addShadow(new Mesh(
+	    new BoxGeometry(0.28, 0.24, 0.42),
+	    new MeshStandardMaterial({ color: 0x5c88c4, roughness: 0.32, transparent: true, opacity: 0.85 })
+	  ));
+	  waterCase.position.set(0.08, 0.62, 7.58);
+	  frontWing.add(waterCase);
 
-	  // Row of 5 neat upside-down dark-grey upholstered dining chairs lined cleanly against the "gather" back wall (t_025s.jpg — zero overlap!)
+	  // Row of 5 neat upside-down dark-grey upholstered dining chairs lined cleanly against the "gather" back wall (v3_25s.jpg!)
 	  const foldChairMat = new MeshStandardMaterial({ color: 0x4b5159, roughness: 0.86 });
 	  for (let fc = 0; fc < 5; fc++) {
-	    const chZ = 8.12 + fc * 0.28;
-	    const fch = addShadow(new Mesh(new BoxGeometry(0.38, 0.52, 0.25), foldChairMat));
+	    const chZ = 8.32 + fc * 0.25;
+	    const fch = addShadow(new Mesh(new BoxGeometry(0.36, 0.52, 0.23), foldChairMat));
 	    fch.position.set(-0.54, 0.32, chZ);
 	    frontWing.add(fch);
-	    // Inverted dark-steel chair legs sticking up above each stacked dining chair (t_025s.jpg!)
-	    for (const lx of [-0.14, 0.14]) {
-	      for (const lz of [-0.09, 0.09]) {
+	    // Inverted dark-steel chair legs sticking up above each stacked dining chair (v3_25s.jpg!)
+	    for (const lx of [-0.13, 0.13]) {
+	      for (const lz of [-0.08, 0.08]) {
 	        const leg = new Mesh(new CylinderGeometry(0.012, 0.012, 0.32, 5), darkMetalMat);
 	        leg.position.set(-0.54 + lx, 0.72, chZ + lz);
 	        frontWing.add(leg);
 	      }
 	    }
 	  }
+	  // Leaning tall brown box, white panel board & black-and-white contractor yard sign ("831-252-0377") left of chairs (v3_25s.jpg, v3_60s!)
+	  const leftPorchBox = addShadow(new Mesh(new BoxGeometry(0.32, 1.32, 0.34), porchBoxMat));
+	  leftPorchBox.position.set(-0.56, 0.72, 9.58);
+	  frontWing.add(leftPorchBox);
+	  const leanWhitePanel = addShadow(new Mesh(new BoxGeometry(0.03, 1.18, 0.38), trimMat));
+	  leanWhitePanel.position.set(-0.38, 0.65, 9.56);
+	  leanWhitePanel.rotation.z = 0.08;
+	  frontWing.add(leanWhitePanel);
+	  const signC = document.createElement('canvas');
+	  signC.width = 160; signC.height = 128;
+	  const scx = signC.getContext('2d');
+	  scx.fillStyle = '#24272c'; scx.fillRect(0, 0, 160, 74);
+	  scx.fillStyle = '#f2f3f5'; scx.fillRect(0, 74, 160, 54);
+	  scx.fillStyle = '#f2f3f5'; scx.font = '700 18px system-ui, sans-serif'; scx.textAlign = 'center';
+	  scx.fillText('CONSTRUCTION', 80, 44);
+	  scx.fillStyle = '#1e2024'; scx.font = '700 19px ui-monospace, monospace';
+	  scx.fillText('831-252-0377', 80, 106);
+	  const signTex = new CanvasTexture(signC);
+	  signTex.colorSpace = SRGBColorSpace;
+	  const yardSign = new Mesh(new BoxGeometry(0.025, 0.3, 0.36), new MeshStandardMaterial({ map: signTex, roughness: 0.6 }));
+	  yardSign.position.set(-0.39, 1.56, 9.58);
+	  frontWing.add(yardSign);
 
 	  // Sculpted Hanging Woven Rattan Basket with 3 Chains & Wispy Cascading Fern Fronds + Tubular Wind Chime (fe_18_254s.jpg, fe_22_264s.jpg!)
 	  const wickerBasketMat = new MeshStandardMaterial({
@@ -67269,8 +67666,33 @@ void main() {
 	  popTop.rotation.y = Math.PI / 4;
 	  popTop.position.y = 1.13;
 	  popStand.add(popTop);
+	  // Gold filigree fascia accent, LIGHT/POP toggle switches & draped black power cord on popcorn roof (v3_25s.jpg!)
+	  const popGoldBand = new Mesh(new BoxGeometry(0.37, 0.028, 0.33), new MeshStandardMaterial({ color: 0xd2ac52, roughness: 0.35, metalness: 0.65 }));
+	  popGoldBand.position.y = 1.075;
+	  popStand.add(popGoldBand);
+	  for (const sx of [-0.07, 0.07]) {
+	    const sw = new Mesh(new BoxGeometry(0.025, 0.022, 0.022), darkMetalMat);
+	    sw.position.set(sx, 1.07, 0.175);
+	    popStand.add(sw);
+	  }
+	  const popCord = new Mesh(new TubeGeometry(new CatmullRomCurve3([
+	    new Vector3(0.08, 1.19, 0.02),
+	    new Vector3(0.16, 1.14, 0.14),
+	    new Vector3(0.17, 0.98, 0.18),
+	  ]), 10, 0.006, 5, false), darkMetalMat);
+	  popStand.add(popCord);
 	  popStand.position.set(3.12, 0.06, 7.64);
 	  frontWing.add(popStand);
+	  // White 5-gallon round bucket outside right garage corner & weathered sage-green planter pot on right gravel shoulder (v3_5s.jpg, v3_75s!)
+	  const walkWhiteBucket = addShadow(new Mesh(new CylinderGeometry(0.16, 0.135, 0.34, 12), trimMat));
+	  walkWhiteBucket.position.set(3.84, 0.17, 10.02);
+	  frontWing.add(walkWhiteBucket);
+	  const gravelSagePot = addShadow(new Mesh(
+	    new CylinderGeometry(0.24, 0.18, 0.34, 14),
+	    new MeshStandardMaterial({ color: 0x6f7c6c, roughness: 0.84 })
+	  ));
+	  gravelSagePot.position.set(6.92, 0.14, 11.45);
+	  exportRoot.add(gravelSagePot);
 
 	  const porchLight = new PointLight(0xfff0d4, 0.72, 12, 1.4);
 	  porchLight.position.set(1.4, 2.75, 8.5);
@@ -67427,15 +67849,23 @@ void main() {
 	  const leftEvScreen = new Mesh(new PlaneGeometry(0.14, 0.1), new MeshStandardMaterial({ color: 0x3ea85a, emissive: 0x226634, emissiveIntensity: 0.4 }));
 	  leftEvScreen.position.set(garCx - 3.12, 1.29, wingZEnd + 0.125);
 	  frontWing.add(leftEvScreen);
-	  // Blue wheeled curbside recycling tote parked beside the left front garage corner (hr_585s.jpg, 100s!)
+	  // Blue wheeled curbside recycling tote parked beside the left front garage corner with lid propped open by tall cardboard slab (v3_100s.jpg!)
 	  const recycleBin = new Group();
 	  const recycleBlueMat = new MeshStandardMaterial({ color: 0x2a66a8, roughness: 0.52 });
 	  const rBody = addShadow(new Mesh(new BoxGeometry(0.56, 0.88, 0.62), recycleBlueMat));
 	  rBody.position.y = 0.48;
 	  recycleBin.add(rBody);
 	  const rLid = addShadow(new Mesh(new BoxGeometry(0.6, 0.07, 0.66), recycleBlueMat));
-	  rLid.position.y = 0.94;
+	  rLid.position.set(0, 1.08, -0.14);
+	  rLid.rotation.x = -0.52;
 	  recycleBin.add(rLid);
+	  const rCardboard = addShadow(new Mesh(
+	    new BoxGeometry(0.14, 0.92, 0.42),
+	    new MeshStandardMaterial({ color: 0xb29e7d, roughness: 0.9 })
+	  ));
+	  rCardboard.position.set(0.08, 1.12, 0.06);
+	  rCardboard.rotation.z = -0.14;
+	  recycleBin.add(rCardboard);
 	  for (const wx of [-0.29, 0.29]) {
 	    const rWhl = new Mesh(new CylinderGeometry(0.1, 0.1, 0.05, 10), darkMetalMat);
 	    rWhl.rotation.z = Math.PI / 2;
@@ -67513,7 +67943,8 @@ void main() {
 	  leftWingDsPipe.position.set(-4.84, 1.26, 4.08);
 	  frontWing.add(leftWingDsPipe);
 
-	  // Cafe String Lights cleanly anchored along eaves, front deck & shed walkway
+	  // Cafe String Lights with realistic black drop-cord stems & Edison bulb sockets cleanly anchored along eaves, front deck & fences (v3_5s.jpg, v3_100s.jpg!)
+	  const socketMat = new MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.78 });
 	  function addStringLightLine(p1, p2, count = 9, sag = 0.18) {
 	    const pts = [];
 	    for (let i = 0; i <= count; i++) {
@@ -67523,8 +67954,15 @@ void main() {
 	      const z = MathUtils.lerp(p1[2], p2[2], t);
 	      pts.push(new Vector3(x, y, z));
 	      if (i > 0 && i < count) {
-	        const bulb = new Mesh(new SphereGeometry(0.042, 6, 6), stringBulbMat);
-	        bulb.position.set(x, y - 0.055, z);
+	        const dropCord = new Mesh(new CylinderGeometry(0.004, 0.004, 0.065, 4), socketMat);
+	        dropCord.position.set(x, y - 0.032, z);
+	        exportRoot.add(dropCord);
+	        const socket = new Mesh(new CylinderGeometry(0.016, 0.014, 0.038, 6), socketMat);
+	        socket.position.set(x, y - 0.078, z);
+	        exportRoot.add(socket);
+	        const bulb = new Mesh(new SphereGeometry(0.034, 6, 6), stringBulbMat);
+	        bulb.scale.set(0.86, 1.24, 0.86);
+	        bulb.position.set(x, y - 0.122, z);
 	        exportRoot.add(bulb);
 	      }
 	    }
@@ -67667,14 +68105,32 @@ void main() {
 	      hitch.position.set(0, 0.30, -2.29);
 	      car.add(hitch);
 	    } else {
-	      // Tesla Model 3 curved painted A-to-C pillar roof arches hugging the panoramic glass silhouette
-	      for (const rx of [-0.715, 0.715]) {
+	      // Tesla Model 3 curved painted A-to-C pillar roof arches + authentic pre-refresh bright chrome side-window surround trim & fender side-repeater cameras (v3_95s.jpg!)
+	      for (const trimSign of [-1, 1]) {
+	        const archX = trimSign * (wid / 2 - 0.125);
 	        const archCurve = new QuadraticBezierCurve3(
-	          new Vector3(rx, 0.90, 1.06),
-	          new Vector3(rx, 1.91, -0.12),
-	          new Vector3(rx, 0.98, -1.56)
+	          new Vector3(archX, 0.90, 1.06),
+	          new Vector3(archX, 1.91, -0.12),
+	          new Vector3(archX, 0.98, -1.56)
 	        );
 	        car.add(new Mesh(new TubeGeometry(archCurve, 18, 0.032, 6, false), paintMat));
+	        const chromeX = trimSign * (wid / 2 - 0.095);
+	        const winChromeArch = new QuadraticBezierCurve3(
+	          new Vector3(chromeX, 0.94, 0.92),
+	          new Vector3(chromeX, 1.80, -0.08),
+	          new Vector3(chromeX, 0.97, -1.36)
+	        );
+	        car.add(new Mesh(new TubeGeometry(winChromeArch, 16, 0.015, 5, false), chromeMat));
+	        const beltChrome = new Mesh(new BoxGeometry(0.018, 0.022, 2.26), chromeMat);
+	        beltChrome.position.set(trimSign * (wid / 2 - 0.02), 0.94, -0.22);
+	        car.add(beltChrome);
+	        // Sculpted chrome & black front-fender side-repeater autopilot camera badge (v3_95s.jpg!)
+	        const camBadge = new Mesh(new BoxGeometry(0.028, 0.042, 0.14), chromeMat);
+	        camBadge.position.set(trimSign * (wid / 2 + 0.01), 0.74, 0.88);
+	        car.add(camBadge);
+	        const camLens = new Mesh(new BoxGeometry(0.032, 0.024, 0.045), grilleMat);
+	        camLens.position.set(trimSign * (wid / 2 + 0.012), 0.74, 0.86);
+	        car.add(camLens);
 	      }
 	      // Silver Tesla "T" nose badge seated cleanly flush on top of the bevelled front hood + rear trunk "T" badge + open left-rear charging port flap & CA HOV decal (f_32_290s.jpg!)
 	      const tBadge = new Group();
@@ -67711,13 +68167,13 @@ void main() {
 	      car.add(hovDecal);
 	    }
 
-	    // Dark lower rocker cladding, wheel-arch brow trim & side door handles
+	    // Dark lower rocker cladding, wheel-arch brow trim & chrome side door handles (v3_95s.jpg!)
 	    for (const sx of [-wid / 2 + 0.01, wid / 2 - 0.01]) {
 	      const rocker = new Mesh(new BoxGeometry(0.05, 0.11, 2.18), grilleMat);
 	      rocker.position.set(sx, isSUV ? 0.34 : 0.25, 0);
 	      car.add(rocker);
 	      for (const hz of [-0.52, 0.32]) {
-	        const handle = new Mesh(new BoxGeometry(0.028, 0.032, 0.16), isSUV ? chromeMat : grilleMat);
+	        const handle = new Mesh(new BoxGeometry(0.028, 0.032, 0.16), chromeMat);
 	        handle.position.set(sx + (sx > 0 ? 0.025 : -0.025), isSUV ? 0.94 : 0.8, hz);
 	        car.add(handle);
 	      }
@@ -67894,6 +68350,18 @@ void main() {
 	    exportRoot.add(binGroup);
 	    addContactShadow(-5.95, 0.025, bz, 0.85, 0.9);
 	  }
+	  // Yellow plastic board tucked beside green GreenWaste bin & white diamond-angled notice taped to wooden shed-alley gate (v3_95s.jpg, v3_100s.jpg!)
+	  const binYellowBoard = addShadow(new Mesh(
+	    new BoxGeometry(0.04, 0.72, 0.34),
+	    new MeshStandardMaterial({ color: 0xd6c848, roughness: 0.65 })
+	  ));
+	  binYellowBoard.position.set(-6.34, 0.38, 20.18);
+	  binYellowBoard.rotation.z = -0.1;
+	  exportRoot.add(binYellowBoard);
+	  const gateNotice = new Mesh(new PlaneGeometry(0.28, 0.24), trimMat);
+	  gateNotice.position.set(-7.32, 1.18, 13.48);
+	  gateNotice.rotation.z = 0.42;
+	  exportRoot.add(gateNotice);
 
 	  // Cute small white 3-step wooden ladder + framed wall plaque + cluster of white-dome solar mushroom stakes along left driveway wall (hr_095s.jpg!)
 	  const stepLadder = new Group();
@@ -68518,12 +68986,27 @@ void main() {
 	      sRoof.rotation.y = Math.PI / 2;
 	      sRoof.position.y = sh;
 	      shed.add(sRoof);
-	      // Angled grey solar panel motion light mounted at peak of front gable shed (f_37_335s.jpg!)
+	      // Angled grey solar panel motion light mounted at peak of front gable shed + draped black wire & brushed-steel padlock on door hasp (f_37_335s.jpg!)
 	      if (hasSolar) {
 	        const solarLight = addShadow(new Mesh(new BoxGeometry(0.05, 0.16, 0.24), new MeshStandardMaterial({ color: 0x3b4452, roughness: 0.35, metalness: 0.45 })));
 	        solarLight.position.set(sw / 2 + 0.07, sh + 0.34, 0);
 	        solarLight.rotation.z = -0.45;
 	        shed.add(solarLight);
+	        const solarWireCurve = new CatmullRomCurve3([
+	          new Vector3(sw / 2 + 0.04, sh + 0.28, -0.06),
+	          new Vector3(sw / 2 + 0.035, sh - 0.12, -0.18),
+	          new Vector3(sw / 2 + 0.045, sh - 0.58, -0.44),
+	          new Vector3(sw / 2 + 0.03, sh - 1.02, -0.52),
+	        ]);
+	        shed.add(new Mesh(new TubeGeometry(solarWireCurve, 12, 0.005, 4, false), darkMetalMat));
+	        const padlockMat = new MeshStandardMaterial({ color: 0xb6bec6, roughness: 0.34, metalness: 0.8 });
+	        const padlockBody = new Mesh(new BoxGeometry(0.025, 0.055, 0.045), padlockMat);
+	        padlockBody.position.set(sw / 2 + 0.03, 0.72, 0);
+	        shed.add(padlockBody);
+	        const padlockLoop = new Mesh(new TorusGeometry(0.016, 0.004, 5, 10, Math.PI), padlockMat);
+	        padlockLoop.rotation.y = Math.PI / 2;
+	        padlockLoop.position.set(sw / 2 + 0.03, 0.752, 0);
+	        shed.add(padlockLoop);
 	      }
 	    } else {
 	      // Wide gently-sloped dark-grey resin hinged lid + horizontal louvers + black strap hinges (f_38_344s.jpg!)
@@ -68543,6 +69026,18 @@ void main() {
 	    exportRoot.add(shed);
 	    addContactShadow(-7.95, 0.022, spec.z, 1.35, sd + 0.18);
 	  }
+	  // Small wooden beam block, pale yellow ball & leaning wood plank tucked on the alley pavers between sheds 2 & 3 (f_37_335s.jpg!)
+	  const alleyBlock = addShadow(new Mesh(new BoxGeometry(0.18, 0.16, 0.34), woodPostMat));
+	  alleyBlock.position.set(-7.32, 0.09, 6.46);
+	  alleyBlock.rotation.y = 0.24;
+	  exportRoot.add(alleyBlock);
+	  const alleyBall = addShadow(new Mesh(new SphereGeometry(0.095, 10, 8), new MeshStandardMaterial({ color: 0xe6e0a8, roughness: 0.62 })));
+	  alleyBall.position.set(-7.22, 0.105, 6.22);
+	  exportRoot.add(alleyBall);
+	  const alleyPlank = addShadow(new Mesh(new BoxGeometry(0.05, 1.48, 0.16), fenceMat));
+	  alleyPlank.position.set(-7.42, 0.74, 6.52);
+	  alleyPlank.rotation.z = 0.08;
+	  exportRoot.add(alleyPlank);
 	  // Leaning black folded canopy bag, purple tarp bundle & stacked white foam boards past the last cabinet (f_38_344s.jpg!)
 	  const alleyTarpBlack = addShadow(new Mesh(new BoxGeometry(0.28, 1.32, 0.62), new MeshStandardMaterial({ color: 0x22252b, roughness: 0.85 })));
 	  alleyTarpBlack.position.set(-8.12, 0.64, 2.55);
@@ -68750,8 +69245,41 @@ void main() {
 	    ch.add(back);
 	    ch.position.set(cx, 0, cz);
 	    ch.rotation.y = ry;
+	    // Tip the front-right dining chair back onto the patio rug just like f_44_398s.jpg!
+	    if (cx > 0.5 && cz > 0) {
+	      ch.position.set(cx + 0.18, 0.18, cz - 0.04);
+	      ch.rotation.z = -1.16;
+	    }
 	    dining.add(ch);
 	  }
+	  // Open tan cardboard shipping box with folded flaps + twin sleek conical tabletop citronella torches + diagonal pale-pine leaning plank (f_16_146s.jpg, f_44_398s.jpg!)
+	  const dBoxMat = new MeshStandardMaterial({ color: 0xbfa882, roughness: 0.9 });
+	  const dBox = addShadow(new Mesh(new BoxGeometry(0.46, 0.19, 0.52), dBoxMat));
+	  dBox.position.set(-0.08, 0.855, 0.24);
+	  dBox.rotation.y = 0.14;
+	  dining.add(dBox);
+	  const dBoxFlap = addShadow(new Mesh(new BoxGeometry(0.46, 0.018, 0.22), dBoxMat));
+	  dBoxFlap.position.set(-0.06, 0.96, 0.56);
+	  dBoxFlap.rotation.x = 0.36;
+	  dBoxFlap.rotation.y = 0.14;
+	  dining.add(dBoxFlap);
+	  const torchBodyMat = new MeshStandardMaterial({ color: 0x222428, roughness: 0.34, metalness: 0.65 });
+	  const torchCapMat = new MeshStandardMaterial({ color: 0xcbd0d6, roughness: 0.25, metalness: 0.85 });
+	  for (const [tx, tz] of [[0.14, -0.34], [0.26, -0.26]]) {
+	    const torchCone = addShadow(new Mesh(new CylinderGeometry(0.016, 0.052, 0.25, 10), torchBodyMat));
+	    torchCone.position.set(tx, 0.885, tz);
+	    dining.add(torchCone);
+	    const torchSnuffer = new Mesh(new CylinderGeometry(0.019, 0.022, 0.045, 8), torchCapMat);
+	    torchSnuffer.position.set(tx, 1.025, tz);
+	    dining.add(torchSnuffer);
+	  }
+	  const leanPlank = addShadow(new Mesh(
+	    new BoxGeometry(0.09, 1.56, 0.04),
+	    new MeshStandardMaterial({ color: 0xd6bd92, roughness: 0.86 })
+	  ));
+	  leanPlank.position.set(0.48, 0.66, 0.32);
+	  leanPlank.rotation.set(0.1, 0.18, 0.42);
+	  dining.add(leanPlank);
 	  dining.position.set(-2.9, 0.14, -6.1);
 	  exportRoot.add(dining);
 	  addCollider(-3.8, -2, -7.5, -4.7, 1.0);
@@ -68865,6 +69393,26 @@ void main() {
 	  const bbqTop = addShadow(new Mesh(new BoxGeometry(0.54, 0.3, 0.92), bbqMat));
 	  bbqTop.position.set(0, 0.96, 0);
 	  bbqGroup.add(bbqTop);
+	  // Crisp white "Royal Gourmet" stencil logo printed across the front sloped grill cover hood (f_41_371s.jpg!)
+	  const rgC = document.createElement('canvas');
+	  rgC.width = 256; rgC.height = 96;
+	  const rgCtx = rgC.getContext('2d');
+	  rgCtx.clearRect(0, 0, 256, 96);
+	  rgCtx.fillStyle = 'rgba(236,240,244,0.88)';
+	  rgCtx.font = 'italic 700 30px Georgia, serif';
+	  rgCtx.textAlign = 'center';
+	  rgCtx.fillText('Royal', 128, 38);
+	  rgCtx.font = '700 28px system-ui, sans-serif';
+	  rgCtx.fillText('Gourmet', 128, 72);
+	  const rgTex = new CanvasTexture(rgC);
+	  rgTex.colorSpace = SRGBColorSpace;
+	  const rgLogo = new Mesh(
+	    new PlaneGeometry(0.42, 0.16),
+	    new MeshStandardMaterial({ map: rgTex, transparent: true, roughness: 0.85 })
+	  );
+	  rgLogo.rotation.y = Math.PI / 2;
+	  rgLogo.position.set(0.285, 0.99, 0);
+	  bbqGroup.add(rgLogo);
 	  bbqGroup.position.set(-7.62, 0.02, -6.2);
 	  exportRoot.add(bbqGroup);
 
@@ -68903,7 +69451,7 @@ void main() {
 	    exportRoot.add(tcan);
 	  }
 
-	  // Iconic 5-Tier Stacked Hollow Grey Cinder-Block Tower beside the Grill (f_41_371s.jpg, f_44_398s.jpg!)
+	  // Iconic 5-Tier Stacked Hollow Grey Cinder-Block Tower beside the Grill with tucked neon-yellow tennis balls & top tan stone brick (f_41_371s.jpg, f_44_398s.jpg!)
 	  const cinderGroup = new Group();
 	  const cBlockMat = new MeshStandardMaterial({ color: 0xb0aea6, roughness: 0.95 });
 	  const cHoleMat = new MeshStandardMaterial({ color: 0x26282a, roughness: 0.95 });
@@ -68921,21 +69469,42 @@ void main() {
 	      }
 	    }
 	  }
+	  const tennisBallMat = new MeshStandardMaterial({ color: 0xd8f034, roughness: 0.72 });
+	  for (const [tbz, tby] of [[-0.09, 0.70], [0.30, 0.70]]) {
+	    const tBall = new Mesh(new SphereGeometry(0.036, 8, 8), tennisBallMat);
+	    tBall.position.set(0.18, tby, tbz);
+	    cinderGroup.add(tBall);
+	  }
+	  const topBrick = addShadow(new Mesh(
+	    new BoxGeometry(0.14, 0.065, 0.22),
+	    new MeshStandardMaterial({ color: 0xbfb298, roughness: 0.92 })
+	  ));
+	  topBrick.position.set(0.04, 1.03, -0.36);
+	  topBrick.rotation.y = 0.18;
+	  cinderGroup.add(topBrick);
 	  cinderGroup.position.set(-7.68, 0.02, -7.65);
 	  exportRoot.add(cinderGroup);
 
-	  // Dark Wrought-Iron Square Bistro Table next to the Cinder-Block Tower (f_41_371s.jpg!)
+	  // Dark Wrought-Iron Square Bistro Table with 4 graceful S-curved cabriole legs next to the Cinder-Block Tower (f_41_371s.jpg!)
 	  const bistro = new Group();
 	  const bTopMesh = addShadow(new Mesh(new BoxGeometry(0.86, 0.04, 0.86), frameBronzeMat));
 	  bTopMesh.position.y = 0.72;
 	  bistro.add(bTopMesh);
-	  for (const bx of [-0.36, 0.36]) {
-	    for (const bz of [-0.36, 0.36]) {
-	      const bLeg = new Mesh(new CylinderGeometry(0.018, 0.014, 0.72, 6), frameBronzeMat);
-	      bLeg.position.set(bx, 0.36, bz);
-	      bistro.add(bLeg);
+	  for (const bx of [-1, 1]) {
+	    for (const bz of [-1, 1]) {
+	      const cabCurve = new CatmullRomCurve3([
+	        new Vector3(bx * 0.34, 0.70, bz * 0.34),
+	        new Vector3(bx * 0.26, 0.48, bz * 0.26),
+	        new Vector3(bx * 0.32, 0.24, bz * 0.32),
+	        new Vector3(bx * 0.40, 0.0, bz * 0.40),
+	      ]);
+	      bistro.add(addShadow(new Mesh(new TubeGeometry(cabCurve, 12, 0.016, 6, false), frameBronzeMat)));
 	    }
 	  }
+	  const bRing = new Mesh(new TorusGeometry(0.28, 0.012, 6, 16), frameBronzeMat);
+	  bRing.rotation.x = Math.PI / 2;
+	  bRing.position.y = 0.42;
+	  bistro.add(bRing);
 	  bistro.position.set(-7.35, 0.02, -8.85);
 	  exportRoot.add(bistro);
 
@@ -68982,6 +69551,15 @@ void main() {
 	  const rearRetWing = createWorldTiledBox(3.4, 2.35, 0.24, retainingMat, 2.2, 1.8);
 	  rearRetWing.position.set(7.65, -1.12, -17.65);
 	  exportRoot.add(rearRetWing);
+	  // White circular PVC drainage weep-pipe outlet protruding through the lower corner face of the timber retaining wall (v3_430s.jpg!)
+	  const weepPipe = addShadow(new Mesh(new CylinderGeometry(0.052, 0.052, 0.24, 10), trimMat));
+	  weepPipe.rotation.x = Math.PI / 2;
+	  weepPipe.position.set(9.05, -0.22, -17.82);
+	  exportRoot.add(weepPipe);
+	  const weepHole = new Mesh(new CircleGeometry(0.04, 10), darkMetalMat);
+	  weepHole.rotation.y = Math.PI;
+	  weepHole.position.set(9.05, -0.22, -17.942);
+	  exportRoot.add(weepHole);
 	  // Weathered diagonal wooden plank pile stacked on the uphill left wooded slope behind the retaining wall (vid3 510s!)
 	  const plankPile = new Group();
 	  for (let pl = 0; pl < 7; pl++) {
@@ -69028,11 +69606,25 @@ void main() {
 	  keepOutStump.add(koSign);
 	  keepOutStump.position.set(stumpX, stumpY - 0.15, stumpZ);
 	  exportRoot.add(keepOutStump);
-	  // Mossy fallen nurse log angled along the ravine trail beside the retaining wall (420s, hr_425s, 430s!)
+	  // Mossy fallen nurse log angled along the ravine trail beside the retaining wall + yellow-sleeved utility guy wire (420s, hr_425s, v3_430s.jpg!)
 	  const nurseLog = addShadow(new Mesh(new CylinderGeometry(0.24, 0.31, 4.4, 9), mossyBarkMat));
 	  nurseLog.rotation.set(0.18, 0.32, Math.PI / 2 - 0.28);
 	  nurseLog.position.set(11.1, stumpY + 0.32, -18.5);
 	  exportRoot.add(nurseLog);
+	  const guyGuardMat = new MeshStandardMaterial({ color: 0xe6c328, roughness: 0.45 });
+	  const guyP0 = new Vector3(12.2, computeSceneGroundY(12.2, -14.8) - 0.05, -14.8);
+	  const guyP1 = new Vector3(13.6, guyP0.y + 2.35, -13.9);
+	  const guyDir = guyP1.clone().sub(guyP0);
+	  const guySleeve = addShadow(new Mesh(new CylinderGeometry(0.028, 0.028, guyDir.length(), 7), guyGuardMat));
+	  guySleeve.position.copy(guyP0).add(guyP1).multiplyScalar(0.5);
+	  guySleeve.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), guyDir.clone().normalize());
+	  exportRoot.add(guySleeve);
+	  const guyUpperP2 = guyP1.clone().add(guyDir.clone().normalize().multiplyScalar(6.5));
+	  const guyUpperDir = guyUpperP2.clone().sub(guyP1);
+	  const guyWire = new Mesh(new CylinderGeometry(0.008, 0.008, guyUpperDir.length(), 5), darkMetalMat);
+	  guyWire.position.copy(guyP1).add(guyUpperP2).multiplyScalar(0.5);
+	  guyWire.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), guyUpperDir.normalize());
+	  exportRoot.add(guyWire);
 
 	  // Wooden backyard gate opening directly from the stepping-stone path (z=-3.92) INTO the green fenced backyard (fe_00_220s.jpg, f_45_407s.jpg!)
 	  // Left latch post & short fence wing attached to the deeper stepped-out rear bay corner (x=7.88..8.12)
@@ -69165,11 +69757,42 @@ void main() {
 	  const barnStarGeo = new ExtrudeGeometry(barnStarShape, { depth: 0.032, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 });
 	  barnStarGeo.center();
 	  const rusticStarMat = new MeshStandardMaterial({ color: 0x3b3835, roughness: 0.68, metalness: 0.55 });
-	  // Rustic barn star mounted on right solid cedar perimeter fence (detail_sheet_1.jpg 402s!)
+	  // Rustic barn star & 3 weathered framed wooden fence plaques mounted along the right solid cedar perimeter fence (detail_sheet_1.jpg 402s, v3_495s.jpg!)
 	  const rightFenceStar = new Mesh(barnStarGeo, rusticStarMat);
 	  rightFenceStar.rotation.y = -Math.PI / 2;
 	  rightFenceStar.position.set(9.18, 1.32, -13.95);
 	  exportRoot.add(rightFenceStar);
+	  for (const [pz, pw, ph, bg, fg, txt] of [
+	    [-12.88, 0.34, 0.44, '#5a4e42', '#d2c6b2', 'CAMP'],
+	    [-11.25, 0.52, 0.36, '#7c826e', '#2f342c', 'GARDEN'],
+	    [-7.85, 0.48, 0.32, '#4a4e54', '#c8ccd0', 'HOME'],
+	  ]) {
+	    const pqC = document.createElement('canvas');
+	    pqC.width = 128; pqC.height = 96;
+	    const pctx = pqC.getContext('2d');
+	    pctx.fillStyle = bg;
+	    pctx.fillRect(0, 0, 128, 96);
+	    pctx.strokeStyle = '#383028';
+	    pctx.lineWidth = 10;
+	    pctx.strokeRect(5, 5, 118, 86);
+	    pctx.fillStyle = fg;
+	    pctx.font = '700 22px Georgia, serif';
+	    pctx.textAlign = 'center';
+	    pctx.textBaseline = 'middle';
+	    pctx.fillText(txt, 64, 48);
+	    const pqTex = new CanvasTexture(pqC);
+	    pqTex.colorSpace = SRGBColorSpace;
+	    const plaque = addShadow(new Mesh(
+	      new BoxGeometry(0.036, ph, pw),
+	      [
+	        new MeshStandardMaterial({ map: pqTex, roughness: 0.82 }),
+	        new MeshStandardMaterial({ map: pqTex, roughness: 0.82 }),
+	        woodPostMat, woodPostMat, woodPostMat, woodPostMat,
+	      ]
+	    ));
+	    plaque.position.set(9.19, 1.32, pz);
+	    exportRoot.add(plaque);
+	  }
 
 	  // Coiled green garden hose tucked outside the left backyard hog-wire gate (detail_sheet_1.jpg 175s!)
 	  const hoseMat = new MeshStandardMaterial({ color: 0x3d7b4a, roughness: 0.62 });
@@ -69257,6 +69880,15 @@ void main() {
 	  const trampMatMesh = addShadow(new Mesh(new CylinderGeometry(trampR, trampR, 0.08, 24), darkMetalMat));
 	  trampMatMesh.position.y = 0.85;
 	  tramp.add(trampMatMesh);
+	  // Crisp white circular jump-target logo centered on top of the black trampoline mat (v3_465s!)
+	  const trampLogoRing = new Mesh(new RingGeometry(0.24, 0.30, 24), trimMat);
+	  trampLogoRing.rotation.x = -Math.PI / 2;
+	  trampLogoRing.position.y = 0.896;
+	  tramp.add(trampLogoRing);
+	  const trampLogoDot = new Mesh(new CircleGeometry(0.085, 16), trimMat);
+	  trampLogoDot.rotation.x = -Math.PI / 2;
+	  trampLogoDot.position.y = 0.896;
+	  tramp.add(trampLogoDot);
 	  const trampPad = new Mesh(
 	    new TorusGeometry(trampR - 0.06, 0.12, 8, 28),
 	    new MeshStandardMaterial({ color: 0x24344c, roughness: 0.68 })
@@ -69437,10 +70069,22 @@ void main() {
 	  const phStoneMat = new MeshStandardMaterial({ color: 0xc2c3be, roughness: 0.82 });
 	  const phBrickMat = new MeshStandardMaterial({ color: 0x8e3b42, roughness: 0.78 });
 	  const phRoofMat = new MeshStandardMaterial({ color: 0x3b3d42, roughness: 0.76 });
-	  // Main stone cottage wing (left) + brick-red gable entry wing (right)
+	  // Main stone cottage wing (left) + molded lower stone-lattice decorative relief panels + brick-red gable entry wing (right) (v3_495s.jpg!)
 	  const phStone = addShadow(new Mesh(new BoxGeometry(1.05, 1.25, 1.28), phStoneMat));
 	  phStone.position.set(-0.28, 0.625, 0);
 	  playhouse.add(phStone);
+	  const phStoneTrimMat = new MeshStandardMaterial({ color: 0xaeafa8, roughness: 0.86 });
+	  for (const px of [-0.62, -0.28, 0.06]) {
+	    const pFrame = new Mesh(new BoxGeometry(0.28, 0.34, 0.03), phStoneTrimMat);
+	    pFrame.position.set(px, 0.24, 0.65);
+	    playhouse.add(pFrame);
+	    for (const ang of [0.68, -0.68]) {
+	      const bar = new Mesh(new BoxGeometry(0.24, 0.025, 0.042), phStoneMat);
+	      bar.position.set(px, 0.24, 0.656);
+	      bar.rotation.z = ang;
+	      playhouse.add(bar);
+	    }
+	  }
 	  const phBrick = addShadow(new Mesh(new BoxGeometry(0.76, 1.38, 1.34), phBrickMat));
 	  phBrick.position.set(0.45, 0.69, 0.04);
 	  playhouse.add(phBrick);
@@ -69499,6 +70143,11 @@ void main() {
 	  ));
 	  umbCanopy.position.set(1.28, 1.66, -0.15);
 	  playhouse.add(umbCanopy);
+	  // Weathered wooden ramp board/plank resting at the front-left foot of the cottage playhouse (v3_495s.jpg!)
+	  const phRamp = addShadow(new Mesh(new BoxGeometry(1.18, 0.045, 0.34), woodPostMat));
+	  phRamp.position.set(-0.35, 0.08, 0.86);
+	  phRamp.rotation.set(0.14, 0.08, -0.05);
+	  playhouse.add(phRamp);
 	  playhouse.position.set(5.95, 0, -16);
 	  playhouse.rotation.y = -0.36;
 	  exportRoot.add(playhouse);
@@ -69528,6 +70177,50 @@ void main() {
 	  goalGroup.add(gBackNet);
 	  goalGroup.position.set(7.95, 0.02, -13.1);
 	  exportRoot.add(goalGroup);
+	  // Step2 Up & Down lime-green & sunny-yellow wavy kids' ride-on roller coaster ramp track + blue/red coaster car along right fence (v3_495s.jpg!)
+	  const coasterGroup = new Group();
+	  const cYellowMat = new MeshStandardMaterial({ color: 0xe6c838, roughness: 0.56 });
+	  const cGreenMat = new MeshStandardMaterial({ color: 0x6ea644, roughness: 0.58 });
+	  const cBlueMat = new MeshStandardMaterial({ color: 0x3b6cb8, roughness: 0.48 });
+	  const cRedMat = new MeshStandardMaterial({ color: 0xc23c38, roughness: 0.5 });
+	  const trackPts = [
+	    new Vector3(0, 0.06, -1.12),
+	    new Vector3(0, 0.16, -0.55),
+	    new Vector3(0, 0.14, 0.08),
+	    new Vector3(0, 0.34, 0.62),
+	    new Vector3(0, 0.36, 1.05),
+	  ];
+	  for (let s = 0; s < trackPts.length - 1; s++) {
+	    const pA = trackPts[s], pB = trackPts[s + 1];
+	    const len = pA.distanceTo(pB);
+	    const seg = addShadow(new Mesh(
+	      new BoxGeometry(0.42, 0.07, len + 0.04),
+	      s < 2 ? cGreenMat : (s === 2 ? cYellowMat : cBlueMat)
+	    ));
+	    seg.position.copy(pA).add(pB).multiplyScalar(0.5);
+	    seg.rotation.x = -Math.atan2(pB.y - pA.y, pB.z - pA.z);
+	    coasterGroup.add(seg);
+	  }
+	  const cPlatform = addShadow(new Mesh(new BoxGeometry(0.46, 0.36, 0.56), cBlueMat));
+	  cPlatform.position.set(0, 0.18, 0.88);
+	  coasterGroup.add(cPlatform);
+	  // Miniature blue/red ride-on coaster car perched atop the ramp platform
+	  const cCarBody = addShadow(new Mesh(new BoxGeometry(0.32, 0.18, 0.52), cRedMat));
+	  cCarBody.position.set(0, 0.49, 0.84);
+	  coasterGroup.add(cCarBody);
+	  const cCarBack = addShadow(new Mesh(new BoxGeometry(0.32, 0.24, 0.12), cBlueMat));
+	  cCarBack.position.set(0, 0.62, 1.04);
+	  coasterGroup.add(cCarBack);
+	  for (const wx of [-0.17, 0.17]) {
+	    for (const wz of [0.68, 1.0]) {
+	      const cw = new Mesh(new CylinderGeometry(0.06, 0.06, 0.04, 8), darkMetalMat);
+	      cw.rotation.z = Math.PI / 2;
+	      cw.position.set(wx, 0.42, wz);
+	      coasterGroup.add(cw);
+	    }
+	  }
+	  coasterGroup.position.set(8.48, 0.02, -14.78);
+	  exportRoot.add(coasterGroup);
 
 	  // Red & Sand Kids Sandbox / Water Table beside the right backyard steps (detail_sheet_1.jpg 215s!)
 	  const sandboxGroup = new Group();
@@ -69576,6 +70269,46 @@ void main() {
 	  climberGroup.position.set(8.2, 0.02, -10.8);
 	  climberGroup.rotation.y = -Math.PI / 2 + 0.1;
 	  exportRoot.add(climberGroup);
+	  // 2 curved-frame grey sling zero-gravity patio loungers angled beside the geodesic dome (v3_495s.jpg far right!)
+	  const loungerFrameMat = new MeshStandardMaterial({ color: 0x36393e, roughness: 0.45, metalness: 0.62 });
+	  const loungerSlingMat = new MeshStandardMaterial({ color: 0x8e9296, roughness: 0.85, side: DoubleSide });
+	  for (const [lx, lz, lry] of [[6.65, -8.35, -0.58], [7.55, -7.65, -0.92]]) {
+	    const zg = new Group();
+	    for (const sx of [-0.28, 0.28]) {
+	      const legCurve = new CatmullRomCurve3([
+	        new Vector3(sx, 0.04, 0.52),
+	        new Vector3(sx, 0.46, 0.36),
+	        new Vector3(sx, 0.56, -0.14),
+	        new Vector3(sx, 0.04, -0.44),
+	      ]);
+	      zg.add(addShadow(new Mesh(new TubeGeometry(legCurve, 12, 0.016, 6, false), loungerFrameMat)));
+	      const armCurve = new CatmullRomCurve3([
+	        new Vector3(sx, 0.54, 0.32),
+	        new Vector3(sx, 0.62, -0.18),
+	        new Vector3(sx, 0.96, -0.58),
+	      ]);
+	      zg.add(new Mesh(new TubeGeometry(armCurve, 10, 0.014, 5, false), loungerFrameMat));
+	    }
+	    const backSling = addShadow(new Mesh(new BoxGeometry(0.52, 0.028, 0.68), loungerSlingMat));
+	    backSling.position.set(0, 0.72, -0.34);
+	    backSling.rotation.x = 0.68;
+	    zg.add(backSling);
+	    const seatSling = addShadow(new Mesh(new BoxGeometry(0.52, 0.028, 0.52), loungerSlingMat));
+	    seatSling.position.set(0, 0.44, 0.14);
+	    seatSling.rotation.x = -0.18;
+	    zg.add(seatSling);
+	    const legRest = addShadow(new Mesh(new BoxGeometry(0.52, 0.026, 0.46), loungerSlingMat));
+	    legRest.position.set(0, 0.28, 0.54);
+	    legRest.rotation.x = 0.72;
+	    zg.add(legRest);
+	    const headPillow = addShadow(new Mesh(new BoxGeometry(0.36, 0.08, 0.16), frameBronzeMat));
+	    headPillow.position.set(0, 0.92, -0.52);
+	    headPillow.rotation.x = 0.68;
+	    zg.add(headPillow);
+	    zg.position.set(lx, 0.02, lz);
+	    zg.rotation.y = lry;
+	    exportRoot.add(zg);
+	  }
 
 	  // Tiny white kids square play table & miniature blue chair right beside the climber (f_16_146s.jpg!)
 	  const kidsTable = addShadow(new Mesh(new BoxGeometry(0.58, 0.05, 0.58), trimMat));
@@ -69716,6 +70449,25 @@ void main() {
 	    const bush = createShrub({ radius: rad * 1.4, height: 0.26, leafMats: shrubLeafMats, seed: 410 + Math.round(px * 100) });
 	    bush.position.set(px, 0.2, pz);
 	    alleyLamp.add(bush);
+	  }
+	  // Festive frosted evergreen pine branches studded with glossy red winter berries around the carriage lantern (f_37_335s.jpg!)
+	  const pineSprigMat = new MeshStandardMaterial({ color: 0x3b5846, roughness: 0.88 });
+	  const winterBerryMat = new MeshStandardMaterial({ color: 0x9e1c26, roughness: 0.34, metalness: 0.12 });
+	  for (let sp = 0; sp < 5; sp++) {
+	    const ang = -0.9 + sp * 0.45;
+	    const sprig = new Mesh(new ConeGeometry(0.055, 0.36, 5), pineSprigMat);
+	    sprig.position.set(-0.18 + Math.cos(ang) * 0.16, 1.38 + (sp % 2) * 0.08, 0.14 + Math.sin(ang) * 0.14);
+	    sprig.rotation.set(0.65, ang, -0.55);
+	    alleyLamp.add(sprig);
+	    for (let b = 0; b < 3; b++) {
+	      const berry = new Mesh(new SphereGeometry(0.017, 6, 6), winterBerryMat);
+	      berry.position.set(
+	        sprig.position.x + (b - 1) * 0.055,
+	        sprig.position.y + 0.04 + (b % 2) * 0.045,
+	        sprig.position.z + (b - 1) * 0.04
+	      );
+	      alleyLamp.add(berry);
+	    }
 	  }
 	  alleyLamp.position.set(-5.3, 0.02, 4.2);
 	  exportRoot.add(alleyLamp);
@@ -70015,6 +70767,73 @@ void main() {
 	    sh.position.set(sx, sy, sz);
 	    exportRoot.add(sh);
 	  });
+
+	  // Sculptural leaning multi-trunk California Bay Laurel & Coast Live Oak deciduous trees arching over Glenwood Dr & North ravine (v3_355s.jpg, v3_345s.jpg, v3_215s.jpg!)
+	  const oakBarkMat = new MeshStandardMaterial({ color: 0x4f4c45, roughness: 0.94 });
+	  const oakLeafMats = [
+	    new MeshStandardMaterial({ color: 0x4d6239, roughness: 0.86 }),
+	    new MeshStandardMaterial({ color: 0x5c7244, roughness: 0.85 }),
+	    new MeshStandardMaterial({ color: 0x3e522e, roughness: 0.88 }),
+	  ];
+	  function createLeaningBayOak({ height, leanX, leanZ, trunks = 2, seed = 1 }) {
+	    const grp = new Group();
+	    for (let t = 0; t < trunks; t++) {
+	      const spread = trunks === 1 ? 0 : (t - (trunks - 1) / 2) * 0.85;
+	      const h = height * (0.86 + ((seed + t) % 3) * 0.1);
+	      const lx = leanX + spread * 0.9;
+	      const lz = leanZ + (t % 2 === 0 ? 0.5 : -0.5) * Math.abs(spread);
+	      const pts = [
+	        new Vector3(spread * 0.12, -0.25, 0),
+	        new Vector3(lx * 0.32, h * 0.34, lz * 0.32),
+	        new Vector3(lx * 0.72, h * 0.68, lz * 0.72),
+	        new Vector3(lx, h, lz),
+	      ];
+	      const curve = new CatmullRomCurve3(pts);
+	      const rBase = 0.16 + (t === 0 ? 0.05 : 0);
+	      grp.add(addShadow(new Mesh(new TubeGeometry(curve, 12, rBase, 7, false), oakBarkMat)));
+	      // Two airy arching secondary limbs + clustered olive-green broadleaf canopy tufts
+	      for (const side of [-1, 1]) {
+	        const bStart = curve.getPoint(0.58 + (side > 0 ? 0.12 : 0));
+	        const bEnd = new Vector3(
+	          bStart.x + lx * 0.28 + side * 1.45,
+	          bStart.y + h * 0.24,
+	          bStart.z + lz * 0.28 + (side > 0 ? 0.9 : -1.05)
+	        );
+	        const bMid = bStart.clone().lerp(bEnd, 0.52);
+	        bMid.y += 0.55;
+	        const bCurve = new CatmullRomCurve3([bStart, bMid, bEnd]);
+	        grp.add(addShadow(new Mesh(new TubeGeometry(bCurve, 8, rBase * 0.54, 6, false), oakBarkMat)));
+	        for (let c = 0; c < 3; c++) {
+	          const cf = c === 0 ? bEnd : bEnd.clone().add(new Vector3((c - 1.5) * 1.15, (c % 2) * 0.55 - 0.15, (c === 1 ? 0.85 : -0.8)));
+	          const tuft = addShadow(new Mesh(new DodecahedronGeometry(1.15 + ((seed + t + c) % 3) * 0.24, 1), oakLeafMats[(seed + t + c) % 3]));
+	          tuft.scale.set(1.25, 0.68, 1.18);
+	          tuft.position.copy(cf);
+	          grp.add(tuft);
+	        }
+	      }
+	      // Crown canopy cluster atop main arched leader
+	      for (let k = 0; k < 3; k++) {
+	        const topClust = addShadow(new Mesh(new DodecahedronGeometry(1.32 + (k % 2) * 0.28, 1), oakLeafMats[(seed + k) % 3]));
+	        topClust.scale.set(1.3, 0.72, 1.2);
+	        topClust.position.set(lx + (k - 1) * 1.15, h + (k === 1 ? 0.55 : 0.1), lz + (k - 1) * 0.65);
+	        grp.add(topClust);
+	      }
+	    }
+	    return grp;
+	  }
+	  const bayOakSpecs = [
+	    { x: 29.8, z: -11.4, height: 10.6, leanX: -4.2, leanZ: 1.4, trunks: 2, seed: 11 }, // Arching over Glenwood Dr beside 3333 (v3_355s.jpg!)
+	    { x: 16.2, z: -4.4, height: 9.2, leanX: 3.4, leanZ: -1.6, trunks: 2, seed: 23 },   // North ravine leaning bay laurel (v3_345s.jpg!)
+	    { x: 15.6, z: 9.4, height: 8.8, leanX: 2.8, leanZ: 1.8, trunks: 2, seed: 37 },     // North ivy slope deciduous bay
+	    { x: 29.2, z: -23.6, height: 11.2, leanX: -3.6, leanZ: -1.2, trunks: 2, seed: 41 },// Far Glenwood Dr live oak canopy
+	    { x: 15.8, z: 40.4, height: 9.8, leanX: 2.2, leanZ: -1.8, trunks: 3, seed: 53 },   // Glenwood Acres hillside multi-trunk oak (v3_215s.jpg!)
+	    { x: -13.2, z: 25.4, height: 9.5, leanX: 3.1, leanZ: 1.1, trunks: 2, seed: 67 },   // Uphill Northridge Dr oak overhang
+	  ];
+	  for (const spec of bayOakSpecs) {
+	    const oak = createLeaningBayOak(spec);
+	    oak.position.set(spec.x, computeSceneGroundY(spec.x, spec.z), spec.z);
+	    exportRoot.add(oak);
+	  }
 
 	  // =========================================================================
 	  // 11. WALKABLE ELEVATION (INCLUDING CURVING MOUNTAIN ROAD, FRONT DECK & STEPS!), ZONES & WAYPOINTS
