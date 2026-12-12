@@ -64742,7 +64742,18 @@ void main() {
 	    x1: -5.8, z1: -6.15, x2: 5.8, z2: -6.15,
 	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
 	  }));
-	  // Upper gable roof + proper gable dormer with windows + tall weathered red-brick chimney (r_05_010s.jpg, 291s!)
+	  // Side wrap-around veranda railing return & glowing warm recessed porch ceiling downlights (t_595s.jpg!)
+	  neighborHouse.add(createBalusterRailing({
+	    x1: 5.8, z1: -6.15, x2: 5.8, z2: -4,
+	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
+	  }));
+	  const nbCanMat = new MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffd480, emissiveIntensity: 1.35, roughness: 0.25 });
+	  for (const lx of [-4.2, -1.8, 0.6, 3.0, 5.1]) {
+	    const canLight = new Mesh(new CylinderGeometry(0.14, 0.14, 0.04, 10), nbCanMat);
+	    canLight.position.set(lx, 4.11, -5.25);
+	    neighborHouse.add(canLight);
+	  }
+	  // Upper gable roof + proper gable dormer with windows + TWIN tall weathered terracotta-brick chimneys on both ends (t_595s.jpg!)
 	  const nbRoof = createGableRoof({
 	    span: 8.2, length: 11.6, rise: 2.5, eaveOverhang: 0.5, gableOverhang: 0.4,
 	    roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
@@ -64769,15 +64780,20 @@ void main() {
 	    dg.position.set(dx, 0.72, -1.23);
 	    nbDormerGroup.add(dg);
 	  }
-	  nbDormerGroup.position.set(2.4, 5.75, -2.9);
+	  nbDormerGroup.position.set(1.2, 5.75, -2.9);
 	  neighborHouse.add(nbDormerGroup);
 
-	  const nbChimney = addShadow(new Mesh(new BoxGeometry(1.05, 9.6, 0.95), nbBrickMat));
-	  nbChimney.position.set(-2.4, 4.6, -4.1);
-	  neighborHouse.add(nbChimney);
-	  const nbChimCap = new Mesh(new BoxGeometry(1.18, 0.14, 1.08), nbFoundMat);
-	  nbChimCap.position.set(-2.4, 9.45, -4.1);
-	  neighborHouse.add(nbChimCap);
+	  for (const [cx, cw, cd] of [[-4.3, 1.05, 0.95], [4.45, 1.25, 1.05]]) {
+	    const nbChim = addShadow(new Mesh(new BoxGeometry(cw, 9.8, cd), nbBrickMat));
+	    nbChim.position.set(cx, 4.7, -4.1);
+	    neighborHouse.add(nbChim);
+	    const nbCap = new Mesh(new BoxGeometry(cw + 0.14, 0.16, cd + 0.14), nbFoundMat);
+	    nbCap.position.set(cx, 9.62, -4.1);
+	    neighborHouse.add(nbCap);
+	    const nbFlue = new Mesh(new CylinderGeometry(0.14, 0.16, 0.45, 8), darkMetalMat);
+	    nbFlue.position.set(cx, 9.9, -4.1);
+	    neighborHouse.add(nbFlue);
+	  }
 	  // Positioned across the uphill mountain road on the LEFT (-X) hillside facing +X toward your driveway & Tesla!
 	  neighborHouse.position.set(-23.2, 2.75, 21.0);
 	  neighborHouse.rotation.y = -Math.PI / 2 + 0.14;
@@ -65352,8 +65368,19 @@ void main() {
 	  // 2nd-story wide horizontal slider window on the flush upper front wall directly above Front Door (f_001.jpg, f_004.jpg!)
 	  placeWindow(houseGroup, { w: 1.98, h: 1.12, cols: 2, rows: 1 }, ovCx - 0.08, 5.1, upperFrontZ + 0.01, 0);
 
-	  // 2nd-story front slider window above garage/sunroom roof on the EXACT SAME flush +Z plane (f_001.jpg, f_004.jpg, front.jpg!)
-	  placeWindow(houseGroup, { w: 1.92, h: 1.14, cols: 2, rows: 1 }, -1.85, 5.08, upperFrontZ + 0.01, 0);
+	  // TWO 2nd-story front slider windows above garage/sunroom roof on the EXACT SAME flush +Z plane (f_09_083s.jpg, hr_585s.jpg!)
+	  placeWindow(houseGroup, { w: 1.72, h: 1.12, cols: 2, rows: 1 }, -3.85, 5.06, upperFrontZ + 0.01, 0);
+	  placeWindow(houseGroup, { w: 1.65, h: 1.08, cols: 2, rows: 1 }, -0.35, 5.06, upperFrontZ + 0.01, 0);
+
+	  // Left-front upper white downspout elbowing off the continuous front gutter straight down onto the South garage roof slope (f_09_083s.jpg!)
+	  const leftUpperDsX = -5.42;
+	  const leftUdsElbow = addShadow(new Mesh(new BoxGeometry(0.08, 0.08, 0.56), gutterMat));
+	  leftUdsElbow.position.set(leftUpperDsX, mainH - 0.18, upperFrontZ + 0.28);
+	  leftUdsElbow.rotation.x = -0.42;
+	  houseGroup.add(leftUdsElbow);
+	  const leftUdsPipe = addShadow(new Mesh(new BoxGeometry(0.08, 2.95, 0.075), gutterMat));
+	  leftUdsPipe.position.set(leftUpperDsX, mainH - 1.75, upperFrontZ + 0.055);
+	  houseGroup.add(leftUdsPipe);
 
 	  // Dark Charcoal-Navy 6-Panel Front Door with Lush Evergreen Wreath (cleanly clear of left eave!)
 	  const frontDoor = createEntryDoor({
@@ -65553,7 +65580,7 @@ void main() {
 	  sliderDoor.rotation.y = Math.PI;
 	  houseGroup.add(sliderDoor);
 
-	  // Solidly Connected Cedar-Tread Rear Steps with White Stringers, Handrails & Vertical Balusters (detail_sheet_1.jpg 206s, 215s!)
+	  // Clean modern rear cedar-tread steps with twin white angled side-handrails (f_16_146s.jpg, f_19_173s.jpg!)
 	  const stepZ0 = -mainD / 2;
 	  for (let s = 0; s < 3; s++) {
 	    const treadY = 0.2 + (2 - s) * 0.14;
@@ -65569,62 +65596,42 @@ void main() {
 	    const upperPost = addShadow(new Mesh(new BoxGeometry(0.068, 1.24, 0.068), trimMat));
 	    upperPost.position.set(hx, 0.76, stepZ0 - 0.12);
 	    houseGroup.add(upperPost);
-
 	    const lowerPost = addShadow(new Mesh(new BoxGeometry(0.068, 0.84, 0.068), trimMat));
 	    lowerPost.position.set(hx, 0.56, stepZ0 - 0.96);
 	    houseGroup.add(lowerPost);
-
 	    const pTop = new Vector3(hx, 1.38, stepZ0 - 0.12);
 	    const pBot = new Vector3(hx, 0.98, stepZ0 - 0.96);
 	    const railLen = pTop.distanceTo(pBot) + 0.08;
-	    const rail = addShadow(new Mesh(new BoxGeometry(0.075, 0.065, railLen), trimMat));
+	    const rail = addShadow(new Mesh(new BoxGeometry(0.08, 0.07, railLen), trimMat));
 	    rail.position.copy(pTop).add(pBot).multiplyScalar(0.5);
 	    rail.rotation.x = Math.atan2(pTop.y - pBot.y, pTop.z - pBot.z);
 	    houseGroup.add(rail);
-
-	    // Lower diagonal white stringer & 4 crisp vertical white balusters
-	    const botRail = new Mesh(new BoxGeometry(0.055, 0.05, railLen), trimMat);
-	    botRail.position.copy(rail.position).add(new Vector3(0, -0.66, 0));
-	    botRail.rotation.x = rail.rotation.x;
-	    houseGroup.add(botRail);
-	    for (let b = 1; b <= 4; b++) {
-	      const t = b / 5;
-	      const bz = MathUtils.lerp(stepZ0 - 0.12, stepZ0 - 0.96, t);
-	      const byTop = MathUtils.lerp(1.38, 0.98, t);
-	      const bal = new Mesh(new BoxGeometry(0.028, 0.66, 0.028), trimMat);
-	      bal.position.set(hx, byTop - 0.34, bz);
-	      houseGroup.add(bal);
-	    }
 	  }
 
-	  for (const px of [-1.65, 2.05]) {
+	  for (const px of [-1.65, 2.85]) {
 	    const pw = addShadow(new Mesh(new BoxGeometry(0.76, 1.15, 0.16), powerwallMats));
 	    pw.position.set(px, 1.22, -mainD / 2 - 0.1);
 	    houseGroup.add(pw);
 	  }
-	  // Sweeping curved silver EMT electrical conduits arcing gracefully from both Powerwalls into the rear NEMA panels (sheet_3.jpg 389s, detail_sheet_1.jpg 215s!)
+	  // Sweeping curved silver EMT electrical conduits arcing from both Powerwalls cleanly over to the North-bay NEMA panels (f_19_173s.jpg, f_43_389s.jpg!)
 	  const emtZ = -mainD / 2 - 0.055;
 	  const emtCurves = [
-	    // Left Powerwall (-1.65) curving gracefully out its right side, sweeping up & over the sliding glass door to the electrical panels
 	    new CatmullRomCurve3([
 	      new Vector3(-1.26, 1.48, emtZ),
 	      new Vector3(-1.02, 1.62, emtZ),
 	      new Vector3(-0.98, 2.55, emtZ),
 	      new Vector3(-0.62, 2.94, emtZ),
-	      new Vector3(1.4, 2.96, emtZ),
-	      new Vector3(3.65, 2.94, emtZ),
-	      new Vector3(4.18, 2.68, emtZ),
-	      new Vector3(4.2, 2.04, emtZ),
+	      new Vector3(2.2, 2.96, emtZ),
+	      new Vector3(5.6, 2.94, emtZ),
+	      new Vector3(6.1, 2.66, emtZ),
+	      new Vector3(6.1, 2.02, emtZ),
 	    ]),
-	    // Right Powerwall (+2.05) sweeping gracefully up to join the conduit run to the electrical panels
 	    new CatmullRomCurve3([
-	      new Vector3(2.44, 1.52, emtZ),
-	      new Vector3(2.72, 1.68, emtZ),
-	      new Vector3(2.85, 2.56, emtZ),
-	      new Vector3(3.25, 2.86, emtZ),
-	      new Vector3(4.65, 2.84, emtZ),
-	      new Vector3(4.85, 2.58, emtZ),
-	      new Vector3(4.85, 2.1, emtZ),
+	      new Vector3(3.24, 1.52, emtZ),
+	      new Vector3(3.55, 1.68, emtZ),
+	      new Vector3(4.2, 2.1, emtZ),
+	      new Vector3(5.75, 2.06, emtZ),
+	      new Vector3(6.15, 1.85, emtZ),
 	    ]),
 	  ];
 	  for (const curve of emtCurves) {
@@ -65682,10 +65689,10 @@ void main() {
 	  coolerGroup.position.set(-0.98, 0.14, -mainD / 2 - 0.34);
 	  houseGroup.add(coolerGroup);
 
-	  // Galvanized light-grey NEMA electrical & solar meter panels with bevel doors & conduits (sheet_3.jpg 407s!)
+	  // Galvanized NEMA electrical & solar meter panels + round glass utility meter + roof weatherhead mast on North bay rear wall right above workbench (f_19_173s.jpg, f_45_407s.jpg!)
 	  const meterMat = new MeshStandardMaterial({ color: 0xbac0c8, roughness: 0.48, metalness: 0.32 });
 	  const meterDoorMat = new MeshStandardMaterial({ color: 0xa6aeb8, roughness: 0.52, metalness: 0.28 });
-	  for (const [mx, my, mw, mh] of [[4.2, 1.75, 0.42, 0.56], [4.85, 1.85, 0.38, 0.5], [4.85, 1.22, 0.32, 0.36]]) {
+	  for (const [mx, my, mw, mh] of [[6.05, 1.82, 0.46, 0.62], [6.68, 2.02, 0.42, 0.54], [6.68, 1.38, 0.38, 0.44], [7.28, 1.98, 0.36, 0.56]]) {
 	    const panel = addShadow(new Mesh(new BoxGeometry(mw, mh, 0.16), meterMat));
 	    panel.position.set(mx, my, -mainD / 2 - 0.09);
 	    houseGroup.add(panel);
@@ -65696,8 +65703,20 @@ void main() {
 	    latch.position.set(mx + mw * 0.35, my, -mainD / 2 - 0.19);
 	    houseGroup.add(latch);
 	  }
+	  const glassMeter = new Mesh(new CylinderGeometry(0.085, 0.085, 0.12, 12), new MeshPhysicalMaterial({ color: 0xd8e2ec, roughness: 0.15, transparent: true, opacity: 0.65 }));
+	  glassMeter.rotation.x = Math.PI / 2;
+	  glassMeter.position.set(6.68, 2.02, -mainD / 2 - 0.22);
+	  houseGroup.add(glassMeter);
+	  // Tall vertical galvanized utility service mast pipe & curved weatherhead rising cleanly above rear eave (f_16_146s.jpg, f_19_173s.jpg!)
+	  const svcMast = addShadow(new Mesh(new CylinderGeometry(0.036, 0.038, 4.45, 8), silverMetalMat));
+	  svcMast.position.set(6.68, 4.45, -mainD / 2 - 0.1);
+	  houseGroup.add(svcMast);
+	  const weatherhead = new Mesh(new SphereGeometry(0.085, 8, 8), silverMetalMat);
+	  weatherhead.scale.set(1, 0.8, 1.3);
+	  weatherhead.position.set(6.68, 6.72, -mainD / 2 - 0.12);
+	  houseGroup.add(weatherhead);
 
-	  for (const dx of [-4.9, -1.95, 3.6]) {
+	  for (const dx of [-4.9, -2.42, 5.25]) {
 	    const ds = addShadow(new Mesh(new BoxGeometry(0.09, mainH, 0.08), gutterMat));
 	    ds.position.set(dx, mainH / 2, -mainD / 2 - 0.06);
 	    houseGroup.add(ds);
@@ -66002,12 +66021,98 @@ void main() {
 	  porchRidgeTrim.position.set(-0.72, garH + porchRiseSpan - 0.12, 8.5);
 	  frontWing.add(porchRidgeTrim);
 
-	  // TWO Tall Sunlit White-Trimmed Sunroom Interior Glass Windows on right porch wall (z = 7.21 facing +Z, fe_20_258s.jpg, fe_22_264s.jpg!)
-	  for (const sx of [0.58, 2.02]) {
-	    placeWindow(frontWing, { w: 1.06, h: 1.94, cols: 1, rows: 1 }, sx, 1.52, 7.21, 0);
+	  // TWO Tall Sunlit White-Trimmed Sunroom Interior Glass Windows on right porch wall (z = 7.21 facing +Z, t_040s.jpg!)
+	  // Left window (x = 0.58): backlit home office with dual monitors; Right window (x = 2.02): backlit Star Wars & Star Trek LEGO ship display shelf!
+	  function createSunroomWindowInteriorTex(isLegoShelf) {
+	    const cv = document.createElement('canvas');
+	    cv.width = 256; cv.height = 448;
+	    const ctx = cv.getContext('2d');
+	    const bg = ctx.createLinearGradient(0, 0, 0, 448);
+	    bg.addColorStop(0, '#eee6cc');
+	    bg.addColorStop(0.55, '#dfd5b8');
+	    bg.addColorStop(1, '#c6bca0');
+	    ctx.fillStyle = bg;
+	    ctx.fillRect(0, 0, 256, 448);
+	    if (!isLegoShelf) {
+	      // Back doorway & grey drapes
+	      ctx.fillStyle = '#d4ccb4'; ctx.fillRect(42, 36, 172, 230);
+	      ctx.fillStyle = '#5c5f66'; ctx.fillRect(28, 30, 24, 210); ctx.fillRect(204, 30, 24, 210);
+	      ctx.strokeStyle = '#33363c'; ctx.lineWidth = 5;
+	      ctx.beginPath(); ctx.moveTo(22, 34); ctx.lineTo(234, 34); ctx.stroke();
+	      // Overhead desk lamp bar & warm orange acoustic baffle
+	      ctx.fillStyle = '#cf6d58'; ctx.fillRect(102, 118, 66, 56);
+	      ctx.fillStyle = '#f2ede0'; ctx.fillRect(82, 108, 104, 14);
+	      // Dual wide dark Dell monitors on white standing desk
+	      ctx.fillStyle = '#2d3138'; ctx.fillRect(18, 206, 220, 102);
+	      ctx.fillStyle = '#40454e'; ctx.fillRect(24, 212, 100, 90); ctx.fillRect(132, 212, 100, 90);
+	      ctx.fillStyle = '#d4d6da'; ctx.fillRect(122, 174, 12, 152);
+	      ctx.fillStyle = '#ecebe4'; ctx.fillRect(12, 314, 232, 14);
+	      ctx.fillStyle = '#3d4046'; ctx.fillRect(88, 336, 86, 58); // desk chair silhouette
+	    } else {
+	      // Black steel 4-tier glass display case packed with UCS LEGO ships (t_040s.jpg!)
+	      ctx.strokeStyle = '#2b2e33'; ctx.lineWidth = 7;
+	      ctx.strokeRect(24, 14, 208, 312);
+	      for (const sy of [88, 176, 266, 326]) {
+	        ctx.fillStyle = '#2b2e33'; ctx.fillRect(22, sy, 212, 8);
+	      }
+	      // Tier 1: Imperial Star Destroyer wedge
+	      ctx.fillStyle = '#a4a8ae';
+	      ctx.beginPath(); ctx.moveTo(56, 76); ctx.lineTo(212, 74); ctx.lineTo(188, 22); ctx.closePath(); ctx.fill();
+	      ctx.fillStyle = '#7c8188'; ctx.fillRect(156, 40, 34, 20);
+	      // Tier 2: USS Enterprise saucer + nacelles
+	      ctx.fillStyle = '#b4b8bc';
+	      ctx.beginPath(); ctx.ellipse(112, 134, 48, 10, 0, 0, Math.PI * 2); ctx.fill();
+	      ctx.fillRect(132, 142, 68, 14);
+	      ctx.fillStyle = '#30343a'; ctx.fillRect(136, 156, 8, 20);
+	      // Tier 3: X-Wing (left) & hexagonal TIE Fighter (right)
+	      ctx.fillStyle = '#c8ccd0';
+	      ctx.beginPath(); ctx.moveTo(46, 214); ctx.lineTo(126, 250); ctx.lineTo(120, 256); ctx.lineTo(42, 222); ctx.closePath(); ctx.fill();
+	      ctx.beginPath(); ctx.moveTo(46, 254); ctx.lineTo(126, 218); ctx.lineTo(120, 212); ctx.lineTo(42, 246); ctx.closePath(); ctx.fill();
+	      ctx.fillStyle = '#b84238'; ctx.fillRect(72, 228, 24, 12);
+	      ctx.fillStyle = '#333840';
+	      ctx.beginPath(); ctx.moveTo(154, 192); ctx.lineTo(206, 192); ctx.lineTo(220, 228); ctx.lineTo(206, 262); ctx.lineTo(154, 262); ctx.lineTo(140, 228); ctx.closePath(); ctx.fill();
+	      ctx.strokeStyle = '#9ea4ac'; ctx.lineWidth = 3;
+	      ctx.beginPath(); ctx.moveTo(154, 192); ctx.lineTo(206, 262); ctx.moveTo(206, 192); ctx.lineTo(154, 262); ctx.moveTo(140, 228); ctx.lineTo(220, 228); ctx.stroke();
+	      // Lower transom pane: white mullion bar + Millennium Falcon & Tantive IV
+	      ctx.fillStyle = '#e8eaed'; ctx.fillRect(0, 336, 256, 26);
+	      ctx.fillStyle = '#686d75'; ctx.fillRect(22, 368, 212, 64);
+	      ctx.fillStyle = '#b6babf';
+	      ctx.beginPath(); ctx.ellipse(78, 398, 42, 16, 0, 0, Math.PI * 2); ctx.fill();
+	      ctx.fillRect(134, 392, 82, 16);
+	    }
+	    // Subtle window glass specular highlight
+	    const sheen = ctx.createLinearGradient(0, 0, 256, 448);
+	    sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+	    sheen.addColorStop(0.5, 'rgba(255,255,255,0.03)');
+	    sheen.addColorStop(1, 'rgba(210,230,255,0.12)');
+	    ctx.fillStyle = sheen;
+	    ctx.fillRect(0, 0, 256, 448);
+	    const tex = new CanvasTexture(cv);
+	    tex.colorSpace = SRGBColorSpace;
+	    return tex;
+	  }
+	  const sunroomWinSpecs = [
+	    { x: 0.58, isLego: false },
+	    { x: 2.02, isLego: true },
+	  ];
+	  for (const sw of sunroomWinSpecs) {
+	    placeWindow(frontWing, { w: 1.06, h: 1.94, cols: 1, rows: 1 }, sw.x, 1.52, 7.21, 0);
+	    const innerTex = createSunroomWindowInteriorTex(sw.isLego);
+	    const innerView = new Mesh(
+	      new PlaneGeometry(0.94, 1.82),
+	      new MeshStandardMaterial({
+	        map: innerTex,
+	        emissiveMap: innerTex,
+	        emissive: new Color(0xfff1d2),
+	        emissiveIntensity: 0.42,
+	        roughness: 0.18,
+	      })
+	    );
+	    innerView.position.set(sw.x, 1.52, 7.255);
+	    frontWing.add(innerView);
 	  }
 
-	  // Colorful patterned outdoor rug inside Covered Lounge Porch (fe_28_276s.jpg!)
+	  // Colorful patterned outdoor rug inside Covered Lounge Porch (fe_28_276s.jpg, t_025s.jpg!)
 	  const porchRug = new Mesh(
 	    new PlaneGeometry(3.2, 2.15),
 	    new MeshStandardMaterial({ map: createDeckRugTexture(), roughness: 0.94 })
@@ -66016,7 +66121,7 @@ void main() {
 	  porchRug.position.set(1.35, 0.068, 8.52);
 	  frontWing.add(porchRug);
 
-	  // "gather" cursive + floral medallions + 4-wing butterflies wall art on back wall of porch (x = -0.78 facing +X!)
+	  // "gather" cursive + floral medallions + 4-wing butterflies wall art on back wall of porch (x = -0.78 facing +X, unobstructed per t_025s.jpg!)
 	  const gatherWall = new Mesh(
 	    new PlaneGeometry(2.6, 2.75),
 	    new MeshStandardMaterial({ map: createPorchGatherWallTexture(), roughness: 0.85 })
@@ -66025,16 +66130,24 @@ void main() {
 	  gatherWall.position.set(-0.78, 1.48, 8.5);
 	  frontWing.add(gatherWall);
 
-	  // Wall-mounted flat-screen TV + black 4-tier storage shelving rack on left interior wall (z = 9.76 facing -Z, fe_28_276s.jpg!)
+	  // White-trimmed side garage service door directly behind the black RC shelving rack on left interior wall (z = 9.77, t_025s.jpg!)
+	  const garSideDoorTrim = new Mesh(new BoxGeometry(0.96, 2.08, 0.04), trimMat);
+	  garSideDoorTrim.position.set(0.08, 1.08, 9.77);
+	  frontWing.add(garSideDoorTrim);
+	  const garSideDoorPanel = new Mesh(new BoxGeometry(0.84, 1.98, 0.05), new MeshStandardMaterial({ color: 0x5c6472, roughness: 0.78 }));
+	  garSideDoorPanel.position.set(0.08, 1.05, 9.76);
+	  frontWing.add(garSideDoorPanel);
+
+	  // Wall-mounted flat-screen TV + black 4-tier storage shelving rack on left interior wall (z = 9.76 facing -Z, fe_28_276s.jpg, t_025s.jpg!)
 	  const porchTV = new Mesh(new BoxGeometry(0.95, 0.58, 0.055), darkMetalMat);
-	  porchTV.position.set(1.05, 1.88, 9.76);
+	  porchTV.position.set(1.18, 1.88, 9.76);
 	  frontWing.add(porchTV);
 	  const porchTVScreen = new Mesh(
 	    new PlaneGeometry(0.89, 0.52),
 	    new MeshStandardMaterial({ color: 0x12151a, roughness: 0.18, metalness: 0.25 })
 	  );
 	  porchTVScreen.rotation.y = Math.PI;
-	  porchTVScreen.position.set(1.05, 1.88, 9.73);
+	  porchTVScreen.position.set(1.18, 1.88, 9.73);
 	  frontWing.add(porchTVScreen);
 
 	  const rackGroup = new Group();
@@ -66050,7 +66163,7 @@ void main() {
 	    const shelf = addShadow(new Mesh(new BoxGeometry(0.86, 0.03, 0.38), darkMetalMat));
 	    shelf.position.y = 0.16 + sh * 0.44;
 	    rackGroup.add(shelf);
-	    // RC monster trucks with chunky black off-road tires parked on shelves 0..2 (30s, 60s!)
+	    // RC monster trucks with chunky black off-road tires parked on shelves 0..2 (t_025s.jpg!)
 	    if (sh < 3) {
 	      const rcBody = new Mesh(
 	        new BoxGeometry(0.46, 0.15, 0.24),
@@ -66068,50 +66181,34 @@ void main() {
 	      }
 	    }
 	  }
-	  rackGroup.position.set(0.02, 0.06, 9.52);
+	  rackGroup.position.set(0.08, 0.06, 9.52);
 	  frontWing.add(rackGroup);
 
-	  // White upright refrigerator/freezer & dark recessed screen door in back-right corner of Covered Lounge Porch (35s, 50s!)
+	  // White upright refrigerator/freezer in back-right corner of Covered Lounge Porch (t_025s.jpg!)
 	  const fridgeMat = new MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.36, metalness: 0.08 });
-	  const fridgeBody = addShadow(new Mesh(new BoxGeometry(0.74, 1.68, 0.74), fridgeMat));
-	  fridgeBody.position.set(-0.34, 0.9, 7.62);
+	  const fridgeBody = addShadow(new Mesh(new BoxGeometry(0.68, 1.68, 0.68), fridgeMat));
+	  fridgeBody.position.set(-0.36, 0.9, 7.58);
 	  frontWing.add(fridgeBody);
-	  const fridgeSeam = new Mesh(new BoxGeometry(0.02, 0.015, 0.75), darkMetalMat);
-	  fridgeSeam.position.set(0.035, 1.24, 7.62);
+	  const fridgeSeam = new Mesh(new BoxGeometry(0.02, 0.015, 0.69), darkMetalMat);
+	  fridgeSeam.position.set(-0.015, 1.24, 7.58);
 	  frontWing.add(fridgeSeam);
-	  const porchBackDoor = new Mesh(new BoxGeometry(0.05, 2.02, 0.86), darkMetalMat);
-	  porchBackDoor.position.set(-0.77, 1.07, 8.48);
-	  frontWing.add(porchBackDoor);
 
-	  // Row of 5 neat folded dark-grey floor/gaming chairs lined against the "gather" back wall (25s, 30s!)
+	  // Row of 5 neat upside-down dark-grey upholstered dining chairs lined cleanly against the "gather" back wall (t_025s.jpg — zero overlap!)
 	  const foldChairMat = new MeshStandardMaterial({ color: 0x4b5159, roughness: 0.86 });
 	  for (let fc = 0; fc < 5; fc++) {
-	    const fch = addShadow(new Mesh(new BoxGeometry(0.42, 0.54, 0.34), foldChairMat));
-	    fch.position.set(-0.52, 0.33, 8.05 + fc * 0.35);
+	    const chZ = 8.12 + fc * 0.28;
+	    const fch = addShadow(new Mesh(new BoxGeometry(0.38, 0.52, 0.25), foldChairMat));
+	    fch.position.set(-0.54, 0.32, chZ);
 	    frontWing.add(fch);
+	    // Inverted dark-steel chair legs sticking up above each stacked dining chair (t_025s.jpg!)
+	    for (const lx of [-0.14, 0.14]) {
+	      for (const lz of [-0.09, 0.09]) {
+	        const leg = new Mesh(new CylinderGeometry(0.012, 0.012, 0.32, 5), darkMetalMat);
+	        leg.position.set(-0.54 + lx, 0.72, chZ + lz);
+	        frontWing.add(leg);
+	      }
+	    }
 	  }
-
-	  // Grey outdoor sectional sofa with pillows against the "gather" back wall (fe_18_254s.jpg, fe_28_276s.jpg!)
-	  const sofaGroup = new Group();
-	  const sofaBaseMat = new MeshStandardMaterial({ color: 0x45494f, roughness: 0.86 });
-	  const sofaCushMat = new MeshStandardMaterial({ color: 0x5c6470, roughness: 0.88 });
-	  const sofaBase = addShadow(new Mesh(new BoxGeometry(0.72, 0.34, 1.86), sofaBaseMat));
-	  sofaBase.position.set(0, 0.2, 0);
-	  sofaGroup.add(sofaBase);
-	  const sofaSeat = addShadow(new Mesh(new BoxGeometry(0.68, 0.14, 1.82), sofaCushMat));
-	  sofaSeat.position.set(0.02, 0.42, 0);
-	  sofaGroup.add(sofaSeat);
-	  const sofaBack = addShadow(new Mesh(new BoxGeometry(0.18, 0.48, 1.84), sofaCushMat));
-	  sofaBack.position.set(-0.26, 0.68, 0);
-	  sofaGroup.add(sofaBack);
-	  for (const pz of [-0.62, 0, 0.62]) {
-	    const pil = new Mesh(new BoxGeometry(0.14, 0.32, 0.42), new MeshStandardMaterial({ color: 0x6f7b8a, roughness: 0.9 }));
-	    pil.position.set(-0.14, 0.64, pz);
-	    pil.rotation.z = -0.18;
-	    sofaGroup.add(pil);
-	  }
-	  sofaGroup.position.set(-0.32, 0.06, 8.22);
-	  frontWing.add(sofaGroup);
 
 	  // Sculpted Hanging Woven Rattan Basket with 3 Chains & Wispy Cascading Fern Fronds + Tubular Wind Chime (fe_18_254s.jpg, fe_22_264s.jpg!)
 	  const wickerBasketMat = new MeshStandardMaterial({
@@ -66193,7 +66290,7 @@ void main() {
 	    ch.position.set(0.02, 2.04, sz);
 	    swingGroup.add(ch);
 	  }
-	  swingGroup.position.set(2.62, 0, 9.22);
+	  swingGroup.position.set(2.05, 0, 9.05);
 	  frontWing.add(swingGroup);
 
 	  // Row of 5-gallon blue water jugs lined up along the right garage wall walkway (fe_29_278s.jpg, fe_30_280s.jpg!)
@@ -66262,78 +66359,96 @@ void main() {
 	  frontWing.add(fanGroup);
 	  animatedFans.push(fanGroup);
 
-	  // Slatted Rustic Wooden Pallet Lounge Chairs & Open-Slat Pallet Table with Glass Red-Roofed Popcorn Popper (fe_18_254s.jpg!)
-	  const palletMat = new MeshStandardMaterial({ color: 0xaa8e6e, roughness: 0.9 });
-	  const cushionMat = new MeshStandardMaterial({ color: 0x525c6b, roughness: 0.88 });
-	  for (const cz of [7.85, 8.75]) {
-	    const chair = new Group();
+	  // Real Weathered Slatted Wood-Pallet L-Sectional Sofa along Sunroom Wall (z=7.68) + Open Porch Edge (x=2.76) & Corner Popcorn Popper Stand (t_025s.jpg, t_040s.jpg!)
+	  const palletMat = new MeshStandardMaterial({ color: 0x9c8e7d, roughness: 0.92 });
+	  const cushionMat = new MeshStandardMaterial({ color: 0x525d6d, roughness: 0.88 });
+	  function createPalletSofaWing(len, cushions) {
+	    const wing = new Group();
+	    // Base stacked pallet tiers
 	    for (let ly = 0; ly < 2; ly++) {
-	      const slat = addShadow(new Mesh(new BoxGeometry(0.74, 0.08, 0.68), palletMat));
-	      slat.position.y = 0.08 + ly * 0.16;
-	      chair.add(slat);
+	      const base = addShadow(new Mesh(new BoxGeometry(len, 0.085, 0.72), palletMat));
+	      base.position.y = 0.08 + ly * 0.16;
+	      wing.add(base);
 	    }
-	    for (let b = 0; b < 4; b++) {
-	      const plank = addShadow(new Mesh(new BoxGeometry(0.05, 0.11, 0.68), palletMat));
-	      plank.position.set(0.3 + b * 0.03, 0.36 + b * 0.14, 0);
-	      plank.rotation.z = -0.2;
-	      chair.add(plank);
+	    // Exposed vertical wood pallet stringers & horizontal backrest slats on rear side (-Z)
+	    for (let s = 0; s < 4; s++) {
+	      const slat = addShadow(new Mesh(new BoxGeometry(len, 0.11, 0.045), palletMat));
+	      slat.position.set(0, 0.36 + s * 0.145, -0.32 - s * 0.025);
+	      slat.rotation.x = -0.18;
+	      wing.add(slat);
 	    }
-	    const seatC = addShadow(new Mesh(new BoxGeometry(0.6, 0.13, 0.6), cushionMat));
-	    seatC.position.set(-0.04, 0.34, 0);
-	    chair.add(seatC);
-	    const backC = addShadow(new Mesh(new BoxGeometry(0.13, 0.42, 0.58), cushionMat));
-	    backC.position.set(0.22, 0.58, 0);
-	    backC.rotation.z = -0.2;
-	    chair.add(backC);
-	    chair.position.set(1.65, 0.06, cz);
-	    frontWing.add(chair);
+	    const postCount = cushions + 1;
+	    for (let p = 0; p < postCount; p++) {
+	      const px = -len / 2 + 0.08 + (p / (postCount - 1)) * (len - 0.16);
+	      const post = addShadow(new Mesh(new BoxGeometry(0.065, 0.78, 0.08), palletMat));
+	      post.position.set(px, 0.44, -0.39);
+	      post.rotation.x = -0.16;
+	      wing.add(post);
+	    }
+	    // Thick slate-blue seat & tufted backrest cushions
+	    const seatC = addShadow(new Mesh(new BoxGeometry(len - 0.04, 0.14, 0.64), cushionMat));
+	    seatC.position.set(0, 0.34, 0.02);
+	    wing.add(seatC);
+	    const cW = (len - 0.12) / cushions;
+	    for (let c = 0; c < cushions; c++) {
+	      const cx = -len / 2 + 0.06 + cW * (c + 0.5);
+	      const backC = addShadow(new Mesh(new BoxGeometry(cW - 0.04, 0.44, 0.14), cushionMat));
+	      backC.position.set(cx, 0.59, -0.22);
+	      backC.rotation.x = -0.18;
+	      wing.add(backC);
+	    }
+	    return wing;
 	  }
-	  // Open-slat stacked wooden pallet coffee table (visible gaps + corner blocks!)
-	  const pTableGroup = new Group();
-	  for (let tier = 0; tier < 2; tier++) {
-	    const ty = 0.07 + tier * 0.16;
-	    for (const bx of [-0.34, 0, 0.34]) {
-	      for (const bz of [-0.24, 0.24]) {
-	        const blk = addShadow(new Mesh(new BoxGeometry(0.09, 0.1, 0.09), palletMat));
-	        blk.position.set(bx, ty - 0.03, bz);
-	        pTableGroup.add(blk);
-	      }
-	    }
-	    for (let sl = -2; sl <= 2; sl++) {
-	      const plank = addShadow(new Mesh(new BoxGeometry(0.82, 0.035, 0.095), palletMat));
-	      plank.position.set(0, ty + 0.04, sl * 0.125);
-	      pTableGroup.add(plank);
+	  // Wing 1 along sunroom-window wall (x=0.35..2.35, z=7.68, facing +Z toward the TV!)
+	  const palletWing1 = createPalletSofaWing(1.96, 3);
+	  palletWing1.position.set(1.36, 0.06, 7.68);
+	  frontWing.add(palletWing1);
+	  // Wing 2 along open porch front-right edge (x=2.76, z=8.48..9.66, facing -X toward "gather"!)
+	  const palletWing2 = createPalletSofaWing(1.22, 2);
+	  palletWing2.rotation.y = -Math.PI / 2;
+	  palletWing2.position.set(2.76, 0.06, 9.06);
+	  frontWing.add(palletWing2);
+
+	  // Red-roofed glass tabletop popcorn machine on slim white frame stand in the front-right corner beside the copper rain chain (t_025s.jpg, t_040s.jpg!)
+	  const popStand = new Group();
+	  for (const px of [-0.18, 0.18]) {
+	    for (const pz of [-0.16, 0.16]) {
+	      const sLeg = addShadow(new Mesh(new CylinderGeometry(0.015, 0.015, 0.64, 6), trimMat));
+	      sLeg.position.set(px, 0.32, pz);
+	      popStand.add(sLeg);
 	    }
 	  }
-	  // Glass-walled red-roofed tabletop popcorn machine / lantern with corner posts (fe_18_254s.jpg, fe_20_258s.jpg!)
-	  const popBase = addShadow(new Mesh(new BoxGeometry(0.34, 0.05, 0.3), new MeshStandardMaterial({ color: 0xcc4638, roughness: 0.44 })));
-	  popBase.position.y = 0.32;
-	  pTableGroup.add(popBase);
+	  const sTop = addShadow(new Mesh(new BoxGeometry(0.42, 0.04, 0.38), trimMat));
+	  sTop.position.y = 0.64;
+	  popStand.add(sTop);
+	  const popBase = addShadow(new Mesh(new BoxGeometry(0.36, 0.05, 0.32), new MeshStandardMaterial({ color: 0xcc4638, roughness: 0.44 })));
+	  popBase.position.y = 0.68;
+	  popStand.add(popBase);
 	  const popGlass = new Mesh(
-	    new BoxGeometry(0.31, 0.36, 0.27),
+	    new BoxGeometry(0.32, 0.36, 0.28),
 	    new MeshPhysicalMaterial({ color: 0xf4f7fb, roughness: 0.08, transparent: true, opacity: 0.38 })
 	  );
-	  popGlass.position.y = 0.52;
-	  pTableGroup.add(popGlass);
+	  popGlass.position.y = 0.88;
+	  popStand.add(popGlass);
 	  for (const px of [-0.155, 0.155]) {
 	    for (const pz of [-0.135, 0.135]) {
 	      const post = new Mesh(new CylinderGeometry(0.01, 0.01, 0.38, 6), new MeshStandardMaterial({ color: 0xc9a354, roughness: 0.35, metalness: 0.65 }));
-	      post.position.set(px, 0.52, pz);
-	      pTableGroup.add(post);
+	      post.position.set(px, 0.88, pz);
+	      popStand.add(post);
 	    }
 	  }
 	  const popKettle = new Mesh(new CylinderGeometry(0.075, 0.06, 0.09, 10), silverMetalMat);
-	  popKettle.position.y = 0.55;
-	  pTableGroup.add(popKettle);
+	  popKettle.position.y = 0.91;
+	  popStand.add(popKettle);
 	  const popTop = addShadow(new Mesh(
-	    new CylinderGeometry(0.14, 0.24, 0.13, 4),
+	    new CylinderGeometry(0.15, 0.26, 0.14, 4),
 	    new MeshStandardMaterial({ color: 0xcc4638, roughness: 0.42 })
 	  ));
 	  popTop.rotation.y = Math.PI / 4;
-	  popTop.position.y = 0.76;
-	  pTableGroup.add(popTop);
-	  pTableGroup.position.set(0.68, 0.06, 8.45);
-	  frontWing.add(pTableGroup);
+	  popTop.position.y = 1.13;
+	  popStand.add(popTop);
+	  popStand.position.set(3.12, 0.06, 7.64);
+	  frontWing.add(popStand);
 
 	  const porchLight = new PointLight(0xfff0d4, 0.72, 12, 1.4);
 	  porchLight.position.set(1.4, 2.75, 8.5);
@@ -66372,10 +66487,10 @@ void main() {
 	  frontRoof.position.set(garCx, garH, wingZStart + wingLen / 2 - 0.1);
 	  frontWing.add(frontRoof);
 
-	  // Twin Symmetrical Bubble-Dome Skylights straddling the front wing roof ridge (f_031.jpg, f_032.jpg & satellite view!)
+	  // Twin Bubble-Dome Skylights straddling the front wing roof ridge (f_13_119s.jpg, hr_585s.jpg & satellite view!)
 	  const skylightDomeMat = new MeshPhysicalMaterial({ color: 0xecf3f9, roughness: 0.14, metalness: 0.06, transparent: true, opacity: 0.88 });
 	  const skylightSpecs = [
-	    { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * (garRise / (garW / 2)) + 0.14, z: 6.4, rz: porchSlopeAngle },
+	    { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * (garRise / (garW / 2)) + 0.14, z: 9.1, rz: porchSlopeAngle },
 	    { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
 	  ];
 	  for (const sk of skylightSpecs) {
@@ -66465,7 +66580,9 @@ void main() {
 	    new BoxGeometry(0.18, 0.56, 0.03),
 	    new MeshStandardMaterial({ map: numTex, roughness: 0.5 })
 	  );
-	  numPlaque.position.set(garCx + garW / 2 - 0.18, 1.72, wingZEnd + 0.03);
+	  // Vertical "1 2 0" plaque mounted on outer right (+X = 3.62) garage corner trim facing the driveway approach (630s!)
+	  numPlaque.rotation.y = Math.PI / 2;
+	  numPlaque.position.set(garCx + garW / 2 + 0.02, 1.72, wingZEnd - 0.14);
 	  frontWing.add(numPlaque);
 
 	  const charger = addShadow(new Mesh(new BoxGeometry(0.2, 0.36, 0.11), powerwallSideMat));
@@ -66485,6 +66602,24 @@ void main() {
 	  const leftEvScreen = new Mesh(new PlaneGeometry(0.14, 0.1), new MeshStandardMaterial({ color: 0x3ea85a, emissive: 0x226634, emissiveIntensity: 0.4 }));
 	  leftEvScreen.position.set(garCx - 3.12, 1.29, wingZEnd + 0.125);
 	  frontWing.add(leftEvScreen);
+	  // Blue wheeled curbside recycling tote parked beside the left front garage corner (hr_585s.jpg, 100s!)
+	  const recycleBin = new Group();
+	  const recycleBlueMat = new MeshStandardMaterial({ color: 0x2a66a8, roughness: 0.52 });
+	  const rBody = addShadow(new Mesh(new BoxGeometry(0.56, 0.88, 0.62), recycleBlueMat));
+	  rBody.position.y = 0.48;
+	  recycleBin.add(rBody);
+	  const rLid = addShadow(new Mesh(new BoxGeometry(0.6, 0.07, 0.66), recycleBlueMat));
+	  rLid.position.y = 0.94;
+	  recycleBin.add(rLid);
+	  for (const wx of [-0.29, 0.29]) {
+	    const rWhl = new Mesh(new CylinderGeometry(0.1, 0.1, 0.05, 10), darkMetalMat);
+	    rWhl.rotation.z = Math.PI / 2;
+	    rWhl.position.set(wx, 0.1, -0.22);
+	    recycleBin.add(rWhl);
+	  }
+	  recycleBin.position.set(garCx - 3.62, 0, wingZEnd + 0.42);
+	  frontWing.add(recycleBin);
+	  addCollider(garCx - 3.95, garCx - 3.28, wingZEnd + 0.08, wingZEnd + 0.78, 1.1);
 	  // Twin-head white motion-sensor floodlight centered under front garage gable peak (f_04_038s.jpg!)
 	  const floodBase = addShadow(new Mesh(new CylinderGeometry(0.08, 0.08, 0.06, 10), trimMat));
 	  floodBase.rotation.x = Math.PI / 2;
@@ -66528,11 +66663,19 @@ void main() {
 	  frontWing.add(frontLight);
 	  eveningPointLights.push({ light: frontLight, maxIntensity: 3.6 });
 
-	  // Garage Side Windows (Left -X and Right +X)
-	  placeWindow(frontWing, { w: 1.55, h: 0.72, cols: 2, rows: 1 }, -4.81, 2.15, 5.2, -Math.PI / 2);
-	  placeWindow(frontWing, { w: 0.78, h: 0.94, cols: 2, rows: 1 }, -4.81, 1.82, 8.2, -Math.PI / 2);
-	  placeWindow(frontWing, { w: 1.35, h: 0.92, cols: 2, rows: 1 }, -4.81, 1.82, 11.4, -Math.PI / 2);
+	  // Garage Side Windows (Left -X and Right +X — sharpened to f_37_335s.jpg!)
+	  placeWindow(frontWing, { w: 1.65, h: 0.62, cols: 2, rows: 1 }, -4.81, 2.28, 5.4, -Math.PI / 2);
+	  placeWindow(frontWing, { w: 0.68, h: 1.02, cols: 2, rows: 1 }, -4.81, 1.86, 8.0, -Math.PI / 2);
+	  placeWindow(frontWing, { w: 1.42, h: 0.96, cols: 2, rows: 1 }, -4.81, 1.82, 11.4, -Math.PI / 2);
 	  placeWindow(frontWing, { w: 1.35, h: 0.92, cols: 2, rows: 1 }, 3.61, 1.82, 11.5, Math.PI / 2);
+	  // Left-wing corner white downspout elbowing from South eave gutter (-5.26) onto left garage corner (-4.84, z=4.08 — f_37_335s.jpg!)
+	  const leftWingDsElbow = addShadow(new Mesh(new BoxGeometry(0.48, 0.08, 0.08), gutterMat));
+	  leftWingDsElbow.position.set(-5.05, garH - 0.16, 4.08);
+	  leftWingDsElbow.rotation.z = -0.38;
+	  frontWing.add(leftWingDsElbow);
+	  const leftWingDsPipe = addShadow(new Mesh(new BoxGeometry(0.08, 2.48, 0.08), gutterMat));
+	  leftWingDsPipe.position.set(-4.84, 1.26, 4.08);
+	  frontWing.add(leftWingDsPipe);
 
 	  // Cafe String Lights cleanly anchored along eaves, front deck & shed walkway
 	  function addStringLightLine(p1, p2, count = 9, sag = 0.18) {
@@ -67281,39 +67424,86 @@ void main() {
 	    map: createResinShedDoorTexture(),
 	    roughness: 0.62,
 	  });
-	  for (let i = 0; i < 4; i++) {
+	  const shedLayout = [
+	    { z: 9.0, pitched: true, sw: 1.02, sh: 1.98, sd: 1.48, hasSolar: true },
+	    { z: 7.38, pitched: true, sw: 1.02, sh: 1.98, sd: 1.48, hasSolar: false },
+	    { z: 5.55, pitched: false, sw: 0.96, sh: 1.82, sd: 1.56, hasSolar: false },
+	    { z: 3.88, pitched: false, sw: 0.96, sh: 1.82, sd: 1.56, hasSolar: false },
+	  ];
+	  for (const spec of shedLayout) {
 	    const shed = new Group();
-	    const sw = 1.02;
-	    const sh = 1.98;
-	    const sd = 1.48;
+	    const { sw, sh, sd, pitched, hasSolar } = spec;
 	    const body = addShadow(new Mesh(new BoxGeometry(sw, sh, sd), shedWallMat));
 	    body.position.y = sh / 2;
 	    shed.add(body);
-	    // Detailed molded resin double-door facade (Shaker panels, vertical ribs, 6 black hinges & padlock hasp — sheet_3.jpg 335s, 344s!)
-	    const doorFace = new Mesh(new PlaneGeometry(sd - 0.04, sh - 0.04), resinShedDoorMat);
+	    // Detailed molded resin double-door facade (Shaker panels, vertical ribs, black hinges & padlock hasp — f_37_335s.jpg, f_38_344s.jpg!)
+	    const doorFace = new Mesh(new PlaneGeometry(sd - 0.04, sh - 0.06), resinShedDoorMat);
 	    doorFace.rotation.y = Math.PI / 2;
 	    doorFace.position.set(sw / 2 + 0.008, sh / 2, 0);
 	    shed.add(doorFace);
-	    // Triangular dark gable louver vent under each shed peak
-	    const gableVent = new Mesh(new CylinderGeometry(0.14, 0.14, 0.04, 3), darkMetalMat);
-	    gableVent.rotation.z = Math.PI / 2;
-	    gableVent.position.set(sw / 2 + 0.02, sh + 0.15, 0);
-	    shed.add(gableVent);
-
-	    const sRoof = createGableRoof({
-	      span: sd, length: sw + 0.06, rise: 0.34, eaveOverhang: 0.08, gableOverhang: 0.06,
-	      thickness: 0.06, roofMat: darkMetalMat, trimMat: shedWallMat, addGutters: false, exposedRafters: false,
-	    });
-	    sRoof.rotation.y = Math.PI / 2;
-	    sRoof.position.y = sh;
-	    shed.add(sRoof);
-
-	    const sz = 9.0 - i * 1.62;
-	    shed.position.set(-7.95, 0, sz);
+	    if (pitched) {
+	      // Triangular dark gable louver vent under each pitched Rubbermaid shed peak
+	      const gableVent = new Mesh(new CylinderGeometry(0.14, 0.14, 0.04, 3), darkMetalMat);
+	      gableVent.rotation.z = Math.PI / 2;
+	      gableVent.position.set(sw / 2 + 0.02, sh + 0.15, 0);
+	      shed.add(gableVent);
+	      const sRoof = createGableRoof({
+	        span: sd, length: sw + 0.06, rise: 0.34, eaveOverhang: 0.08, gableOverhang: 0.06,
+	        thickness: 0.06, roofMat: darkMetalMat, trimMat: shedWallMat, addGutters: false, exposedRafters: false,
+	      });
+	      sRoof.rotation.y = Math.PI / 2;
+	      sRoof.position.y = sh;
+	      shed.add(sRoof);
+	      // Angled grey solar panel motion light mounted at peak of front gable shed (f_37_335s.jpg!)
+	      if (hasSolar) {
+	        const solarLight = addShadow(new Mesh(new BoxGeometry(0.05, 0.16, 0.24), new MeshStandardMaterial({ color: 0x3b4452, roughness: 0.35, metalness: 0.45 })));
+	        solarLight.position.set(sw / 2 + 0.07, sh + 0.34, 0);
+	        solarLight.rotation.z = -0.45;
+	        shed.add(solarLight);
+	      }
+	    } else {
+	      // Wide gently-sloped dark-grey resin hinged lid + horizontal louvers + black strap hinges (f_38_344s.jpg!)
+	      const flatLid = addShadow(new Mesh(new BoxGeometry(sw + 0.1, 0.09, sd + 0.08), darkMetalMat));
+	      flatLid.position.set(0.02, sh + 0.04, 0);
+	      flatLid.rotation.z = -0.05;
+	      shed.add(flatLid);
+	      for (const hz of [-sd * 0.46, sd * 0.46]) {
+	        for (const hy of [0.42, 1.02, 1.56]) {
+	          const hinge = new Mesh(new BoxGeometry(0.025, 0.08, 0.05), darkMetalMat);
+	          hinge.position.set(sw / 2 + 0.015, hy, hz);
+	          shed.add(hinge);
+	        }
+	      }
+	    }
+	    shed.position.set(-7.95, 0, spec.z);
 	    exportRoot.add(shed);
-	    addContactShadow(-7.95, 0.022, sz, 1.35, 1.68);
+	    addContactShadow(-7.95, 0.022, spec.z, 1.35, sd + 0.18);
 	  }
-	  addCollider(-8.55, -7.35, 3.3, 9.8, 2.5);
+	  // Leaning black folded canopy bag, purple tarp bundle & stacked white foam boards past the last cabinet (f_38_344s.jpg!)
+	  const alleyTarpBlack = addShadow(new Mesh(new BoxGeometry(0.28, 1.32, 0.62), new MeshStandardMaterial({ color: 0x22252b, roughness: 0.85 })));
+	  alleyTarpBlack.position.set(-8.12, 0.64, 2.55);
+	  alleyTarpBlack.rotation.z = -0.14;
+	  exportRoot.add(alleyTarpBlack);
+	  const alleyTarpPurple = addShadow(new Mesh(new BoxGeometry(0.32, 0.96, 0.56), new MeshStandardMaterial({ color: 0x5c476e, roughness: 0.86 })));
+	  alleyTarpPurple.position.set(-8.08, 0.48, 1.92);
+	  alleyTarpPurple.rotation.z = -0.1;
+	  exportRoot.add(alleyTarpPurple);
+	  const foamStack = addShadow(new Mesh(new BoxGeometry(0.18, 0.78, 0.46), trimMat));
+	  foamStack.position.set(-8.18, 0.39, 1.38);
+	  foamStack.rotation.z = -0.16;
+	  exportRoot.add(foamStack);
+	  // Black coiled garden hose mounted on rear-left corner of main house wall (f_38_344s.jpg!)
+	  const wallHoseMat = new MeshStandardMaterial({ color: 0x1e2226, roughness: 0.62 });
+	  const hoseHanger = addShadow(new Mesh(new BoxGeometry(0.08, 0.14, 0.22), darkMetalMat));
+	  hoseHanger.position.set(-5.64, 1.18, -3.35);
+	  exportRoot.add(hoseHanger);
+	  for (let h = 0; h < 4; h++) {
+	    const coil = addShadow(new Mesh(new TorusGeometry(0.22 + h * 0.015, 0.019, 6, 18), wallHoseMat));
+	    coil.rotation.y = Math.PI / 2;
+	    coil.position.set(-5.67 - h * 0.024, 0.98, -3.35);
+	    exportRoot.add(coil);
+	  }
+	  addCollider(-8.55, -7.35, 1.1, 9.8, 2.5);
 
 	  // =========================================================================
 	  // 9. BACKYARD WOOD DECK, PATIO, HOT TUB, GRILL & PLAY LAWN
@@ -67359,10 +67549,10 @@ void main() {
 	  const pumpUnit = addShadow(new Mesh(new BoxGeometry(0.42, 0.56, 0.32), darkMetalMat));
 	  pumpUnit.position.set(1.04, 0.28, -0.35);
 	  hotTub.add(pumpUnit);
-	  hotTub.position.set(2.35, 0.14, -5.25);
+	  hotTub.position.set(3.65, 0.14, -5.15);
 	  exportRoot.add(hotTub);
-	  addContactShadow(2.35, 0.145, -5.25, 2.35, 2.35);
-	  addCollider(1.3, 3.4, -6.3, -4.2, 1.1);
+	  addContactShadow(3.65, 0.145, -5.15, 2.35, 2.35);
+	  addCollider(2.6, 4.7, -6.2, -4.1, 1.1);
 
 	  const genGroup = new Group();
 	  const genFrame = addShadow(new Mesh(new BoxGeometry(0.68, 0.56, 0.52), darkMetalMat));
@@ -67377,21 +67567,32 @@ void main() {
 	  genGroup.position.set(1.6, 0.14, -8.5);
 	  exportRoot.add(genGroup);
 
+	  // Wooden workbench tucked directly under the rear North-bay NEMA electrical panels on the turf strip next to the backyard gate (f_19_173s.jpg, f_45_407s.jpg!)
 	  const bench = new Group();
-	  const bTop = addShadow(new Mesh(new BoxGeometry(1.65, 0.08, 0.82), woodPostMat));
+	  const bTop = addShadow(new Mesh(new BoxGeometry(1.44, 0.08, 0.78), woodPostMat));
 	  bTop.position.y = 0.84;
 	  bench.add(bTop);
-	  for (const bx of [-0.72, 0.72]) {
-	    for (const bz of [-0.32, 0.32]) {
+	  const bShelf = addShadow(new Mesh(new BoxGeometry(1.34, 0.05, 0.68), woodPostMat));
+	  bShelf.position.y = 0.24;
+	  bench.add(bShelf);
+	  for (const bx of [-0.64, 0.64]) {
+	    for (const bz of [-0.31, 0.31]) {
 	      const leg = addShadow(new Mesh(new BoxGeometry(0.08, 0.84, 0.08), woodPostMat));
 	      leg.position.set(bx, 0.42, bz);
 	      bench.add(leg);
 	    }
 	  }
-	  bench.position.set(5.15, 0.14, -4.75);
+	  bench.position.set(6.98, 0.02, -4.48);
 	  exportRoot.add(bench);
+	  addCollider(6.22, 7.74, -4.92, -4.02, 1.0);
+	  // Two short wooden transition steps stepping cleanly off the right (+X=6.2) deck edge onto the turf corridor toward the gate & workbench (f_19_173s.jpg!)
+	  for (let st = 0; st < 2; st++) {
+	    const stepBox = addShadow(new Mesh(new BoxGeometry(0.32, 0.08, 1.15), deckMat));
+	    stepBox.position.set(6.36 + st * 0.3, 0.095 - st * 0.055, -5.45);
+	    exportRoot.add(stepBox);
+	  }
 
-	  // Backyard Patio Dining Table & 4 Slender Bronze-Frame Cream Sling-Back Chairs (f_16_146s.jpg, f_44_398s.jpg!)
+	  // Backyard Patio Dining Table & 6 Slender Bronze-Frame Cream Sling-Back Chairs (f_16_146s.jpg, f_44_398s.jpg!)
 	  const dining = new Group();
 	  const tableTopMat = new MeshStandardMaterial({ color: 0x8e9296, roughness: 0.62, metalness: 0.28 });
 	  const frameBronzeMat = new MeshStandardMaterial({ color: 0x3b3835, roughness: 0.55, metalness: 0.45 });
@@ -67409,7 +67610,14 @@ void main() {
 	      dining.add(leg);
 	    }
 	  }
-	  for (const [cx, cz, ry] of [[-0.82, -0.46, Math.PI / 2], [-0.82, 0.46, Math.PI / 2], [0.82, -0.46, -Math.PI / 2], [0.82, 0.46, -Math.PI / 2]]) {
+	  for (const [cx, cz, ry] of [
+	    [-0.82, -0.46, Math.PI / 2],
+	    [-0.82, 0.46, Math.PI / 2],
+	    [0.82, -0.46, -Math.PI / 2],
+	    [0.82, 0.46, -Math.PI / 2],
+	    [0, -1.16, 0],
+	    [0, 1.16, Math.PI],
+	  ]) {
 	    const ch = new Group();
 	    // Slender legs & armrests
 	    for (const lx of [-0.24, 0.24]) {
@@ -67437,7 +67645,7 @@ void main() {
 	  }
 	  dining.position.set(-2.9, 0.14, -6.1);
 	  exportRoot.add(dining);
-	  addCollider(-3.8, -2, -7.2, -5, 1.0);
+	  addCollider(-3.8, -2, -7.5, -4.7, 1.0);
 
 	  // Sculpted Draped-Tarp Woven Wicker L-Sectional Patio Sofa + Covered Fire-Pit Table (f_16_146s.jpg, f_42_380s.jpg, d_15_184s.jpg!)
 	  const sectionalGroup = new Group();
@@ -67701,6 +67909,14 @@ void main() {
 	  exportRoot.add(createFenceRun({ x1: 7.88, z1: -3.92, x2: 8.12, z2: -3.92, height: 1.48, fenceMat, postMat: woodPostMat }));
 	  // Right gate leaf swung open inward into the backyard from the outer corner (x=9.28, z=-3.95) -> wide walkable entry (x=8.12..9.05)!
 	  exportRoot.add(createFenceRun({ x1: 9.28, z1: -3.95, x2: 8.95, z2: -4.85, height: 1.48, fenceMat, postMat: woodPostMat }));
+	  // Diagonal timber Z-brace bar on the inside face of the wooden backyard gate leaf (f_24_218s.jpg, f_45_407s.jpg!)
+	  const gateP0 = new Vector3(9.23, 0.24, -4.02);
+	  const gateP1 = new Vector3(8.95, 1.24, -4.78);
+	  const gateBraceDir = gateP1.clone().sub(gateP0);
+	  const gateBrace = addShadow(new Mesh(new BoxGeometry(0.055, gateBraceDir.length(), 0.085), woodPostMat));
+	  gateBrace.position.copy(gateP0).add(gateP1).multiplyScalar(0.5);
+	  gateBrace.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), gateBraceDir.normalize());
+	  exportRoot.add(gateBrace);
 
 	  // Sculpted Ceramic Lantern Owl perched right on the wooden gate rail beside the back-right corner (sheet_3.jpg 416s!)
 	  const owlGroup = new Group();
