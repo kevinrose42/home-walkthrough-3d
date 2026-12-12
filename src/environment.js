@@ -208,7 +208,7 @@ export function createEnvironment(scene, renderer) {
 
   // Main Sun (or soft night Moon) DirectionalLight sized to capture shadows from 40–66 m LiDAR Coast Redwoods
   const isCoarseMobile = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-  const shadowSize = isCoarseMobile ? 1024 : 1536;
+  const shadowSize = isCoarseMobile ? 1024 : 2048;
   const sunLight = new THREE.DirectionalLight(0xfff8eb, 3.05);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = shadowSize;
@@ -220,8 +220,8 @@ export function createEnvironment(scene, renderer) {
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.bias = -0.00045;
-  sunLight.shadow.normalBias = 0.032;
+  sunLight.shadow.bias = -0.00038;
+  sunLight.shadow.normalBias = 0.026;
   sunLight.target.position.set(0, 4, 2);
   scene.add(sunLight);
   scene.add(sunLight.target);

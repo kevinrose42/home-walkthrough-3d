@@ -23399,6 +23399,141 @@
 	}
 
 	/**
+	 * A simple shape of Euclidean geometry. It is constructed from a
+	 * number of triangular segments that are oriented around a central point and
+	 * extend as far out as a given radius. It is built counter-clockwise from a
+	 * start angle and a given central angle. It can also be used to create
+	 * regular polygons, where the number of segments determines the number of
+	 * sides.
+	 *
+	 * ```js
+	 * const geometry = new THREE.CircleGeometry( 5, 32 );
+	 * const material = new THREE.MeshBasicMaterial( { color: 0xffff00 } );
+	 * const circle = new THREE.Mesh( geometry, material );
+	 * scene.add( circle )
+	 * ```
+	 *
+	 * @augments BufferGeometry
+	 * @demo scenes/geometry-browser.html#CircleGeometry
+	 */
+	class CircleGeometry extends BufferGeometry {
+
+		/**
+		 * Constructs a new circle geometry.
+		 *
+		 * @param {number} [radius=1] - Radius of the circle.
+		 * @param {number} [segments=32] - Number of segments (triangles), minimum = `3`.
+		 * @param {number} [thetaStart=0] - Start angle for first segment in radians.
+		 * @param {number} [thetaLength=Math.PI*2] - The central angle, often called theta,
+		 * of the circular sector in radians. The default value results in a complete circle.
+		 */
+		constructor( radius = 1, segments = 32, thetaStart = 0, thetaLength = Math.PI * 2 ) {
+
+			super();
+
+			this.type = 'CircleGeometry';
+
+			/**
+			 * Holds the constructor parameters that have been
+			 * used to generate the geometry. Any modification
+			 * after instantiation does not change the geometry.
+			 *
+			 * @type {Object}
+			 */
+			this.parameters = {
+				radius: radius,
+				segments: segments,
+				thetaStart: thetaStart,
+				thetaLength: thetaLength
+			};
+
+			segments = Math.max( 3, segments );
+
+			// buffers
+
+			const indices = [];
+			const vertices = [];
+			const normals = [];
+			const uvs = [];
+
+			// helper variables
+
+			const vertex = new Vector3();
+			const uv = new Vector2();
+
+			// center point
+
+			vertices.push( 0, 0, 0 );
+			normals.push( 0, 0, 1 );
+			uvs.push( 0.5, 0.5 );
+
+			for ( let s = 0, i = 3; s <= segments; s ++, i += 3 ) {
+
+				const segment = thetaStart + s / segments * thetaLength;
+
+				// vertex
+
+				vertex.x = radius * Math.cos( segment );
+				vertex.y = radius * Math.sin( segment );
+
+				vertices.push( vertex.x, vertex.y, vertex.z );
+
+				// normal
+
+				normals.push( 0, 0, 1 );
+
+				// uvs
+
+				uv.x = ( vertices[ i ] / radius + 1 ) / 2;
+				uv.y = ( vertices[ i + 1 ] / radius + 1 ) / 2;
+
+				uvs.push( uv.x, uv.y );
+
+			}
+
+			// indices
+
+			for ( let i = 1; i <= segments; i ++ ) {
+
+				indices.push( i, i + 1, 0 );
+
+			}
+
+			// build geometry
+
+			this.setIndex( indices );
+			this.setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) );
+			this.setAttribute( 'normal', new Float32BufferAttribute( normals, 3 ) );
+			this.setAttribute( 'uv', new Float32BufferAttribute( uvs, 2 ) );
+
+		}
+
+		copy( source ) {
+
+			super.copy( source );
+
+			this.parameters = Object.assign( {}, source.parameters );
+
+			return this;
+
+		}
+
+		/**
+		 * Factory method for creating an instance of this class from the given
+		 * JSON object.
+		 *
+		 * @param {Object} data - A JSON object representing the serialized geometry.
+		 * @return {CircleGeometry} A new instance.
+		 */
+		static fromJSON( data ) {
+
+			return new CircleGeometry( data.radius, data.segments, data.thetaStart, data.thetaLength );
+
+		}
+
+	}
+
+	/**
 	 * A geometry class for representing a cylinder.
 	 *
 	 * ```js
@@ -60086,7 +60221,7 @@ void main() {
 
 	  // Main Sun (or soft night Moon) DirectionalLight sized to capture shadows from 40–66 m LiDAR Coast Redwoods
 	  const isCoarseMobile = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
-	  const shadowSize = isCoarseMobile ? 1024 : 1536;
+	  const shadowSize = isCoarseMobile ? 1024 : 2048;
 	  const sunLight = new DirectionalLight(0xfff8eb, 3.05);
 	  sunLight.castShadow = true;
 	  sunLight.shadow.mapSize.width = shadowSize;
@@ -60098,8 +60233,8 @@ void main() {
 	  sunLight.shadow.camera.right = d;
 	  sunLight.shadow.camera.top = d;
 	  sunLight.shadow.camera.bottom = -d;
-	  sunLight.shadow.bias = -45e-5;
-	  sunLight.shadow.normalBias = 0.032;
+	  sunLight.shadow.bias = -38e-5;
+	  sunLight.shadow.normalBias = 0.026;
 	  sunLight.target.position.set(0, 4, 2);
 	  scene.add(sunLight);
 	  scene.add(sunLight.target);
@@ -61295,7 +61430,7 @@ void main() {
 	      }
 	    }
 
-	    // Crisp outer eave fascia board
+	    // Crisp outer eave fascia board + charcoal roof drip-edge flashing lip
 	    const fascia = addShadow(new Mesh(
 	      new BoxGeometry(0.055, 0.19, fullLen + 0.04),
 	      trimMat
@@ -61303,7 +61438,15 @@ void main() {
 	    fascia.position.set(side * (halfSpan + 0.01), -slopeDrop - 0.01, 0);
 	    group.add(fascia);
 
-	    // Aluminum rain gutter
+	    const dripMat = new MeshStandardMaterial({ color: 0x2c3037, roughness: 0.55, metalness: 0.35 });
+	    const eaveDrip = new Mesh(
+	      new BoxGeometry(0.065, 0.032, fullLen + 0.06),
+	      dripMat
+	    );
+	    eaveDrip.position.set(side * (halfSpan + 0.014), -slopeDrop + 0.088, 0);
+	    group.add(eaveDrip);
+
+	    // Aluminum rain gutter with crisp end-caps
 	    if (addGutters && gutterMat) {
 	      const gutter = addShadow(new Mesh(
 	        new BoxGeometry(0.11, 0.1, fullLen + 0.06),
@@ -61311,10 +61454,16 @@ void main() {
 	      ));
 	      gutter.position.set(side * (halfSpan + 0.085), -slopeDrop - 0.01, 0);
 	      group.add(gutter);
+	      for (const ez of [-1, 1]) {
+	        const cap = new Mesh(new BoxGeometry(0.125, 0.112, 0.025), gutterMat);
+	        cap.position.set(side * (halfSpan + 0.085), -slopeDrop - 0.01, ez * (fullLen / 2 + 0.03));
+	        group.add(cap);
+	      }
 	    }
 	  }
 
-	  // Rake bargeboard trim on front & back gable edges
+	  // Rake bargeboard trim & charcoal rake drip-edge on front & back gable edges
+	  const rakeDripMat = new MeshStandardMaterial({ color: 0x2c3037, roughness: 0.55, metalness: 0.35 });
 	  for (const zSide of [-1, 1]) {
 	    for (const xSide of [-1, 1]) {
 	      const rake = addShadow(new Mesh(
@@ -61328,6 +61477,18 @@ void main() {
 	      );
 	      rake.rotation.z = -xSide * slopeAngle;
 	      group.add(rake);
+
+	      const rakeDrip = new Mesh(
+	        new BoxGeometry(slopeLen + 0.08, 0.032, 0.065),
+	        rakeDripMat
+	      );
+	      rakeDrip.position.set(
+	        xSide * (halfSpan / 2),
+	        rise - (rise + slopeDrop) / 2 + 0.105,
+	        zSide * (fullLen / 2 + 0.015)
+	      );
+	      rakeDrip.rotation.z = -xSide * slopeAngle;
+	      group.add(rakeDrip);
 	    }
 	  }
 
@@ -61343,7 +61504,7 @@ void main() {
 	}
 
 	/**
-	 * Recessed architectural window with deep shadow reveal, outer casing, windowsill,
+	 * Recessed architectural window with deep shadow reveal, outer casing, stepped sill & apron,
 	 * authentic screened-left / reflective-right slider glass panes, and warm interior backing.
 	 */
 	function createWindow({
@@ -61377,21 +61538,29 @@ void main() {
 	  blindStrip.position.set(0, height * 0.32, 0.018);
 	  g.add(blindStrip);
 
-	  // Split slider glass: left screened half + right clear reflective half (authentic match!)
+	  // Split slider glass: left screened half with subtle dark screen border + right clear reflective half (authentic match to hr_515s.jpg!)
 	  if (cols === 2 && !doubleHung) {
 	    const halfW = (width - 0.08) / 2;
 	    const leftPane = new Mesh(
 	      new PlaneGeometry(halfW, height - 0.08),
 	      screenGlassMat || glassMat
 	    );
-	    leftPane.position.set(-halfW / 2, 0, 0.036);
+	    leftPane.position.set(-halfW / 2, 0, 0.038);
 	    g.add(leftPane);
+
+	    const screenBorderMat = new MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.72 });
+	    const screenFrameTop = new Mesh(new BoxGeometry(halfW, 0.018, 0.016), screenBorderMat);
+	    screenFrameTop.position.set(-halfW / 2, height / 2 - 0.052, 0.044);
+	    g.add(screenFrameTop);
+	    const screenFrameBot = new Mesh(new BoxGeometry(halfW, 0.018, 0.016), screenBorderMat);
+	    screenFrameBot.position.set(-halfW / 2, -height / 2 + 0.052, 0.044);
+	    g.add(screenFrameBot);
 
 	    const rightPane = new Mesh(
 	      new PlaneGeometry(halfW, height - 0.08),
 	      glassMat
 	    );
-	    rightPane.position.set(halfW / 2, 0, 0.028);
+	    rightPane.position.set(halfW / 2, 0, 0.026);
 	    g.add(rightPane);
 	  } else {
 	    const glass = new Mesh(
@@ -61402,14 +61571,18 @@ void main() {
 	    g.add(glass);
 	  }
 
-	  // Outer white casing trim with slight drip cap & projecting sill
-	  const topTrim = addShadow(new Mesh(new BoxGeometry(width + trimW * 2.1, trimW * 1.15, depth), trimMat));
+	  // Outer white casing trim with slight drip cap, projecting sill horn & lower sill apron (v2_58s_hvac.jpg, hr_515s.jpg!)
+	  const topTrim = addShadow(new Mesh(new BoxGeometry(width + trimW * 2.15, trimW * 1.15, depth), trimMat));
 	  topTrim.position.set(0, height / 2 + trimW * 0.45, depth / 2);
 	  g.add(topTrim);
 
-	  const sill = addShadow(new Mesh(new BoxGeometry(width + trimW * 2.4, trimW * 0.92, depth + 0.055), trimMat));
-	  sill.position.set(0, -height / 2 - trimW * 0.35, depth / 2 + 0.024);
+	  const sill = addShadow(new Mesh(new BoxGeometry(width + trimW * 2.55, trimW * 0.56, depth + 0.062), trimMat));
+	  sill.position.set(0, -height / 2 - trimW * 0.16, depth / 2 + 0.028);
 	  g.add(sill);
+
+	  const sillApron = addShadow(new Mesh(new BoxGeometry(width + trimW * 2.0, trimW * 0.58, depth * 0.76), trimMat));
+	  sillApron.position.set(0, -height / 2 - trimW * 0.68, depth * 0.38);
+	  g.add(sillApron);
 
 	  for (const s of [-1, 1]) {
 	    const sideTrim = addShadow(new Mesh(new BoxGeometry(trimW, height, depth * 0.85), trimMat));
@@ -61445,7 +61618,7 @@ void main() {
 	}
 
 	/**
-	 * Sectional carriage-style double garage door with 4 top arched mullioned window bays,
+	 * Sectional carriage-style double garage door with 4 top arched 5-pane mullioned window bays,
 	 * recessed door opening, panel reliefs, and bottom weather seal (exact match to f_04_038s.jpg).
 	 */
 	function createGarageDoor({
@@ -61496,26 +61669,27 @@ void main() {
 	    for (let c = 0; c < panelCount; c++) {
 	      const cx = -width / 2 + 0.16 + pw * (c + 0.5);
 	      if (r === rows - 1 && glassMat && glowMat) {
-	        // Arched carriage window bay with 4 narrow vertical mullions!
+	        // Arched carriage window bay with 4 narrow vertical mullions (= 5 crisp glass lites per bay, f_04_038s.jpg!)
 	        const winW = pw - 0.16;
-	        const winH = rowH * 0.58;
+	        const winH = rowH * 0.6;
 	        const bk = new Mesh(new PlaneGeometry(winW, winH), glowMat);
 	        bk.position.set(cx, cy - 0.01, 0.02);
 	        g.add(bk);
 	        const gl = new Mesh(new PlaneGeometry(winW, winH), glassMat);
 	        gl.position.set(cx, cy - 0.01, 0.026);
 	        g.add(gl);
-	        // Dark window frame & 3 vertical mullions
-	        for (let m = 1; m <= 3; m++) {
-	          const mx = cx - winW / 2 + (winW * m) / 4;
-	          const bar = new Mesh(new BoxGeometry(0.022, winH, 0.02), doorMat);
+	        // Dark window frame & 4 vertical mullions (5 lites!)
+	        for (let m = 1; m <= 4; m++) {
+	          const mx = cx - winW / 2 + (winW * m) / 5;
+	          const bar = new Mesh(new BoxGeometry(0.02, winH, 0.02), doorMat);
 	          bar.position.set(mx, cy - 0.01, 0.032);
 	          g.add(bar);
 	        }
-	        // Subtle arch valance corners on top of each window bay
+	        // Subtle gentle-arch valance header corners matching f_04_038s.jpg
 	        for (const side of [-1, 1]) {
-	          const corner = new Mesh(new BoxGeometry(0.12, 0.07, 0.022), doorMat);
-	          corner.position.set(cx + side * (winW / 2 - 0.05), cy + winH / 2 - 0.03, 0.033);
+	          const corner = new Mesh(new BoxGeometry(0.16, 0.068, 0.024), doorMat);
+	          corner.position.set(cx + side * (winW / 2 - 0.075), cy + winH / 2 - 0.03, 0.034);
+	          corner.rotation.z = side * -0.14;
 	          g.add(corner);
 	        }
 	      } else {
@@ -61798,19 +61972,19 @@ void main() {
 	    ctx.fillStyle = delta > 0 ? `rgba(255,255,255,${delta})` : `rgba(20,28,42,${-delta})`;
 	    ctx.fillRect(x, 0, gw, 512);
 
-	    // Subtle vertical cedar grain streaks
-	    for (let k = 0; k < 22; k++) {
+	    // Subtle vertical & arched cathedral cedar grain streaks (v2_13s_entry.jpg, v2_58s_hvac.jpg!)
+	    for (let k = 0; k < 28; k++) {
 	      const gx = x + 4 + rng() * (gw - 8);
 	      const bright = rng() > 0.5;
-	      ctx.strokeStyle = bright ? 'rgba(255,255,255,0.045)' : 'rgba(28,36,50,0.055)';
-	      ctx.lineWidth = 1 + rng() * 1.4;
+	      ctx.strokeStyle = bright ? 'rgba(255,255,255,0.052)' : 'rgba(26,34,48,0.068)';
+	      ctx.lineWidth = 1 + rng() * 1.5;
 	      ctx.beginPath();
 	      ctx.moveTo(gx, 0);
-	      ctx.lineTo(gx + (rng() - 0.5) * 4, 512);
+	      ctx.bezierCurveTo(gx + (rng() - 0.5) * 6, 170, gx + (rng() - 0.5) * 6, 340, gx + (rng() - 0.5) * 4, 512);
 	      ctx.stroke();
 
-	      bctx.strokeStyle = bright ? 'rgba(240,240,240,0.22)' : 'rgba(140,140,140,0.22)';
-	      bctx.lineWidth = 1.2;
+	      bctx.strokeStyle = bright ? 'rgba(244,244,244,0.26)' : 'rgba(128,128,128,0.26)';
+	      bctx.lineWidth = 1.3;
 	      bctx.beginPath();
 	      bctx.moveTo(gx, 0);
 	      bctx.lineTo(gx + (rng() - 0.5) * 4, 512);
@@ -61818,16 +61992,23 @@ void main() {
 	    }
 
 	    // Crisp recessed T1-11 vertical groove
-	    ctx.fillStyle = 'rgba(24, 32, 46, 0.42)';
-	    ctx.fillRect(x, 0, 3.6, 512);
-	    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-	    ctx.fillRect(x + 3.6, 0, 1.8, 512);
+	    ctx.fillStyle = 'rgba(22, 30, 44, 0.46)';
+	    ctx.fillRect(x, 0, 3.8, 512);
+	    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+	    ctx.fillRect(x + 3.8, 0, 1.8, 512);
 
-	    bctx.fillStyle = '#141414';
-	    bctx.fillRect(x, 0, 4.0, 512);
-	    bctx.fillStyle = '#efefef';
-	    bctx.fillRect(x + 4.0, 0, 2.0, 512);
+	    bctx.fillStyle = '#101010';
+	    bctx.fillRect(x, 0, 4.2, 512);
+	    bctx.fillStyle = '#f2f2f2';
+	    bctx.fillRect(x + 4.2, 0, 2.0, 512);
 	  }
+	  // Subtle horizontal 8-ft T1-11 sheet Z-flashing butt-joint seam visible across wall stories (f_028.jpg, f_029.jpg!)
+	  ctx.fillStyle = 'rgba(22, 28, 40, 0.22)';
+	  ctx.fillRect(0, 254, 512, 2.5);
+	  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+	  ctx.fillRect(0, 256.5, 512, 1.5);
+	  bctx.fillStyle = '#484848';
+	  bctx.fillRect(0, 254, 512, 2.5);
 
 	  return {
 	    map: finalizeTexture(c, repeatX, repeatY, true),
@@ -61960,18 +62141,34 @@ void main() {
 	    ctx.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
 	  }
 
+	  // Subtle diagonal concrete expansion/control joint groove visible across driveway pavers (v3_150s_dino.jpg, f_32_290s.jpg!)
+	  ctx.strokeStyle = 'rgba(42, 40, 36, 0.34)';
+	  ctx.lineWidth = 3;
+	  ctx.beginPath();
+	  ctx.moveTo(0, 256);
+	  ctx.lineTo(512, 256);
+	  ctx.moveTo(256, 0);
+	  ctx.lineTo(256, 512);
+	  ctx.stroke();
+	  bctx.strokeStyle = '#141414';
+	  bctx.lineWidth = 3.5;
+	  bctx.beginPath();
+	  bctx.moveTo(0, 256);
+	  bctx.lineTo(512, 256);
+	  bctx.stroke();
+
 	  // Subtle moss tint in random grout joints + tiny scattered redwood twigs/leaves
-	  for (let i = 0; i < 22; i++) {
+	  for (let i = 0; i < 26; i++) {
 	    const my = Math.floor(rng() * 4) * 128;
 	    const mx = rng() * 460;
-	    ctx.fillStyle = 'rgba(66, 84, 44, 0.28)';
+	    ctx.fillStyle = 'rgba(66, 84, 44, 0.30)';
 	    ctx.fillRect(mx, my - 2, 22 + rng() * 35, 5);
 	  }
-	  for (let i = 0; i < 26; i++) {
+	  for (let i = 0; i < 32; i++) {
 	    ctx.save();
 	    ctx.translate(rng() * 512, rng() * 512);
 	    ctx.rotate(rng() * Math.PI);
-	    ctx.fillStyle = rng() > 0.5 ? 'rgba(84, 62, 42, 0.42)' : 'rgba(104, 82, 54, 0.36)';
+	    ctx.fillStyle = rng() > 0.5 ? 'rgba(84, 62, 42, 0.44)' : 'rgba(104, 82, 54, 0.38)';
 	    ctx.fillRect(-5, -1, 10 + rng() * 6, 2);
 	    ctx.restore();
 	  }
@@ -62008,12 +62205,24 @@ void main() {
 	    bctx.fillStyle = '#d0d0d0';
 	    bctx.fillRect(0, y + 2.5, 512, ph - 5);
 
-	    // Subtle butt-joint seam
+	    // Subtle butt-joint seam + paired stainless/dark deck screw indentations along joist lines
 	    const jx = (i * 173 + 90) % 440 + 36;
 	    ctx.fillStyle = '#2d1b14';
 	    ctx.fillRect(jx, y + 2, 2.5, ph - 4);
 	    bctx.fillStyle = '#202020';
 	    bctx.fillRect(jx, y + 2, 2.5, ph - 4);
+	    for (const sx of [64, 192, 320, 448]) {
+	      for (const syOff of [ph * 0.24, ph * 0.76]) {
+	        ctx.fillStyle = 'rgba(34, 22, 16, 0.55)';
+	        ctx.beginPath();
+	        ctx.arc(sx, y + syOff, 1.8, 0, Math.PI * 2);
+	        ctx.fill();
+	        bctx.fillStyle = '#383838';
+	        bctx.beginPath();
+	        bctx.arc(sx, y + syOff, 2.0, 0, Math.PI * 2);
+	        bctx.fill();
+	      }
+	    }
 
 	    for (let k = 0; k < 28; k++) {
 	      const gy = y + 4 + rng() * (ph - 8);
@@ -62430,13 +62639,33 @@ void main() {
 	  const rng = seededRandom(303);
 	  ctx.fillStyle = '#3b3e45';
 	  ctx.fillRect(0, 0, 512, 512);
-	  for (let i = 0; i < 16000; i++) {
+	  // Subtle weathered utility trench repair patches & wheel-track wear (vid3 sheet_06 385s, 410s!)
+	  ctx.fillStyle = 'rgba(44, 47, 52, 0.36)';
+	  ctx.fillRect(0, 88, 512, 92);
+	  ctx.fillStyle = 'rgba(72, 74, 78, 0.22)';
+	  ctx.fillRect(0, 290, 512, 118);
+	  for (let i = 0; i < 18000; i++) {
 	    const x = rng() * 512;
 	    const y = rng() * 512;
 	    const sz = 1 + rng() * 2;
-	    const v = Math.floor(45 + rng() * 56);
+	    const v = Math.floor(45 + rng() * 58);
 	    ctx.fillStyle = `rgba(${v},${v},${v + 4},0.34)`;
 	    ctx.fillRect(x, y, sz, sz);
+	  }
+	  // Meandering dark tar-sealed pavement cracks
+	  ctx.strokeStyle = 'rgba(20, 22, 26, 0.45)';
+	  ctx.lineWidth = 1.6;
+	  for (let cr = 0; cr < 5; cr++) {
+	    let cx = rng() * 512;
+	    let cy = rng() * 512;
+	    ctx.beginPath();
+	    ctx.moveTo(cx, cy);
+	    for (let s = 0; s < 12; s++) {
+	      cx += (rng() - 0.35) * 44;
+	      cy += (rng() - 0.5) * 38;
+	      ctx.lineTo(cx, cy);
+	    }
+	    ctx.stroke();
 	  }
 	  return finalizeTexture(c, repeatX, repeatY, true);
 	}
@@ -62880,9 +63109,27 @@ void main() {
 	  const ctx = c.getContext('2d');
 	  ctx.fillStyle = '#6c665f';
 	  ctx.fillRect(0, 0, 128, 512);
+	  // Subtle weathered vertical woodgrain streaks
+	  for (let x = 8; x < 120; x += 9) {
+	    ctx.fillStyle = x % 18 === 0 ? 'rgba(255,250,242,0.06)' : 'rgba(24,20,16,0.08)';
+	    ctx.fillRect(x, 0, 3, 512);
+	  }
 	  ctx.strokeStyle = '#4e4842';
 	  ctx.lineWidth = 6;
 	  ctx.strokeRect(4, 4, 120, 504);
+
+	  // Stenciled dusty-rose & sage botanical rosettes along left/right edges matching v3_665s_cat.jpg
+	  for (const [fx, fy, col] of [[24, 138, '#7c8c78'], [104, 212, '#a46462'], [22, 316, '#9c605e'], [102, 412, '#7b8b76']]) {
+	    ctx.fillStyle = col;
+	    for (let p = 0; p < 7; p++) {
+	      const a = (p / 7) * Math.PI * 2;
+	      ctx.beginPath();
+	      ctx.arc(fx + Math.cos(a) * 10, fy + Math.sin(a) * 10, 6.5, 0, Math.PI * 2);
+	      ctx.fill();
+	    }
+	    ctx.fillStyle = '#d6c8a8';
+	    ctx.beginPath(); ctx.arc(fx, fy, 4.5, 0, Math.PI * 2); ctx.fill();
+	  }
 
 	  const letters = ['W', 'E', 'L', 'C', 'O', 'M', 'E'];
 	  ctx.fillStyle = '#ece9e2';
@@ -63941,7 +64188,7 @@ void main() {
 	    post.position.set(9.34, 0.56, pz);
 	    sideRailFence.add(post);
 	  }
-	  // 3 grey hook-over rail planters mounted along the top edge of the timber ravine rail (f_023.jpg!)
+	  // 3 grey hook-over rail planters mounted along the top edge of the timber ravine rail + 2 overturned pale garden buckets on gravel (v2_44s_rail.jpg!)
 	  const railPotMat = new MeshStandardMaterial({ color: 0x6f757c, roughness: 0.72 });
 	  for (const hz of [-2.95, -1.75, -0.45]) {
 	    const hookPot = addShadow(new Mesh(new CylinderGeometry(0.13, 0.095, 0.2, 10), railPotMat));
@@ -63951,6 +64198,20 @@ void main() {
 	    hookStrap.position.set(9.34, 1.02, hz);
 	    sideRailFence.add(hookStrap);
 	  }
+	  const paleBucketMat = new MeshStandardMaterial({ color: 0xbac0c4, roughness: 0.65 });
+	  const ovB1 = addShadow(new Mesh(new CylinderGeometry(0.11, 0.145, 0.24, 12), paleBucketMat));
+	  ovB1.position.set(8.98, 0.14, -3.35);
+	  sideRailFence.add(ovB1);
+	  const ovB2 = addShadow(new Mesh(new CylinderGeometry(0.13, 0.11, 0.26, 12), paleBucketMat));
+	  ovB2.rotation.z = Math.PI / 2 - 0.14;
+	  ovB2.position.set(8.95, 0.13, -3.72);
+	  sideRailFence.add(ovB2);
+	  // Pale granite slope rock resting on the North ivy bank (v2_44s_rail.jpg!)
+	  const slopeRockY = computeSceneGroundY(12.2, -1.2);
+	  const slopeRock = addShadow(new Mesh(new DodecahedronGeometry(0.28, 0), new MeshStandardMaterial({ color: 0xa8a69c, roughness: 0.94 })));
+	  slopeRock.scale.set(1.25, 0.75, 0.95);
+	  slopeRock.position.set(12.2, slopeRockY + 0.16, -1.2);
+	  sideRailFence.add(slopeRock);
 	  exportRoot.add(sideRailFence);
 
 	  // Steep ivy-draped North (+X) ravine slope stretching cleanly from retaining rail (x=9.5) down to Glenwood Dr (x=22.1) (hr_320s, hr_345s, hr_395s!)
@@ -63970,7 +64231,7 @@ void main() {
 	  // Low mossy weathered concrete retaining curb wall with square lantern-capped pillars along the far (+X) edge of Glenwood Dr (365s, 385s, f_023!)
 	  // Leaves a clean open driveway apron in front of neighbor house 3333 (z = -20..-14) flanked by two lantern-capped pillars!
 	  const ravineCurbMat = new MeshStandardMaterial({ color: 0x7e8274, roughness: 0.94 });
-	  const pillarCapMat = new MeshStandardMaterial({ color: 0xc8c7be, roughness: 0.8 });
+	  new MeshStandardMaterial({ color: 0xc8c7be, roughness: 0.8 });
 	  for (let cz = -34; cz < 8; cz += 5.2) {
 	    const zMid = cz + 2.6;
 	    if (zMid > -20.5 && zMid < -13.5) continue; // open gravel driveway entrance to 3333!
@@ -63986,13 +64247,36 @@ void main() {
 	    const cap = addShadow(new Mesh(new BoxGeometry(0.48, 0.92, 0.48), ravineCurbMat));
 	    cap.position.set(px, capY + 0.44, cz);
 	    exportRoot.add(cap);
-	    const lantern = new Mesh(new BoxGeometry(0.24, 0.22, 0.24), pillarCapMat);
+	    const lantern = new Mesh(new BoxGeometry(0.24, 0.22, 0.24), windowGlowMat);
 	    lantern.position.set(px, capY + 1.0, cz);
 	    exportRoot.add(lantern);
 	    const lRoof = new Mesh(new ConeGeometry(0.22, 0.1, 4), darkMetalMat);
 	    lRoof.rotation.y = Math.PI / 4;
 	    lRoof.position.set(px, capY + 1.15, cz);
 	    exportRoot.add(lRoof);
+	  }
+	  // Glenwood Dr roadside diamond curve warning sign & white reflector paddle posts along the inner ivy shoulder (vid3 sheet_06 385s, 410s, 415s!)
+	  const gwSignX = glenwoodX - glenwoodHalfW - 0.55;
+	  const gwSignZ = -11.5;
+	  const gwSignY = getGlenwoodY(gwSignZ);
+	  const gwSignPost = addShadow(new Mesh(new BoxGeometry(0.08, 2.25, 0.08), woodPostMat));
+	  gwSignPost.position.set(gwSignX, gwSignY + 1.1, gwSignZ);
+	  exportRoot.add(gwSignPost);
+	  const gwDiamSign = addShadow(new Mesh(
+	    new BoxGeometry(0.56, 0.56, 0.024),
+	    new MeshStandardMaterial({ color: 0xe2e4e6, roughness: 0.42 })
+	  ));
+	  gwDiamSign.position.set(gwSignX, gwSignY + 2.02, gwSignZ);
+	  gwDiamSign.rotation.z = Math.PI / 4;
+	  exportRoot.add(gwDiamSign);
+	  for (const rz of [-22, 8, 28]) {
+	    const ry = getGlenwoodY(rz);
+	    const paddle = addShadow(new Mesh(new BoxGeometry(0.08, 0.92, 0.025), trimMat));
+	    paddle.position.set(glenwoodX - glenwoodHalfW - 0.35, ry + 0.44, rz);
+	    exportRoot.add(paddle);
+	    const refl = new Mesh(new BoxGeometry(0.06, 0.14, 0.032), new MeshStandardMaterial({ color: 0xffe254, emissive: 0xd8a820, emissiveIntensity: 0.35 }));
+	    refl.position.set(glenwoodX - glenwoodHalfW - 0.35, ry + 0.78, rz);
+	    exportRoot.add(refl);
 	  }
 
 	  // Wooden Utility Poles with 3 Yellow Reflective Safety Bands + Overhead Power Lines along Glenwood Dr (335s, 385s, 410s, 415s!)
@@ -64035,7 +64319,7 @@ void main() {
 	  }
 
 	  // =========================================================================
-	  // ICONIC "GLENWOOD ACRES" T-INTERSECTION (Northridge Dr meets Glenwood Dr — 185s-230s, hr_225s.jpg!)
+	  // ICONIC "GLENWOOD ACRES" T-INTERSECTION (Northridge Dr meets Glenwood Dr — v3_190s_corner.jpg, hr_225s.jpg!)
 	  // Positioned cleanly on the triangular grassy mound (-Z house-side of Northridge Dr, -X side of Glenwood Dr, 100% off both paved roads!)
 	  // =========================================================================
 	  const gaCornerY = computeSceneGroundY(20.4, 38.4);
@@ -64204,83 +64488,140 @@ void main() {
 	  noOutSign.rotation.z = Math.PI / 4;
 	  exportRoot.add(noOutSign);
 
-	  // 5) Corner Holiday Mound Trio at Glenwood Acres: Polar Bear on Ice Floe, Gift-Box Bear & Santa Christmas Train (185s-225s, hr_225s.jpg!)
+	  // 5) Corner Holiday Mound Trio at Glenwood Acres: Polar Bear/Penguin/Gift on Ice Floe, Jack-in-the-Box Bear & Santa Christmas Train (v3_190s_corner.jpg!)
 	  const gaWhiteMat = new MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.58 });
 	  const gaRedMat = new MeshStandardMaterial({ color: 0xc92c2c, roughness: 0.48 });
 	  const gaGreenMat = new MeshStandardMaterial({ color: 0x3b8a46, roughness: 0.52 });
-	  const gaIceMat = new MeshStandardMaterial({ color: 0x8fb8e0, roughness: 0.45 });
+	  const gaIceMat = new MeshStandardMaterial({ color: 0x7da7db, roughness: 0.48 });
 	  const gaBearMat = new MeshStandardMaterial({ color: 0xb88652, roughness: 0.72 });
+	  const gaYellowMat = new MeshStandardMaterial({ color: 0xe6c844, roughness: 0.52 });
 
-	  // A) Polar Bear & Penguin on Blue Ice Floe (185s, 190s, 210s!)
+	  // A) Polar Bear & Penguin in Santa Hats + Red/Green Wrapped Gift on Rounded Ice Floe (v3_190s_corner.jpg!)
 	  const polarGroup = new Group();
-	  const iceFloe = addShadow(new Mesh(new CylinderGeometry(0.75, 0.85, 0.24, 14), gaIceMat));
-	  iceFloe.scale.set(1.25, 1, 0.9);
-	  iceFloe.position.y = 0.12;
+	  const iceFloe = addShadow(new Mesh(new CylinderGeometry(0.78, 0.88, 0.26, 16), gaIceMat));
+	  iceFloe.scale.set(1.28, 1, 0.92);
+	  iceFloe.position.y = 0.13;
 	  polarGroup.add(iceFloe);
+	  const iceTop = new Mesh(new CylinderGeometry(0.74, 0.78, 0.07, 16), gaWhiteMat);
+	  iceTop.scale.set(1.24, 1, 0.88);
+	  iceTop.position.y = 0.27;
+	  polarGroup.add(iceTop);
 	  const pbBody = addShadow(new Mesh(new SphereGeometry(0.42, 12, 10), gaWhiteMat));
 	  pbBody.scale.set(0.95, 1.25, 0.95);
-	  pbBody.position.set(0.1, 0.65, 0);
+	  pbBody.position.set(0.12, 0.72, 0);
 	  polarGroup.add(pbBody);
 	  const pbHead = addShadow(new Mesh(new SphereGeometry(0.26, 12, 10), gaWhiteMat));
-	  pbHead.position.set(0.1, 1.22, 0.08);
+	  pbHead.position.set(0.12, 1.28, 0.08);
 	  polarGroup.add(pbHead);
+	  const pbSnout = new Mesh(new SphereGeometry(0.06, 8, 6), darkMetalMat);
+	  pbSnout.position.set(0.12, 1.28, 0.34);
+	  polarGroup.add(pbSnout);
+	  for (const ex of [-0.14, 0.14]) {
+	    const ear = new Mesh(new SphereGeometry(0.075, 8, 6), gaWhiteMat);
+	    ear.position.set(0.12 + ex, 1.49, 0.06);
+	    polarGroup.add(ear);
+	  }
+	  const pbHat = addShadow(new Mesh(new ConeGeometry(0.16, 0.34, 10), gaRedMat));
+	  pbHat.position.set(0.12, 1.66, 0.06);
+	  pbHat.rotation.z = -0.18;
+	  polarGroup.add(pbHat);
+	  const pbPom = new Mesh(new SphereGeometry(0.055, 8, 6), gaWhiteMat);
+	  pbPom.position.set(0.18, 1.82, 0.06);
+	  polarGroup.add(pbPom);
 	  const pbScarf = new Mesh(new TorusGeometry(0.24, 0.055, 6, 12), gaRedMat);
 	  pbScarf.rotation.x = Math.PI / 2;
-	  pbScarf.position.set(0.1, 1.0, 0.04);
+	  pbScarf.position.set(0.12, 1.06, 0.04);
 	  polarGroup.add(pbScarf);
+	  // Cute black-and-white penguin wearing a red Santa hat beside Polar Bear + red/green gift box between them (v3_190s_corner.jpg!)
 	  const peng = addShadow(new Mesh(new SphereGeometry(0.22, 10, 8), darkMetalMat));
 	  peng.scale.set(0.85, 1.25, 0.85);
-	  peng.position.set(-0.42, 0.44, 0.15);
+	  peng.position.set(-0.46, 0.54, 0.14);
 	  polarGroup.add(peng);
+	  const pengBelly = new Mesh(new SphereGeometry(0.16, 8, 6), gaWhiteMat);
+	  pengBelly.scale.set(0.82, 1.15, 0.65);
+	  pengBelly.position.set(-0.46, 0.52, 0.25);
+	  polarGroup.add(pengBelly);
+	  const pengBeak = new Mesh(new ConeGeometry(0.04, 0.1, 6), gaYellowMat);
+	  pengBeak.rotation.x = Math.PI / 2;
+	  pengBeak.position.set(-0.46, 0.68, 0.34);
+	  polarGroup.add(pengBeak);
+	  const pengHat = new Mesh(new ConeGeometry(0.12, 0.22, 8), gaRedMat);
+	  pengHat.position.set(-0.46, 0.88, 0.14);
+	  polarGroup.add(pengHat);
+	  const pbGift = addShadow(new Mesh(new BoxGeometry(0.32, 0.28, 0.3), gaRedMat));
+	  pbGift.position.set(-0.08, 0.42, 0.42);
+	  polarGroup.add(pbGift);
+	  const pbRib = new Mesh(new BoxGeometry(0.33, 0.29, 0.06), gaGreenMat);
+	  pbRib.position.set(-0.08, 0.42, 0.42);
+	  polarGroup.add(pbRib);
 	  const pby = computeSceneGroundY(16.8, 34.8);
 	  polarGroup.position.set(16.8, pby, 34.8);
 	  polarGroup.rotation.y = 0.5;
 	  exportRoot.add(polarGroup);
 
-	  // B) Blue/Tan Teddy Bear Popping Out of Blue Gift Box (Jack-in-the-Box, 190s, 215s!)
+	  // B) Teddy Bear in Sky-Blue Top Hat & Overalls Popping Out of Blue/Gold-Star Jack-in-the-Box (v3_190s_corner.jpg!)
 	  const jackGroup = new Group();
-	  const jBox = addShadow(new Mesh(new CylinderGeometry(0.36, 0.36, 0.44, 14), gaIceMat));
-	  jBox.position.y = 0.22;
+	  const jBox = addShadow(new Mesh(new CylinderGeometry(0.36, 0.36, 0.46, 14), gaIceMat));
+	  jBox.position.y = 0.23;
 	  jackGroup.add(jBox);
-	  const jBear = addShadow(new Mesh(new SphereGeometry(0.26, 10, 8), gaBearMat));
+	  const jRim = new Mesh(new TorusGeometry(0.37, 0.04, 6, 14), gaIceMat);
+	  jRim.rotation.x = Math.PI / 2;
+	  jRim.position.y = 0.45;
+	  jackGroup.add(jRim);
+	  const jBear = addShadow(new Mesh(new SphereGeometry(0.26, 10, 8), gaIceMat));
 	  jBear.scale.set(1, 1.2, 0.9);
-	  jBear.position.y = 0.68;
+	  jBear.position.y = 0.7;
 	  jackGroup.add(jBear);
 	  const jHead = addShadow(new Mesh(new SphereGeometry(0.21, 10, 8), gaBearMat));
-	  jHead.position.y = 1.04;
+	  jHead.position.y = 1.06;
 	  jackGroup.add(jHead);
-	  const jHat = new Mesh(new CylinderGeometry(0.16, 0.18, 0.22, 10), gaIceMat);
-	  jHat.position.y = 1.28;
+	  const jHatBrim = new Mesh(new CylinderGeometry(0.24, 0.24, 0.04, 12), gaIceMat);
+	  jHatBrim.position.y = 1.24;
+	  jackGroup.add(jHatBrim);
+	  const jHat = new Mesh(new CylinderGeometry(0.16, 0.18, 0.26, 10), gaIceMat);
+	  jHat.position.y = 1.38;
 	  jackGroup.add(jHat);
+	  const jGift = new Mesh(new BoxGeometry(0.22, 0.22, 0.22), gaYellowMat);
+	  jGift.position.set(0, 0.66, 0.26);
+	  jackGroup.add(jGift);
 	  const jby = computeSceneGroundY(18.5, 36.2);
 	  jackGroup.position.set(18.5, jby, 36.2);
 	  jackGroup.rotation.y = 0.8;
 	  exportRoot.add(jackGroup);
 
-	  // C) Santa Christmas Train perched right behind the "GLENWOOD ACRES" carved sign (195s, 215s, hr_225s.jpg!)
+	  // C) Santa Christmas Train with Cab Window, Snowflake Boiler & Wrapped Gifts behind "GLENWOOD ACRES" (v3_190s_corner.jpg!)
 	  const trainGroup = new Group();
 	  const loco = addShadow(new Mesh(new BoxGeometry(0.95, 0.82, 0.68), gaGreenMat));
 	  loco.position.set(-0.68, 0.56, 0);
 	  trainGroup.add(loco);
-	  const locoFront = addShadow(new Mesh(new CylinderGeometry(0.32, 0.34, 0.62, 12), gaWhiteMat));
+	  const locoCabWin = new Mesh(new BoxGeometry(0.42, 0.34, 0.71), darkMetalMat);
+	  locoCabWin.position.set(-0.68, 0.62, 0);
+	  trainGroup.add(locoCabWin);
+	  const locoRoof = addShadow(new Mesh(new BoxGeometry(1.02, 0.14, 0.74), gaWhiteMat));
+	  locoRoof.position.set(-0.68, 1.01, 0);
+	  trainGroup.add(locoRoof);
+	  const locoFront = addShadow(new Mesh(new CylinderGeometry(0.32, 0.34, 0.66, 12), gaRedMat));
 	  locoFront.rotation.z = Math.PI / 2;
-	  locoFront.position.set(-1.18, 0.46, 0);
+	  locoFront.position.set(-1.18, 0.48, 0);
 	  trainGroup.add(locoFront);
-	  const locoStack = new Mesh(new CylinderGeometry(0.11, 0.08, 0.28, 10), gaRedMat);
-	  locoStack.position.set(-1.26, 0.88, 0);
+	  const locoStack = new Mesh(new CylinderGeometry(0.11, 0.08, 0.28, 10), gaWhiteMat);
+	  locoStack.position.set(-1.26, 0.9, 0);
 	  trainGroup.add(locoStack);
-	  const santaDriver = new Mesh(new SphereGeometry(0.19, 10, 8), gaRedMat);
-	  santaDriver.position.set(-0.55, 1.05, 0);
+	  const santaDriver = new Mesh(new SphereGeometry(0.17, 10, 8), gaRedMat);
+	  santaDriver.position.set(-1.26, 1.1, 0);
 	  trainGroup.add(santaDriver);
 	  const car1 = addShadow(new Mesh(new BoxGeometry(0.88, 0.58, 0.64), gaRedMat));
 	  car1.position.set(0.35, 0.44, 0);
 	  trainGroup.add(car1);
+	  const car1Gift = addShadow(new Mesh(new BoxGeometry(0.38, 0.36, 0.38), gaYellowMat));
+	  car1Gift.position.set(0.35, 0.84, 0);
+	  trainGroup.add(car1Gift);
 	  const car2 = addShadow(new Mesh(new BoxGeometry(0.76, 0.52, 0.62), gaWhiteMat));
 	  car2.position.set(1.22, 0.41, 0);
 	  trainGroup.add(car2);
 	  for (const wx of [-1.2, -0.68, 0.15, 0.55, 1.22]) {
 	    for (const wz of [-0.34, 0.34]) {
-	      const wh = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), gaRedMat);
+	      const wh = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), gaWhiteMat);
 	      wh.rotation.x = Math.PI / 2;
 	      wh.position.set(wx, 0.16, wz);
 	      trainGroup.add(wh);
@@ -64290,43 +64631,77 @@ void main() {
 	  trainGroup.rotation.y = 0.86;
 	  exportRoot.add(trainGroup);
 
-	  // Candy-cane holiday verge stakes lining the Glenwood Acres corner mound along Northridge Dr (175s-215s!)
+	  // Hooked red/white/green candy-cane holiday verge stakes lining the Glenwood Acres corner mound (v3_190s_corner.jpg!)
 	  for (const [cx, cz] of [[15.2, 34.6], [16.8, 35.9], [18.3, 37.2], [19.8, 38.4], [21.1, 39.4]]) {
 	    const cy = computeSceneGroundY(cx, cz);
-	    const pole = new Mesh(new CylinderGeometry(0.036, 0.036, 1.05, 8), gaWhiteMat);
+	    const pole = new Mesh(new CylinderGeometry(0.042, 0.042, 1.05, 8), gaWhiteMat);
 	    pole.position.set(cx, cy + 0.52, cz);
 	    exportRoot.add(pole);
+	    const hook = new Mesh(new TorusGeometry(0.11, 0.04, 6, 10, Math.PI), gaRedMat);
+	    hook.position.set(cx + 0.11, cy + 1.04, cz);
+	    exportRoot.add(hook);
 	    for (let s = 0; s < 4; s++) {
-	      const stripe = new Mesh(new CylinderGeometry(0.04, 0.04, 0.1, 8), s % 2 === 0 ? gaRedMat : gaGreenMat);
+	      const stripe = new Mesh(new CylinderGeometry(0.046, 0.046, 0.1, 8), s % 2 === 0 ? gaRedMat : gaGreenMat);
 	      stripe.position.set(cx, cy + 0.22 + s * 0.22, cz);
 	      exportRoot.add(stripe);
 	    }
 	  }
 
-	  // Mossy Vintage 1970s Pale-Green Abandoned Sedan resting quietly in the redwood hollow across Glenwood Dr (305s, 310s!)
+	  // Mossy Vintage 1970s Pale-Green Ford Maverick Abandoned Sedan resting sunken in oak leaves across Glenwood Dr (v3_310s_car.jpg!)
 	  const oldCarGroup = new Group();
-	  const mossyGreenCarMat = new MeshStandardMaterial({ color: 0x677a66, roughness: 0.92, metalness: 0.12 });
-	  const oldRoofMat = new MeshStandardMaterial({ color: 0x5c6854, roughness: 0.95 }); // leaf-dusted roof
-	  const oldGlassMat = new MeshStandardMaterial({ color: 0x262e2a, roughness: 0.55 });
+	  const mossyGreenCarMat = new MeshStandardMaterial({ color: 0x6f8266, roughness: 0.9, metalness: 0.14 });
+	  const leafDuffMat = new MeshStandardMaterial({ color: 0x7b6a54, roughness: 0.96 });
+	  const oldGlassMat = new MeshStandardMaterial({ color: 0x3b443e, roughness: 0.42, metalness: 0.18 });
+	  const oldChromeMat = new MeshStandardMaterial({ color: 0xbac0c4, roughness: 0.34, metalness: 0.72 });
 	  const ocBody = addShadow(new Mesh(new BoxGeometry(1.78, 0.62, 4.65), mossyGreenCarMat));
 	  ocBody.position.y = 0.52;
 	  oldCarGroup.add(ocBody);
-	  const ocCab = addShadow(new Mesh(new BoxGeometry(1.56, 0.54, 2.05), oldRoofMat));
-	  ocCab.position.set(0, 1.06, -0.15);
+	  const ocCab = addShadow(new Mesh(new BoxGeometry(1.54, 0.54, 2.08), mossyGreenCarMat));
+	  ocCab.position.set(0, 1.06, -0.18);
 	  oldCarGroup.add(ocCab);
-	  const ocWind = new Mesh(new BoxGeometry(1.58, 0.42, 1.88), oldGlassMat);
-	  ocWind.position.set(0, 1.04, -0.15);
+	  const ocWind = new Mesh(new BoxGeometry(1.57, 0.42, 1.88), oldGlassMat);
+	  ocWind.position.set(0, 1.04, -0.18);
 	  oldCarGroup.add(ocWind);
+	  // Chrome front & rear bumpers, recessed dark grille, round headlights & slim fender antenna (v3_310s_car.jpg!)
+	  for (const bz of [-2.36, 2.36]) {
+	    const bumper = new Mesh(new BoxGeometry(1.82, 0.12, 0.12), oldChromeMat);
+	    bumper.position.set(0, 0.36, bz);
+	    oldCarGroup.add(bumper);
+	  }
+	  const ocGrille = new Mesh(new BoxGeometry(1.48, 0.24, 0.08), darkMetalMat);
+	  ocGrille.position.set(0, 0.58, 2.33);
+	  oldCarGroup.add(ocGrille);
+	  for (const hx of [-0.62, 0.62]) {
+	    const hl = new Mesh(new CylinderGeometry(0.085, 0.085, 0.06, 10), oldChromeMat);
+	    hl.rotation.x = Math.PI / 2;
+	    hl.position.set(hx, 0.58, 2.34);
+	    oldCarGroup.add(hl);
+	  }
+	  const ocAnt = new Mesh(new CylinderGeometry(0.006, 0.008, 0.85, 5), oldChromeMat);
+	  ocAnt.position.set(-0.78, 1.24, 0.92);
+	  ocAnt.rotation.x = -0.12;
+	  oldCarGroup.add(ocAnt);
+	  // Thick fallen oak-leaf blankets mounded across the hood & roof (v3_310s_car.jpg!)
+	  const hoodLeaves = addShadow(new Mesh(new BoxGeometry(1.62, 0.09, 1.48), leafDuffMat));
+	  hoodLeaves.position.set(0, 0.86, 1.48);
+	  oldCarGroup.add(hoodLeaves);
+	  const roofLeaves = addShadow(new Mesh(new BoxGeometry(1.44, 0.08, 1.66), leafDuffMat));
+	  roofLeaves.position.set(0, 1.35, -0.18);
+	  oldCarGroup.add(roofLeaves);
 	  for (const wx of [-0.84, 0.84]) {
 	    for (const wz of [-1.42, 1.38]) {
 	      const tire = new Mesh(new CylinderGeometry(0.32, 0.32, 0.22, 12), darkMetalMat);
 	      tire.rotation.z = Math.PI / 2;
-	      tire.position.set(wx, 0.28, wz);
+	      tire.position.set(wx, 0.26, wz);
 	      oldCarGroup.add(tire);
+	      const cap = new Mesh(new CylinderGeometry(0.16, 0.16, 0.24, 10), oldChromeMat);
+	      cap.rotation.z = Math.PI / 2;
+	      cap.position.set(wx, 0.26, wz);
+	      oldCarGroup.add(cap);
 	    }
 	  }
 	  const ocY = computeSceneGroundY(31.8, 12.5);
-	  oldCarGroup.position.set(31.8, ocY - 0.08, 12.5);
+	  oldCarGroup.position.set(31.8, ocY - 0.12, 12.5);
 	  oldCarGroup.rotation.set(0.08, 0.34, -0.12);
 	  exportRoot.add(oldCarGroup);
 
@@ -64383,7 +64758,7 @@ void main() {
 	  ravPlanter.rotation.y = 0.18;
 	  exportRoot.add(ravPlanter);
 
-	  // Iconic 6.5m-long Stacked Sawn Redwood/Oak Log Round Wall along Right Driveway Edge (85s, 115s, 120s, 125s, 635s!)
+	  // Iconic 6.5m-long Stacked Sawn Redwood/Oak Log Round Wall along Right Driveway Edge with lichen patches, drip line & succulent pots (v3_120s_logs.jpg, v3_150s_dino.jpg!)
 	  const logEndC = document.createElement('canvas');
 	  logEndC.width = 128; logEndC.height = 128;
 	  const lec = logEndC.getContext('2d');
@@ -64399,6 +64774,11 @@ void main() {
 	  lec.strokeStyle = '#4c463e';
 	  lec.lineWidth = 2;
 	  lec.beginPath(); lec.moveTo(64, 64); lec.lineTo(108, 42); lec.moveTo(64, 64); lec.lineTo(26, 94); lec.stroke();
+	  // Pale sage-yellow lichen colonies encrusting the weathered cut log faces (v3_120s_logs.jpg!)
+	  lec.fillStyle = 'rgba(182, 186, 134, 0.72)';
+	  for (const [lx, ly, lr] of [[34, 42, 9], [46, 36, 6], [88, 78, 11], [96, 68, 7], [78, 92, 6]]) {
+	    lec.beginPath(); lec.arc(lx, ly, lr, 0, Math.PI * 2); lec.fill();
+	  }
 	  const logEndTex = new CanvasTexture(logEndC);
 	  logEndTex.colorSpace = SRGBColorSpace;
 	  const logEndMat = new MeshStandardMaterial({ map: logEndTex, roughness: 0.94 });
@@ -64435,14 +64815,38 @@ void main() {
 	      exportRoot.add(logMesh);
 	    }
 	  }
+	  // Black poly drip-irrigation line, scattered terracotta bricks & lavender/blue succulent pots along base of stacked logs (v3_120s_logs.jpg, v3_150s_dino.jpg!)
+	  const dripCurve = new CatmullRomCurve3([
+	    new Vector3(7.24, 0.03, 16.5),
+	    new Vector3(7.16, 0.03, 18.4),
+	    new Vector3(7.28, 0.03, 20.6),
+	    new Vector3(7.18, 0.03, 22.8),
+	  ]);
+	  exportRoot.add(new Mesh(new TubeGeometry(dripCurve, 24, 0.014, 5, false), darkMetalMat));
+	  const terraBrickMat = new MeshStandardMaterial({ color: 0x8f6e59, roughness: 0.92 });
+	  for (const [bx, bz, bry] of [[7.12, 17.4, 0.35], [7.06, 18.1, -0.42], [7.18, 19.2, 0.18]]) {
+	    const tBrick = addShadow(new Mesh(new BoxGeometry(0.11, 0.06, 0.21), terraBrickMat));
+	    tBrick.position.set(bx, 0.03, bz);
+	    tBrick.rotation.y = bry;
+	    exportRoot.add(tBrick);
+	  }
+	  for (const [px, pz, pCol, pSeed] of [[7.15, 20.95, 0x625a9c, 91], [7.22, 21.55, 0x667892, 92]]) {
+	    const lPot = addShadow(new Mesh(new CylinderGeometry(0.11, 0.08, 0.16, 10), new MeshStandardMaterial({ color: pCol, roughness: 0.45 })));
+	    lPot.position.set(px, 0.08, pz);
+	    exportRoot.add(lPot);
+	    const lSucc = createShrub({ radius: 0.13, height: 0.13, leafMats: shrubLeafMats, seed: pSeed });
+	    lSucc.position.set(px, 0.17, pz);
+	    exportRoot.add(lSucc);
+	  }
 
 	  // =========================================================================
 	  // ICONIC BLACK-AND-WHITE TUXEDO CAT MAILBOX ("120") + TWO BLUE CERAMIC POTS!
-	  // Stands RIGHT at the front-left corner of the driveway by the uphill road edge (r_25_050s.jpg!)
+	  // Stands RIGHT at the front-left corner of the driveway by the uphill road edge (v3_605s_mailbox.jpg!)
 	  // =========================================================================
 	  const mailbox = new Group();
-	  const catBlackMat = new MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.55 });
+	  const catBlackMat = new MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.52 });
 	  const catWhiteMat = new MeshStandardMaterial({ color: 0xe9e8e2, roughness: 0.7 });
+	  const catEyeMat = new MeshStandardMaterial({ color: 0xd8d864, roughness: 0.35 });
 	  const mbPost = addShadow(new Mesh(new BoxGeometry(0.11, 1.15, 0.11), woodPostMat));
 	  mbPost.position.y = 0.575;
 	  mailbox.add(mbPost);
@@ -64471,36 +64875,56 @@ void main() {
 	  leanSign.rotation.z = -0.22;
 	  mailbox.add(leanSign);
 
-	  // Tuxedo cat mailbox body, head with ears, curved upright tail, 4 legs with white socks, red flag!
-	  const mbBox = addShadow(new Mesh(new BoxGeometry(0.24, 0.25, 0.54), catBlackMat));
-	  mbBox.position.set(0, 1.24, 0);
+	  // Tuxedo cat mailbox rounded dome body, painted tuxedo face/bib/eyes, S-curved raised tail, 4 dangling legs with white socks, red flag (v3_605s_mailbox.jpg!)
+	  const mbBox = addShadow(new Mesh(new BoxGeometry(0.24, 0.19, 0.54), catBlackMat));
+	  mbBox.position.set(0, 1.21, 0);
 	  mailbox.add(mbBox);
-	  const mbHead = addShadow(new Mesh(new SphereGeometry(0.12, 10, 8), catBlackMat));
-	  mbHead.position.set(0, 1.45, 0.2);
+	  const mbDome = addShadow(new Mesh(new CylinderGeometry(0.12, 0.12, 0.54, 12, 1, false, 0, Math.PI), catBlackMat));
+	  mbDome.rotation.z = Math.PI / 2;
+	  mbDome.rotation.y = Math.PI / 2;
+	  mbDome.position.set(0, 1.305, 0);
+	  mailbox.add(mbDome);
+	  const mbHead = addShadow(new Mesh(new SphereGeometry(0.12, 12, 10), catBlackMat));
+	  mbHead.scale.set(0.95, 1.0, 1.15);
+	  mbHead.position.set(0, 1.47, 0.21);
 	  mailbox.add(mbHead);
-	  for (const ex of [-0.06, 0.06]) {
-	    const ear = new Mesh(new ConeGeometry(0.045, 0.1, 4), catBlackMat);
-	    ear.position.set(ex, 1.56, 0.2);
+	  const mbMuzzle = new Mesh(new SphereGeometry(0.075, 10, 8), catWhiteMat);
+	  mbMuzzle.scale.set(1.0, 0.82, 0.9);
+	  mbMuzzle.position.set(0, 1.43, 0.305);
+	  mailbox.add(mbMuzzle);
+	  const mbBib = new Mesh(new SphereGeometry(0.085, 8, 6), catWhiteMat);
+	  mbBib.scale.set(0.9, 1.1, 0.55);
+	  mbBib.position.set(0, 1.36, 0.27);
+	  mailbox.add(mbBib);
+	  for (const ex of [-0.058, 0.058]) {
+	    const ear = new Mesh(new ConeGeometry(0.045, 0.11, 4), catBlackMat);
+	    ear.position.set(ex, 1.59, 0.19);
 	    mailbox.add(ear);
+	    const eye = new Mesh(new SphereGeometry(0.018, 6, 6), catEyeMat);
+	    eye.position.set(ex * 0.85, 1.49, 0.315);
+	    mailbox.add(eye);
 	  }
-	  const mbTail = addShadow(new Mesh(new CylinderGeometry(0.025, 0.035, 0.46, 8), catBlackMat));
-	  mbTail.position.set(0, 1.52, -0.29);
-	  mbTail.rotation.x = -0.22;
-	  mailbox.add(mbTail);
-	  for (const [lx, lz] of [[-0.08, 0.18], [0.08, 0.18], [-0.08, -0.18], [0.08, -0.18]]) {
-	    const leg = new Mesh(new BoxGeometry(0.04, 0.24, 0.06), catBlackMat);
-	    leg.position.set(lx, 1.04, lz);
+	  const tailCurve = new CatmullRomCurve3([
+	    new Vector3(0, 1.32, -0.27),
+	    new Vector3(0, 1.56, -0.34),
+	    new Vector3(0, 1.82, -0.3),
+	    new Vector3(0, 1.96, -0.36),
+	  ]);
+	  mailbox.add(addShadow(new Mesh(new TubeGeometry(tailCurve, 14, 0.024, 7, false), catBlackMat)));
+	  for (const [lx, lz] of [[-0.09, 0.18], [0.09, 0.18], [-0.09, -0.18], [0.09, -0.18]]) {
+	    const leg = new Mesh(new BoxGeometry(0.038, 0.28, 0.068), catBlackMat);
+	    leg.position.set(lx, 1.03, lz);
 	    mailbox.add(leg);
-	    const paw = new Mesh(new BoxGeometry(0.045, 0.07, 0.09), catWhiteMat);
-	    paw.position.set(lx, 0.91, lz + 0.02);
+	    const paw = new Mesh(new BoxGeometry(0.044, 0.09, 0.092), catWhiteMat);
+	    paw.position.set(lx, 0.87, lz + 0.02);
 	    mailbox.add(paw);
 	  }
 	  const mbFlag = new Mesh(new BoxGeometry(0.03, 0.18, 0.07), new MeshStandardMaterial({ color: 0xc83232, roughness: 0.5 }));
 	  mbFlag.position.set(0.14, 1.26, 0.14);
 	  mailbox.add(mbFlag);
 
-	  // Two large cobalt-blue glazed ceramic pots beside the cat mailbox (one upright, one tipped! r_25_050s.jpg!)
-	  const cobaltPotMat = new MeshStandardMaterial({ color: 0x3b4aa8, roughness: 0.35, metalness: 0.12 });
+	  // Two large cobalt-blue glazed ceramic pots beside the cat mailbox (one upright with twigs, one tipped! v3_605s_mailbox.jpg!)
+	  const cobaltPotMat = new MeshStandardMaterial({ color: 0x3b48b4, roughness: 0.28, metalness: 0.16 });
 	  const potRimMat = new MeshStandardMaterial({ color: 0x9b8e76, roughness: 0.78 });
 	  function createBluePot() {
 	    const p = new Group();
@@ -64513,6 +64937,12 @@ void main() {
 	    return p;
 	  }
 	  const bluePot1 = createBluePot();
+	  for (let tw = 0; tw < 5; tw++) {
+	    const twig = new Mesh(new CylinderGeometry(0.008, 0.012, 0.26, 5), woodPostMat);
+	    twig.position.set((tw - 2) * 0.05, 0.56, (tw % 2 - 0.5) * 0.06);
+	    twig.rotation.z = (tw - 2) * 0.18;
+	    bluePot1.add(twig);
+	  }
 	  bluePot1.position.set(0.48, 0, -0.02);
 	  mailbox.add(bluePot1);
 	  const bluePot2 = createBluePot();
@@ -64550,78 +64980,90 @@ void main() {
 	  ivyHill.position.set(-10.8, 0.0, 7.5);
 	  exportRoot.add(ivyHill);
 
-	  // Sculpted 3D Laser-Cut Wooden T-Rex Skeleton biting festive garland on the ivy bank (road_sheet_2.jpg 68s-74s!)
+	  // Sculpted 3D Laser-Cut Plywood T-Rex Skeleton biting red-and-white tinsel garland on the ivy bank (v3_580s_trex.jpg!)
 	  const dinoGroup = new Group();
-	  const woodCutMat = new MeshStandardMaterial({ color: 0xbcb09a, roughness: 0.86 });
-	  // S-curved spine & upturned segmented tail
+	  const woodCutMat = new MeshStandardMaterial({ color: 0xb5ab96, roughness: 0.88 });
+	  const woodEdgeMat = new MeshStandardMaterial({ color: 0x8e836e, roughness: 0.92 });
+	  // S-curved slotted plywood spine & tall upturned segmented tail (v3_580s_trex.jpg!)
 	  const dinoSpineCurve = new CatmullRomCurve3([
-	    new Vector3(0, 1.92, -1.35), // upturned tail tip
-	    new Vector3(0, 1.48, -0.82), // mid tail
-	    new Vector3(0, 1.18, -0.22), // hips
-	    new Vector3(0, 1.15, 0.38),  // ribcage spine
-	    new Vector3(0, 0.96, 0.88),  // arched neck dipping forward toward garland
+	    new Vector3(0, 2.08, -1.42), // tall sweeping tail tip
+	    new Vector3(0, 1.54, -0.84), // mid tail
+	    new Vector3(0, 1.24, -0.22), // hips
+	    new Vector3(0, 1.12, 0.36),  // ribcage spine
+	    new Vector3(0, 0.86, 0.88),  // lowered neck dipping toward garland
 	  ]);
-	  dinoGroup.add(addShadow(new Mesh(new TubeGeometry(dinoSpineCurve, 22, 0.055, 6, false), woodCutMat)));
-	  // Vertebrae dorsal notches along tail & spine
-	  for (let v = 0; v < 11; v++) {
-	    const pt = dinoSpineCurve.getPoint(v / 10);
-	    const fin = addShadow(new Mesh(new BoxGeometry(0.035, 0.12, 0.08), woodCutMat));
-	    fin.position.set(pt.x, pt.y + 0.07, pt.z);
+	  dinoGroup.add(addShadow(new Mesh(new TubeGeometry(dinoSpineCurve, 24, 0.045, 6, false), woodCutMat)));
+	  // Slotted laser-cut dorsal & tail vertebra cross-plates (v3_580s_trex.jpg!)
+	  for (let v = 0; v < 14; v++) {
+	    const t = v / 13;
+	    const pt = dinoSpineCurve.getPoint(t);
+	    const finW = t < 0.4 ? 0.24 - t * 0.22 : 0.14;
+	    const finH = t < 0.4 ? 0.065 : 0.18;
+	    const fin = addShadow(new Mesh(new BoxGeometry(finW, finH, 0.028), v % 2 === 0 ? woodCutMat : woodEdgeMat));
+	    fin.position.set(pt.x, pt.y + (t < 0.4 ? 0.02 : 0.07), pt.z);
 	    dinoGroup.add(fin);
 	  }
-	  // Curved arched wooden ribcage slats
-	  for (let r = 0; r < 6; r++) {
-	    const t = 0.44 + r * 0.075;
+	  // Wide flat slotted laser-cut curved plywood ribcage plates arching out from the spine (v3_580s_trex.jpg!)
+	  for (let r = 0; r < 7; r++) {
+	    const t = 0.40 + r * 0.07;
 	    const pt = dinoSpineCurve.getPoint(t);
-	    const ribRad = 0.28 - Math.abs(r - 2.3) * 0.04;
-	    const ribArc = addShadow(new Mesh(new TorusGeometry(ribRad, 0.028, 5, 10, Math.PI * 1.15), woodCutMat));
-	    ribArc.position.set(0, pt.y - ribRad * 0.65, pt.z);
-	    ribArc.rotation.z = -Math.PI * 0.08;
+	    const ribRad = 0.30 - Math.abs(r - 2.6) * 0.036;
+	    const ribArc = addShadow(new Mesh(new TorusGeometry(ribRad, 0.034, 4, 12, Math.PI * 1.22), woodCutMat));
+	    ribArc.scale.set(1.0, 1.08, 0.42);
+	    ribArc.position.set(0, pt.y - ribRad * 0.58, pt.z);
+	    ribArc.rotation.z = -Math.PI * 0.11;
 	    dinoGroup.add(ribArc);
 	  }
-	  // Sculpted open-jawed T-Rex skull with eye socket & teeth angled down toward garland
+	  // Fenestrated triangular laser-cut plywood skull with eye & nasal cutouts dipping down to bite the red/white garland (v3_580s_trex.jpg!)
 	  const skullGroup = new Group();
-	  const upperJaw = addShadow(new Mesh(new BoxGeometry(0.24, 0.24, 0.56), woodCutMat));
-	  upperJaw.position.set(0, 0.08, 0.18);
-	  skullGroup.add(upperJaw);
-	  const lowerJaw = addShadow(new Mesh(new BoxGeometry(0.2, 0.1, 0.48), woodCutMat));
-	  lowerJaw.position.set(0, -0.14, 0.14);
-	  lowerJaw.rotation.x = 0.26;
-	  skullGroup.add(lowerJaw);
-	  for (const ex of [-0.125, 0.125]) {
-	    const eyeSocket = new Mesh(new BoxGeometry(0.02, 0.09, 0.12), darkMetalMat);
-	    eyeSocket.position.set(ex, 0.12, 0.06);
-	    skullGroup.add(eyeSocket);
+	  for (const sx of [-0.11, 0.11]) {
+	    const cheekPlate = addShadow(new Mesh(new BoxGeometry(0.024, 0.28, 0.62), woodCutMat));
+	    cheekPlate.position.set(sx, 0.08, 0.18);
+	    skullGroup.add(cheekPlate);
+	    const eyeCut = new Mesh(new CylinderGeometry(0.055, 0.055, 0.032, 8), darkMetalMat);
+	    eyeCut.rotation.z = Math.PI / 2;
+	    eyeCut.position.set(sx, 0.12, 0.04);
+	    skullGroup.add(eyeCut);
+	    const nasalCut = new Mesh(new BoxGeometry(0.03, 0.09, 0.16), darkMetalMat);
+	    nasalCut.position.set(sx, 0.06, 0.26);
+	    skullGroup.add(nasalCut);
 	  }
-	  skullGroup.position.set(0, 0.88, 0.96);
-	  skullGroup.rotation.x = 0.35;
+	  const snoutBridge = addShadow(new Mesh(new BoxGeometry(0.24, 0.035, 0.62), woodEdgeMat));
+	  snoutBridge.position.set(0, 0.2, 0.18);
+	  skullGroup.add(snoutBridge);
+	  const lowerJaw = addShadow(new Mesh(new BoxGeometry(0.19, 0.09, 0.50), woodCutMat));
+	  lowerJaw.position.set(0, -0.14, 0.15);
+	  lowerJaw.rotation.x = 0.28;
+	  skullGroup.add(lowerJaw);
+	  skullGroup.position.set(0, 0.78, 0.96);
+	  skullGroup.rotation.x = 0.48;
 	  dinoGroup.add(skullGroup);
-	  // Muscular bent wooden hind legs + tiny T-Rex forearms
-	  for (const sx of [-0.21, 0.21]) {
-	    const thigh = addShadow(new Mesh(new BoxGeometry(0.06, 0.66, 0.22), woodCutMat));
+	  // Flat slotted plywood hind legs with clawed toes + tiny T-Rex forearms (v3_580s_trex.jpg!)
+	  for (const sx of [-0.22, 0.22]) {
+	    const thigh = addShadow(new Mesh(new BoxGeometry(0.032, 0.72, 0.26), woodCutMat));
 	    thigh.position.set(sx, 0.88, -0.18);
 	    thigh.rotation.x = -0.35;
 	    dinoGroup.add(thigh);
-	    const shin = addShadow(new Mesh(new BoxGeometry(0.055, 0.62, 0.14), woodCutMat));
+	    const shin = addShadow(new Mesh(new BoxGeometry(0.03, 0.66, 0.16), woodCutMat));
 	    shin.position.set(sx, 0.34, -0.24);
 	    shin.rotation.x = 0.22;
 	    dinoGroup.add(shin);
-	    const foot = addShadow(new Mesh(new BoxGeometry(0.14, 0.06, 0.32), woodCutMat));
+	    const foot = addShadow(new Mesh(new BoxGeometry(0.14, 0.045, 0.34), woodCutMat));
 	    foot.position.set(sx, 0.04, -0.12);
 	    dinoGroup.add(foot);
-	    const arm = addShadow(new Mesh(new BoxGeometry(0.04, 0.28, 0.07), woodCutMat));
-	    arm.position.set(sx * 0.85, 0.72, 0.52);
+	    const arm = addShadow(new Mesh(new BoxGeometry(0.028, 0.28, 0.07), woodCutMat));
+	    arm.position.set(sx * 0.85, 0.68, 0.54);
 	    arm.rotation.x = 0.55;
 	    dinoGroup.add(arm);
 	  }
-	  // Festive red/white/green Christmas garland draped across the ivy under the T-Rex's jaws (road_sheet_2.jpg 68s-74s!)
-	  const candyRedMat = new MeshStandardMaterial({ color: 0xc22b2b, roughness: 0.52 });
+	  // Plush red-and-white alternating tinsel garland draped right through the T-Rex's jaws (v3_580s_trex.jpg!)
+	  const candyRedMat = new MeshStandardMaterial({ color: 0xbd262a, roughness: 0.48 });
 	  const candyGreenMat = new MeshStandardMaterial({ color: 0x266b38, roughness: 0.58 });
-	  const candyWhiteMat = new MeshStandardMaterial({ color: 0xf4f5f8, roughness: 0.62 });
-	  const gColors = [candyRedMat, candyWhiteMat, candyGreenMat];
-	  for (let g = 0; g < 12; g++) {
-	    const puff = new Mesh(new DodecahedronGeometry(0.11, 0), gColors[g % 3]);
-	    puff.position.set(-0.7 + g * 0.14, 0.38 + Math.sin(g * 0.55) * 0.16, 1.05 + Math.cos(g * 0.4) * 0.18);
+	  const candyWhiteMat = new MeshStandardMaterial({ color: 0xf4f5f8, roughness: 0.58 });
+	  const tinselMats = [candyRedMat, candyWhiteMat];
+	  for (let g = 0; g < 16; g++) {
+	    const puff = new Mesh(new DodecahedronGeometry(0.105, 0), tinselMats[Math.floor(g / 2) % 2]);
+	    puff.position.set(-0.78 + g * 0.115, 0.32 + Math.sin(g * 0.45) * 0.16, 1.04 + Math.cos(g * 0.38) * 0.14);
 	    dinoGroup.add(puff);
 	  }
 	  const dinoRoad = getLeftRoadAtZ(16.8);
@@ -64629,13 +65071,19 @@ void main() {
 	  dinoGroup.rotation.y = 0.62;
 	  exportRoot.add(dinoGroup);
 
-	  // Reusable True 3D Helical Glowing White Spiral Christmas Tree with 5-Pointed Star Topper (road_sheet_2.jpg 84s, 94s!)
+	  // Reusable True 3D Helical Glowing White Spiral Christmas Tree with 5-Pointed Star Topper & Optional Multicolor Fairy Bulbs (v3_150s_dino.jpg!)
 	  const spiralCoilMat = new MeshStandardMaterial({
 	    color: 0xf7f9fc, emissive: 0xffe8ba, emissiveIntensity: 0.42, roughness: 0.38,
 	  });
 	  const starWhiteMat = new MeshStandardMaterial({
 	    color: 0xffffff, emissive: 0xfff0c4, emissiveIntensity: 0.6, roughness: 0.35,
 	  });
+	  const fairyBulbMats = [
+	    new MeshStandardMaterial({ color: 0xff4c58, emissive: 0xff2836, emissiveIntensity: 0.75 }),
+	    new MeshStandardMaterial({ color: 0x48e070, emissive: 0x22b84a, emissiveIntensity: 0.75 }),
+	    new MeshStandardMaterial({ color: 0x58a8ff, emissive: 0x2878ff, emissiveIntensity: 0.75 }),
+	    new MeshStandardMaterial({ color: 0xffd858, emissive: 0xffb820, emissiveIntensity: 0.75 }),
+	  ];
 	  const starShape = new Shape();
 	  for (let p = 0; p < 10; p++) {
 	    const a = (p / 10) * Math.PI * 2 + Math.PI / 2;
@@ -64647,7 +65095,7 @@ void main() {
 	  const starGeo = new ExtrudeGeometry(starShape, { depth: 0.03, bevelEnabled: false });
 	  starGeo.translate(0, 0, -0.015);
 
-	  function createHelicalSpiralTree(height = 1.85, baseRadius = 0.38, turns = 7.5) {
+	  function createHelicalSpiralTree(height = 1.85, baseRadius = 0.38, turns = 7.5, multicolor = false) {
 	    const g = new Group();
 	    const pts = [];
 	    const segs = 72;
@@ -64659,6 +65107,14 @@ void main() {
 	    }
 	    const coilCurve = new CatmullRomCurve3(pts);
 	    g.add(new Mesh(new TubeGeometry(coilCurve, 84, 0.016, 5, false), spiralCoilMat));
+	    if (multicolor) {
+	      for (let b = 0; b < 24; b++) {
+	        const pt = coilCurve.getPoint(b / 24);
+	        const bulb = new Mesh(new SphereGeometry(0.022, 5, 5), fairyBulbMats[b % fairyBulbMats.length]);
+	        bulb.position.copy(pt);
+	        g.add(bulb);
+	      }
+	    }
 	    const baseRing = new Mesh(new TorusGeometry(baseRadius, 0.014, 5, 18), spiralCoilMat);
 	    baseRing.rotation.x = Math.PI / 2;
 	    g.add(baseRing);
@@ -64671,18 +65127,8 @@ void main() {
 	    return g;
 	  }
 
-	  // 5 White Helical Spiral Holiday Trees + Hooked Red/White/Green Garland Candy Canes lining the uphill ivy verge
-	  const spiralZs = [24.2, 20.6, 16.8, 12.6, 8.4];
-	  spiralZs.forEach((sz, idx) => {
-	    const lr = getLeftRoadAtZ(sz);
-	    const sx = lr.x + roadHalfW + 0.52;
-	    const sy = lr.y;
-	    const sp = createHelicalSpiralTree(1.82, 0.38, 7.5);
-	    sp.position.set(sx, sy - 0.12, sz);
-	    sp.rotation.y = idx * 0.6;
-	    exportRoot.add(sp);
-
-	    // Hooked red/white/green garland candy cane seated cleanly on the ivy verge beside each spiral tree (r_47_094s.jpg, 88s!)
+	  // Helper for Hooked Red/White/Green Garland Candy Cane Stakes (r_47_094s.jpg, v3_605s_mailbox.jpg!)
+	  function createCandyCaneStake() {
 	    const cc = new Group();
 	    const ccMats = [candyRedMat, candyWhiteMat, candyGreenMat];
 	    for (let seg = 0; seg < 6; seg++) {
@@ -64693,10 +65139,34 @@ void main() {
 	    const hook = new Mesh(new TorusGeometry(0.125, 0.055, 8, 12, Math.PI), candyRedMat);
 	    hook.position.set(0.125, 1.11, 0);
 	    cc.add(hook);
+	    return cc;
+	  }
+
+	  // 5 White Helical Spiral Holiday Trees + Hooked Red/White/Green Garland Candy Canes lining the uphill ivy verge
+	  const spiralZs = [24.2, 20.6, 16.8, 12.6, 8.4];
+	  spiralZs.forEach((sz, idx) => {
+	    const lr = getLeftRoadAtZ(sz);
+	    const sx = lr.x + roadHalfW + 0.52;
+	    const sy = lr.y;
+	    const sp = createHelicalSpiralTree(1.82, 0.38, 7.5, true);
+	    sp.position.set(sx, sy - 0.12, sz);
+	    sp.rotation.y = idx * 0.6;
+	    exportRoot.add(sp);
+
+	    const cc = createCandyCaneStake();
 	    cc.position.set(sx + 0.25, sy - 0.14, sz + 1.25);
 	    cc.rotation.y = 0.55;
 	    exportRoot.add(cc);
 	  });
+
+	  // Pair of upright red/white/green candy-cane stakes on the right-hand corner curve of Northridge Dr before the STOP sign (v3_605s_mailbox.jpg!)
+	  for (const [cx, cy, cz, ry] of [[4.25, -0.08, 30.85, -0.45], [5.12, -0.18, 31.35, -0.22]]) {
+	    const cornerCane = createCandyCaneStake();
+	    cornerCane.scale.setScalar(0.88);
+	    cornerCane.position.set(cx, cy, cz);
+	    cornerCane.rotation.y = ry;
+	    exportRoot.add(cornerCane);
+	  }
 
 	  // =========================================================================
 	  // NEIGHBOR HOUSE NEXT DOOR: VICTORIAN / CRAFTSMAN HOME ACROSS THE LEFT (-X) ROAD!
@@ -64706,7 +65176,7 @@ void main() {
 	  const nbBrownMat = new MeshStandardMaterial({ map: createClapboardTexture('#6e473b', 4, 3), roughness: 0.86 });
 	  const nbFoundMat = new MeshStandardMaterial({ color: 0x563930, roughness: 0.92 });
 	  const nbCreamMat = new MeshStandardMaterial({ color: 0xe6e1cf, roughness: 0.72 });
-	  const nbBrickMat = new MeshStandardMaterial({ map: createBrickTexture(2, 9), roughness: 0.88 });
+	  new MeshStandardMaterial({ map: createBrickTexture(2, 9), roughness: 0.88 });
 	  // Deep hillside brick/stone foundation extending into the sloped left bank under house AND porch!
 	  const nbFound = addShadow(new Mesh(new BoxGeometry(11.6, 4.4, 10.6), nbFoundMat));
 	  nbFound.position.set(0, -1.2, -1.1);
@@ -64714,16 +65184,22 @@ void main() {
 	  const nbBody = addShadow(new Mesh(new BoxGeometry(11.4, 6.2, 8.0), nbBrownMat));
 	  nbBody.position.y = 3.1;
 	  neighborHouse.add(nbBody);
-	  // Warm lit windows along the porch-facing facade
+	  // Warm glowing cream-lit multi-pane windows along the porch-facing facade (v3_595s_vic.jpg!)
 	  for (const wx of [-3.4, -0.6, 2.2]) {
 	    const nw = new Mesh(new BoxGeometry(1.45, 1.45, 0.08), nbCreamMat);
 	    nw.position.set(wx, 2.75, -4.02);
 	    neighborHouse.add(nw);
-	    const ng = new Mesh(new BoxGeometry(1.25, 1.25, 0.1), glassMat);
+	    const ng = new Mesh(new BoxGeometry(1.25, 1.25, 0.1), windowGlowMat);
 	    ng.position.set(wx, 2.75, -4.03);
 	    neighborHouse.add(ng);
+	    const mv = new Mesh(new BoxGeometry(0.045, 1.25, 0.12), nbCreamMat);
+	    mv.position.set(wx, 2.75, -4.035);
+	    neighborHouse.add(mv);
+	    const mh = new Mesh(new BoxGeometry(1.25, 0.045, 0.12), nbCreamMat);
+	    mh.position.set(wx, 2.75, -4.035);
+	    neighborHouse.add(mh);
 	  }
-	  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Decorative Brackets, Under-Porch Piers & Vertical Spindle Balusters (r_05_010s.jpg!)
+	  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Decorative Brackets, Under-Porch Piers & Vertical Spindle Balusters (v3_595s_vic.jpg!)
 	  const nbPorchFloor = addShadow(new Mesh(new BoxGeometry(12.0, 0.22, 2.4), nbCreamMat));
 	  nbPorchFloor.position.set(0, 1.65, -5.1);
 	  neighborHouse.add(nbPorchFloor);
@@ -64738,7 +65214,7 @@ void main() {
 	    const col = new Mesh(new CylinderGeometry(0.075, 0.09, 2.6, 8), nbCreamMat);
 	    col.position.set(p, 2.95, -6.15);
 	    neighborHouse.add(col);
-	    // Decorative Victorian angled corbel brackets at the top of each porch column (road_sheet_0.jpg 10s-12s!)
+	    // Decorative Victorian angled corbel brackets at the top of each porch column (v3_595s_vic.jpg!)
 	    for (const side of [-1, 1]) {
 	      const br = new Mesh(new BoxGeometry(0.32, 0.06, 0.06), nbCreamMat);
 	      br.position.set(p + side * 0.18, 4.02, -6.15);
@@ -64754,18 +65230,18 @@ void main() {
 	    x1: -5.8, z1: -6.15, x2: 5.8, z2: -6.15,
 	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
 	  }));
-	  // Side wrap-around veranda railing return & glowing warm recessed porch ceiling downlights (t_595s.jpg!)
+	  // Side wrap-around veranda railing return & glowing warm recessed porch ceiling downlights (v3_595s_vic.jpg!)
 	  neighborHouse.add(createBalusterRailing({
 	    x1: 5.8, z1: -6.15, x2: 5.8, z2: -4,
 	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
 	  }));
-	  const nbCanMat = new MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffd480, emissiveIntensity: 1.35, roughness: 0.25 });
+	  const nbCanMat = new MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffd480, emissiveIntensity: 1.45, roughness: 0.25 });
 	  for (const lx of [-4.2, -1.8, 0.6, 3.0, 5.1]) {
 	    const canLight = new Mesh(new CylinderGeometry(0.14, 0.14, 0.04, 10), nbCanMat);
 	    canLight.position.set(lx, 4.11, -5.25);
 	    neighborHouse.add(canLight);
 	  }
-	  // Upper gable roof + proper gable dormer with windows + TWIN tall weathered terracotta-brick chimneys on both ends (t_595s.jpg!)
+	  // Upper gable roof + proper gable dormer with glowing mullioned windows + TWIN tall terracotta-clapboard exterior chimneys (v3_595s_vic.jpg!)
 	  const nbRoof = createGableRoof({
 	    span: 8.2, length: 11.6, rise: 2.5, eaveOverhang: 0.5, gableOverhang: 0.4,
 	    roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
@@ -64788,7 +65264,7 @@ void main() {
 	    const dw = new Mesh(new BoxGeometry(0.95, 0.85, 0.08), nbCreamMat);
 	    dw.position.set(dx, 0.72, -1.22);
 	    nbDormerGroup.add(dw);
-	    const dg = new Mesh(new BoxGeometry(0.78, 0.68, 0.1), glassMat);
+	    const dg = new Mesh(new BoxGeometry(0.78, 0.68, 0.1), windowGlowMat);
 	    dg.position.set(dx, 0.72, -1.23);
 	    nbDormerGroup.add(dg);
 	  }
@@ -64796,10 +65272,10 @@ void main() {
 	  neighborHouse.add(nbDormerGroup);
 
 	  for (const [cx, cw, cd] of [[-4.3, 1.05, 0.95], [4.45, 1.25, 1.05]]) {
-	    const nbChim = addShadow(new Mesh(new BoxGeometry(cw, 9.8, cd), nbBrickMat));
+	    const nbChim = addShadow(new Mesh(new BoxGeometry(cw, 9.8, cd), nbBrownMat));
 	    nbChim.position.set(cx, 4.7, -4.1);
 	    neighborHouse.add(nbChim);
-	    const nbCap = new Mesh(new BoxGeometry(cw + 0.14, 0.16, cd + 0.14), nbFoundMat);
+	    const nbCap = new Mesh(new BoxGeometry(cw + 0.18, 0.18, cd + 0.18), nbFoundMat);
 	    nbCap.position.set(cx, 9.62, -4.1);
 	    neighborHouse.add(nbCap);
 	    const nbFlue = new Mesh(new CylinderGeometry(0.14, 0.16, 0.45, 8), darkMetalMat);
@@ -64839,7 +65315,7 @@ void main() {
 	    const fw = new Mesh(new BoxGeometry(1.08, 1.18, 0.08), trimMat);
 	    fw.position.set(wx, 2.68, -3.02);
 	    frontCabin.add(fw);
-	    const fg = new Mesh(new BoxGeometry(0.92, 1.02, 0.1), glassMat);
+	    const fg = new Mesh(new BoxGeometry(0.92, 1.02, 0.1), windowGlowMat);
 	    fg.position.set(wx, 2.68, -3.03);
 	    frontCabin.add(fg);
 	    const mv = new Mesh(new BoxGeometry(0.04, 1.02, 0.11), trimMat);
@@ -64882,19 +65358,27 @@ void main() {
 	  const rnFound = addShadow(new Mesh(new BoxGeometry(13.4, 3.2, 9.8), nbFoundMat));
 	  rnFound.position.set(0, -1.6, 0);
 	  rightNeighbor.add(rnFound);
-	  // Two dark-shingle asymmetric roof planes overhanging cleanly with charcoal fascia trim
+	  // Two dark-shingle asymmetric roof planes overhanging cleanly with crisp dark charcoal fascia bargeboards (sheet_06 370s!)
 	  const rnLeftLen = Math.hypot(4.3 + 0.55, 2.8 + 0.36);
 	  const rnLeftSlope = Math.atan2(2.8, 4.3);
 	  const rnRoofL = addShadow(new Mesh(new BoxGeometry(rnLeftLen, 0.24, 10.6), roofMat));
 	  rnRoofL.position.set(-4.65, 4.78, 0);
 	  rnRoofL.rotation.z = rnLeftSlope;
 	  rightNeighbor.add(rnRoofL);
+	  const rnFasciaL = new Mesh(new BoxGeometry(rnLeftLen + 0.08, 0.26, 0.14), rnTrimMat);
+	  rnFasciaL.position.set(-4.65, 4.76, 5.28);
+	  rnFasciaL.rotation.z = rnLeftSlope;
+	  rightNeighbor.add(rnFasciaL);
 	  const rnRightLen = Math.hypot(8.9 + 0.65, 3.4 + 0.25);
 	  const rnRightSlope = -Math.atan2(3.4, 8.9);
 	  const rnRoofR = addShadow(new Mesh(new BoxGeometry(rnRightLen, 0.24, 10.6), roofMat));
 	  rnRoofR.position.set(2.25, 4.46, 0);
 	  rnRoofR.rotation.z = rnRightSlope;
 	  rightNeighbor.add(rnRoofR);
+	  const rnFasciaR = new Mesh(new BoxGeometry(rnRightLen + 0.08, 0.26, 0.14), rnTrimMat);
+	  rnFasciaR.position.set(2.25, 4.44, 5.28);
+	  rnFasciaR.rotation.z = rnRightSlope;
+	  rightNeighbor.add(rnFasciaR);
 	  // Dark brown/charcoal diagonal trim accents framing the peak & garage (hr_370s.jpg!)
 	  const rnGarTrim = new Mesh(new BoxGeometry(5.35, 2.45, 0.08), rnTrimMat);
 	  rnGarTrim.position.set(2.55, 1.24, 4.82);
@@ -65078,10 +65562,21 @@ void main() {
 	    trailer.add(wg);
 	  }
 
-	  // Chassis A-frame hitch tongue sticking out front (+Z -> road side right of HERBS!) + grounded tongue jack + rear stabilizer jacks!
+	  // Chassis A-frame hitch tongue sticking out front (+Z -> road side right of HERBS!) + twin LP propane tanks, battery box, tongue jack & rear stabilizer jacks!
 	  const tongue = new Mesh(new BoxGeometry(0.55, 0.1, 0.95), darkMetalMat);
 	  tongue.position.set(0, 0.5, 2.75);
 	  trailer.add(tongue);
+	  for (const tx of [-0.15, 0.15]) {
+	    const lpTank = addShadow(new Mesh(new CylinderGeometry(0.125, 0.125, 0.44, 12), trailerCreamMat));
+	    lpTank.position.set(tx, 0.78, 2.66);
+	    trailer.add(lpTank);
+	    const lpValve = new Mesh(new CylinderGeometry(0.04, 0.05, 0.08, 8), silverMetalMat);
+	    lpValve.position.set(tx, 1.04, 2.66);
+	    trailer.add(lpValve);
+	  }
+	  const battBox = addShadow(new Mesh(new BoxGeometry(0.28, 0.24, 0.2), darkMetalMat));
+	  battBox.position.set(0, 0.67, 2.38);
+	  trailer.add(battBox);
 	  const jack = new Mesh(new CylinderGeometry(0.035, 0.035, 0.56, 8), darkMetalMat);
 	  jack.position.set(0, 0.28, 2.95);
 	  trailer.add(jack);
@@ -65089,6 +65584,17 @@ void main() {
 	    const rearJack = new Mesh(new CylinderGeometry(0.03, 0.03, 0.54, 6), darkMetalMat);
 	    rearJack.position.set(sx, 0.27, -2.35);
 	    trailer.add(rearJack);
+	  }
+	  // Raised aluminum tandem wheel-well fender arch & amber/red clearance marker lights (v3_605s_mailbox.jpg!)
+	  const wheelFender = addShadow(new Mesh(new BoxGeometry(0.11, 0.08, 1.56), silverMetalMat));
+	  wheelFender.position.set(-trW / 2 - 0.04, 0.78, -0.02);
+	  trailer.add(wheelFender);
+	  const amberMark = new MeshStandardMaterial({ color: 0xe69a28, emissive: 0xb86a14, emissiveIntensity: 0.35, roughness: 0.3 });
+	  const redMark = new MeshStandardMaterial({ color: 0xc82c2c, emissive: 0x8c1414, emissiveIntensity: 0.35, roughness: 0.3 });
+	  for (const [mz, mMat] of [[2.15, amberMark], [-2.42, redMark]]) {
+	    const mLight = new Mesh(new BoxGeometry(0.045, 0.055, 0.11), mMat);
+	    mLight.position.set(-trW / 2 - 0.045, 2.38, mz);
+	    trailer.add(mLight);
 	  }
 
 	  for (const wx of [-trW / 2 + 0.15, trW / 2 - 0.15]) {
@@ -65127,11 +65633,18 @@ void main() {
 	    hCoil.position.set(0.04 - ch * 0.025, 0.34, 0);
 	    herbsBox.add(hCoil);
 	  }
-	  // Lush green herbs growing in top of the planter box
+	  // Herbs & scattered dry autumn leaves across the top soil of the HERBS planter (v3_605s_mailbox.jpg!)
+	  const autumnLeafMat = new MeshStandardMaterial({ color: 0x8f6c42, roughness: 0.9 });
 	  for (let h = 0; h < 4; h++) {
-	    const herb = createShrub({ radius: 0.2, height: 0.22, leafMats: shrubLeafMats, seed: 120 + h });
+	    const herb = createShrub({ radius: 0.17, height: 0.18, leafMats: shrubLeafMats, seed: 120 + h });
 	    herb.position.set(0, 0.98, -0.48 + h * 0.32);
 	    herbsBox.add(herb);
+	  }
+	  for (let lf = 0; lf < 10; lf++) {
+	    const leaf = new Mesh(new BoxGeometry(0.07, 0.012, 0.09), autumnLeafMat);
+	    leaf.position.set((lf % 3 - 1) * 0.11, 1.02, -0.58 + lf * 0.13);
+	    leaf.rotation.y = lf * 0.85;
+	    herbsBox.add(leaf);
 	  }
 	  herbsBox.position.set(-trW / 2 - 0.36, 0, 1.15);
 	  trailer.add(herbsBox);
@@ -65563,14 +66076,56 @@ void main() {
 	  stairGlowPane.rotation.y = Math.PI / 2;
 	  stairGlowPane.position.set(mainMaxX + 0.055, 4.44, 0.66);
 	  houseGroup.add(stairGlowPane);
-	  //    1st-floor tall vertical picture window right beside the Front Entry Deck corner (f_008, f_029, f_030!)
+	  //    1st-floor tall vertical picture window right beside the Front Entry Deck corner with visible sunlit beige cat tree inside (v2_58s_hvac.jpg!)
 	  placeWindow(houseGroup, { w: 0.96, h: 1.72, cols: 1, rows: 1 }, mainMaxX + 0.01, 1.78, 3.06, Math.PI / 2);
+	  const sideCatC = document.createElement('canvas');
+	  sideCatC.width = 144; sideCatC.height = 256;
+	  const scc = sideCatC.getContext('2d');
+	  scc.fillStyle = '#c4baa4'; scc.fillRect(0, 0, 144, 256);
+	  scc.fillStyle = '#8b8070'; scc.fillRect(62, 54, 16, 188); scc.fillRect(28, 86, 86, 14); scc.fillRect(34, 152, 74, 14);
+	  scc.fillStyle = '#425b36'; scc.beginPath(); scc.arc(28, 206, 22, 0, Math.PI * 2); scc.fill();
+	  const sideCatTex = new CanvasTexture(sideCatC);
+	  sideCatTex.colorSpace = SRGBColorSpace;
+	  const sideCatPane = new Mesh(
+	    new PlaneGeometry(0.84, 1.58),
+	    new MeshStandardMaterial({ map: sideCatTex, emissiveMap: sideCatTex, emissive: new Color(0xfff0cc), emissiveIntensity: 0.34, roughness: 0.22 })
+	  );
+	  sideCatPane.rotation.y = Math.PI / 2;
+	  sideCatPane.position.set(mainMaxX + 0.055, 1.78, 3.06);
+	  houseGroup.add(sideCatPane);
 	  //    Small high horizontal window directly above the Mitsubishi HVAC unit, vertically stacked below the tall 2nd-floor stairwell window (f_028, f_029!)
 	  placeWindow(houseGroup, { w: 0.84, h: 0.48, cols: 1, rows: 1 }, mainMaxX + 0.01, 2.52, 0.66, Math.PI / 2);
 
 	  // 2) Stepped-out rear right bay (x = +6.40 .. +7.88, z = +0.05 back to -3.90):
-	  //    FRONT (+Z) face of stepped-out bay: tall vertical picture window with lower 2-pane horizontal slider transom (f_008.jpg, f_029.jpg!)
+	  //    FRONT (+Z) face of stepped-out bay: tall vertical picture window with lit indoor Christmas Tree + lower 2-pane horizontal slider transom (v2_13s_entry.jpg, v2_58s_hvac.jpg!)
 	  placeWindow(houseGroup, { w: 0.96, h: 1.48, cols: 1, rows: 1 }, mainMaxX + bayOut * 0.54, 1.98, bayMaxZ + 0.01, 0);
+	  const xmasWinC = document.createElement('canvas');
+	  xmasWinC.width = 160; xmasWinC.height = 240;
+	  const xwc = xmasWinC.getContext('2d');
+	  const xbg = xwc.createLinearGradient(0, 0, 0, 240);
+	  xbg.addColorStop(0, '#cfc8b4'); xbg.addColorStop(1, '#7c7868');
+	  xwc.fillStyle = xbg; xwc.fillRect(0, 0, 160, 240);
+	  // Indoor decorated Christmas tree with warm twinkling bulbs & glowing golden star topper (v2_13s_entry.jpg!)
+	  xwc.fillStyle = '#253d24';
+	  xwc.beginPath(); xwc.moveTo(92, 34); xwc.lineTo(148, 234); xwc.lineTo(36, 234); xwc.closePath(); xwc.fill();
+	  xwc.fillStyle = '#fff2b0';
+	  xwc.beginPath(); xwc.arc(92, 30, 8, 0, Math.PI * 2); xwc.fill();
+	  const bulbCols = ['#ffe896', '#ff8278', '#8ad2ff', '#ffe29e'];
+	  for (let b = 0; b < 28; b++) {
+	    const t = (b + 1) / 29;
+	    const bx = 92 + Math.sin(b * 3.7) * (t * 44);
+	    const by = 48 + t * 178;
+	    xwc.fillStyle = bulbCols[b % bulbCols.length];
+	    xwc.beginPath(); xwc.arc(bx, by, 3.2, 0, Math.PI * 2); xwc.fill();
+	  }
+	  const xmasWinTex = new CanvasTexture(xmasWinC);
+	  xmasWinTex.colorSpace = SRGBColorSpace;
+	  const xmasWinPane = new Mesh(
+	    new PlaneGeometry(0.84, 1.36),
+	    new MeshStandardMaterial({ map: xmasWinTex, emissiveMap: xmasWinTex, emissive: new Color(0xfff0c8), emissiveIntensity: 0.48, roughness: 0.2 })
+	  );
+	  xmasWinPane.position.set(mainMaxX + bayOut * 0.54, 1.98, bayMaxZ + 0.055);
+	  houseGroup.add(xmasWinPane);
 	  placeWindow(houseGroup, { w: 0.96, h: 0.4, cols: 2, rows: 1 }, mainMaxX + bayOut * 0.54, 1.02, bayMaxZ + 0.01, 0);
 	  //    OUTER (+X) face of stepped-out bay: 3 tall 1st-floor picture windows + WIDE 3-pane 2nd-floor horizontal slider (f_027.jpg!)
 	  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -0.78, Math.PI / 2);
@@ -65578,7 +66133,23 @@ void main() {
 	  placeWindow(houseGroup, { w: 0.96, h: 1.82, cols: 1, rows: 1 }, bayMaxX + 0.01, 1.85, -3.06, Math.PI / 2);
 	  placeWindow(houseGroup, { w: 2.32, h: 1.1, cols: 3, rows: 1 }, bayMaxX + 0.01, 4.68, -1.92, Math.PI / 2);
 
-	  // 3) Grounded Slatted Coral-Pink Plastic Lawn Armchair sitting on the white river pebbles beside the HVAC unit (f_030.jpg!)
+	  // Perimeter galvanized crawlspace foundation screen vents along concrete stem-wall base (Pass 3!)
+	  const ventMeshMat = new MeshStandardMaterial({ color: 0x3b4046, roughness: 0.85, metalness: 0.35 });
+	  for (const [vx, vz, ry] of [
+	    [bayMaxX + 0.035, -1.25, Math.PI / 2],
+	    [bayMaxX + 0.035, -2.75, Math.PI / 2],
+	    [mainMinX - 0.035, -1.65, -Math.PI / 2],
+	    [mainMinX - 0.035, 1.45, -Math.PI / 2],
+	    [-3.1, -mainD / 2 - 0.035, Math.PI],
+	    [3.8, -mainD / 2 - 0.035, Math.PI],
+	  ]) {
+	    const fv = new Mesh(new BoxGeometry(0.36, 0.14, 0.03), ventMeshMat);
+	    fv.position.set(vx, 0.14, vz);
+	    fv.rotation.y = ry;
+	    houseGroup.add(fv);
+	  }
+
+	  // 3) Grounded Slatted Coral-Pink Plastic Lawn Armchair sitting on the white river pebbles beside the HVAC unit (v2_58s_hvac.jpg!)
 	  const redChairMat = new MeshStandardMaterial({ color: 0xc8615d, roughness: 0.62 });
 	  const adirChair = new Group();
 	  for (const lz of [-0.26, 0.26]) {
@@ -65610,26 +66181,45 @@ void main() {
 	  houseGroup.add(adirChair);
 	  addContactShadow(mainMaxX + 0.42, 0.025, 1.92, 0.8, 0.8);
 
-	  // 4) Mitsubishi Stacked Dual-Fan Heat Pump Condenser + Grey Disconnect Box & Flex Conduit tucked in alcove (f_029.jpg, f_030.jpg!)
+	  // 4) Mitsubishi Stacked Dual-Fan Heat Pump Condenser + Isolator Feet, Black Refrigerant Line-Set Loop, GFCI Outlet & Grey Disconnect Box (v2_58s_hvac.jpg!)
 	  const hvacGroup = new Group();
 	  const hvacPad = addShadow(new Mesh(new BoxGeometry(0.62, 0.09, 1.12), stepStoneMat));
 	  hvacPad.position.y = 0.045;
 	  hvacGroup.add(hvacPad);
+	  for (const fz of [-0.32, 0.32]) {
+	    const foot = new Mesh(new BoxGeometry(0.46, 0.055, 0.08), trimMat);
+	    foot.position.set(0, 0.115, fz);
+	    hvacGroup.add(foot);
+	  }
 	  const hvacSideMat = new MeshStandardMaterial({ color: 0xd7d5cc, roughness: 0.62, metalness: 0.16 });
 	  const hvacFrontMat = new MeshStandardMaterial({ map: createHvacFrontTexture(), roughness: 0.58, metalness: 0.18 });
 	  const hvacMats = [hvacFrontMat, hvacSideMat, hvacSideMat, hvacSideMat, hvacSideMat, hvacSideMat];
 	  const hvacBody = addShadow(new Mesh(new BoxGeometry(0.42, 1.34, 0.96), hvacMats));
-	  hvacBody.position.set(0, 0.76, 0);
+	  hvacBody.position.set(0, 0.81, 0);
 	  hvacGroup.add(hvacBody);
 	  const hvacBracket = new Mesh(new BoxGeometry(0.46, 0.04, 0.05), silverMetalMat);
-	  hvacBracket.position.set(-0.08, 1.44, 0.26);
+	  hvacBracket.position.set(-0.08, 1.48, 0.36);
 	  hvacGroup.add(hvacBracket);
-	  // Grey NEMA wall electrical disconnect box mounted upper-right of the Mitsubishi unit (f_029.jpg, f_030.jpg!)
+	  // Cream duplex GFCI exterior wall outlet above top-left corner of Mitsubishi unit (v2_58s_hvac.jpg!)
+	  const hvacOutlet = new Mesh(new BoxGeometry(0.05, 0.12, 0.085), hvacSideMat);
+	  hvacOutlet.position.set(-0.28, 1.56, 0.34);
+	  hvacGroup.add(hvacOutlet);
+	  // Thick black foam-insulated copper refrigerant line-set looping out bottom-right of condenser into alcove corner (v2_58s_hvac.jpg!)
+	  for (const lOff of [0, 0.05]) {
+	    const lineCurve = new CatmullRomCurve3([
+	      new Vector3(0.04, 0.28 + lOff, -0.48),
+	      new Vector3(0.08, 0.42 + lOff, -0.62),
+	      new Vector3(-0.18, 0.34 + lOff, -0.66),
+	      new Vector3(-0.26, 0.22 + lOff, -0.58),
+	    ]);
+	    hvacGroup.add(new Mesh(new TubeGeometry(lineCurve, 12, 0.022, 6, false), darkMetalMat));
+	  }
+	  // Grey NEMA wall electrical disconnect box mounted upper-right of the Mitsubishi unit (v2_58s_hvac.jpg!)
 	  const discBox = addShadow(new Mesh(new BoxGeometry(0.12, 0.24, 0.18), new MeshStandardMaterial({ color: 0x8f949a, roughness: 0.62, metalness: 0.25 })));
-	  discBox.position.set(-0.24, 1.56, -0.44);
+	  discBox.position.set(-0.24, 1.6, -0.44);
 	  hvacGroup.add(discBox);
 	  const discWhip = new Mesh(new CylinderGeometry(0.018, 0.018, 0.5, 6), darkMetalMat);
-	  discWhip.position.set(-0.24, 1.24, -0.44);
+	  discWhip.position.set(-0.24, 1.28, -0.44);
 	  hvacGroup.add(discWhip);
 	  const hvacConduit = new Mesh(new BoxGeometry(0.08, 2.55, 0.09), trimMat);
 	  hvacConduit.position.set(-0.26, 2.1, -0.55);
@@ -65827,11 +66417,11 @@ void main() {
 	  minimapFeatures.push({ type: 'patio', x: fdCx, z: fdCz, w: fdW, d: fdD });
 
 	  // Rim joists & vertical timber support posts underneath deck (fe_11_242s.jpg!)
-	  const rimF = addShadow(new Mesh(new BoxGeometry(fdW, 0.18, 0.08), darkDeckWoodMat));
-	  rimF.position.set(fdCx, frontDeckY - 0.16, fdMaxZ - 0.04);
+	  const rimF = addShadow(new Mesh(new BoxGeometry(fdW - 0.04, 0.14, 0.08), darkDeckWoodMat));
+	  rimF.position.set(fdCx, frontDeckY - 0.21, fdMaxZ - 0.055);
 	  frontDeckGroup.add(rimF);
-	  const rimR = addShadow(new Mesh(new BoxGeometry(0.08, 0.18, fdD), darkDeckWoodMat));
-	  rimR.position.set(fdMaxX - 0.04, frontDeckY - 0.16, fdCz);
+	  const rimR = addShadow(new Mesh(new BoxGeometry(0.08, 0.14, fdD - 0.04), darkDeckWoodMat));
+	  rimR.position.set(fdMaxX - 0.055, frontDeckY - 0.21, fdCz);
 	  frontDeckGroup.add(rimR);
 
 	  for (const px of [fdMinX + 0.2, fdMaxX - 0.12]) {
@@ -65878,28 +66468,41 @@ void main() {
 	    frontDeckGroup.add(riser);
 	  }
 
-	  // Cute White & Purple Kids' Mini-Slide perched on left edge of Front Deck steps (fe_20_260s.jpg, fe_21_262s.jpg!)
+	  // Cute White & Lavender-Purple Kids' Mini-Slide with sculpted rounded cloud-car side rails & 3 coral screw-caps perched on left edge of Front Deck steps (v3_20s_slide.jpg!)
 	  const miniSlide = new Group();
-	  const msChute = addShadow(new Mesh(new BoxGeometry(0.46, 0.06, 1.05), trimMat));
-	  msChute.position.set(0, 0.36, 0.38);
-	  msChute.rotation.x = 0.62;
+	  const msChute = addShadow(new Mesh(new BoxGeometry(0.46, 0.06, 1.08), trimMat));
+	  msChute.position.set(0, 0.36, 0.42);
+	  msChute.rotation.x = 0.6;
 	  miniSlide.add(msChute);
-	  const msSideMat = new MeshStandardMaterial({ color: 0x6f689c, roughness: 0.65 });
+	  const msSideMat = new MeshStandardMaterial({ color: 0x6f6ba0, roughness: 0.58 });
+	  const msBoltMat = new MeshStandardMaterial({ color: 0xd86f60, roughness: 0.55 });
 	  for (const sx of [-0.24, 0.24]) {
-	    const side = new Mesh(new BoxGeometry(0.05, 0.16, 1.02), msSideMat);
-	    side.position.set(sx, 0.42, 0.38);
-	    side.rotation.x = 0.62;
-	    miniSlide.add(side);
+	    const chuteLip = addShadow(new Mesh(new BoxGeometry(0.045, 0.14, 1.06), trimMat));
+	    chuteLip.position.set(sx, 0.42, 0.42);
+	    chuteLip.rotation.x = 0.6;
+	    miniSlide.add(chuteLip);
+	    // Sculpted rounded lavender-purple cloud-car top handrails resting atop the deck edge
+	    const wing = addShadow(new Mesh(new CylinderGeometry(0.18, 0.22, 0.055, 12, 1, false, 0, Math.PI), msSideMat));
+	    wing.rotation.z = Math.PI / 2;
+	    wing.rotation.x = Math.PI / 2;
+	    wing.position.set(sx, 0.72, -0.02);
+	    miniSlide.add(wing);
+	    for (let b = 0; b < 3; b++) {
+	      const bolt = new Mesh(new CylinderGeometry(0.028, 0.028, 0.075, 8), msBoltMat);
+	      bolt.rotation.z = Math.PI / 2;
+	      bolt.position.set(sx, 0.71, -0.1 + b * 0.08);
+	      miniSlide.add(bolt);
+	    }
 	  }
-	  miniSlide.position.set(3.98, 0, fdMaxZ + 0.05);
+	  miniSlide.position.set(3.98, 0, fdMaxZ + 0.04);
 	  frontDeckGroup.add(miniSlide);
 
-	  // Autumn Pumpkins, Gourds, Terracotta Planter Boxes & Decorative White Twig Tree along Deck Railing (fe_20_260s.jpg, fe_11_242s.jpg!)
-	  const pumpkinColors = [0xd88836, 0xe2d8c5, 0xc76d2e, 0x9aa48a, 0xdba54d];
+	  // Autumn Pumpkins, Gourds, Terracotta & Lavender-Blue Succulent Pots, White Fluted Bowl & Birch Tree along Deck Railing (v3_665s_cat.jpg!)
+	  const pumpkinColors = [0xd88836, 0xe4dcc8, 0xc76d2e, 0x9aa48a, 0xdba54d];
 	  function addPumpkin(x, y, z, r, colIdx) {
 	    const pMat = new MeshStandardMaterial({ color: pumpkinColors[colIdx % pumpkinColors.length], roughness: 0.68 });
 	    const body = addShadow(new Mesh(new SphereGeometry(r, 12, 10), pMat));
-	    body.scale.set(1.12, 0.78, 1.12);
+	    body.scale.set(1.14, 0.76, 1.14);
 	    body.position.set(x, y + r * 0.72, z);
 	    frontDeckGroup.add(body);
 	    const stem = new Mesh(new CylinderGeometry(0.015, 0.025, r * 0.45, 6), woodPostMat);
@@ -65907,24 +66510,34 @@ void main() {
 	    frontDeckGroup.add(stem);
 	  }
 
-	  // Pumpkins lined atop the deck railing cap (y = frontDeckY + 0.965)
-	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 4.35, 0.12, 1);
-	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 4.85, 0.14, 3);
-	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 5.45, 0.13, 0);
-	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.25, 0.15, 1);
-	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.72, 0.11, 4);
-	  // Terracotta planter box with lush green succulents on railing cap
-	  const railPlanter = addShadow(new Mesh(
-	    new BoxGeometry(0.26, 0.22, 0.56),
-	    new MeshStandardMaterial({ color: 0x8d6148, roughness: 0.85 })
-	  ));
-	  railPlanter.position.set(fdMaxX - 0.08, frontDeckY + 1.07, 7.05);
-	  frontDeckGroup.add(railPlanter);
-	  const succ = createShrub({ radius: 0.2, height: 0.24, leafMats: shrubLeafMats, seed: 44 });
-	  succ.position.set(fdMaxX - 0.08, frontDeckY + 1.16, 7.05);
-	  frontDeckGroup.add(succ);
+	  // Pumpkins & colorful mini succulent pots lined atop the deck railing cap (y = frontDeckY + 0.965, matching v3_665s_cat.jpg!)
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 4.25, 0.13, 0);
+	  // Tan saddle planter straddling railing near house end
+	  const saddlePlanter = addShadow(new Mesh(new BoxGeometry(0.28, 0.2, 0.44), new MeshStandardMaterial({ color: 0xa2836a, roughness: 0.82 })));
+	  saddlePlanter.position.set(fdMaxX - 0.08, frontDeckY + 1.02, 4.68);
+	  frontDeckGroup.add(saddlePlanter);
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 5.14, 0.15, 1);
+	  // Trio of colorful lavender-blue, charcoal & terracotta mini succulent pots (v3_665s_cat.jpg!)
+	  for (const [pz, pCol, pSeed] of [[5.48, 0x7078b4, 51], [5.72, 0x4b5058, 52], [5.94, 0x9e6c4e, 53]]) {
+	    const pot = addShadow(new Mesh(new CylinderGeometry(0.075, 0.058, 0.14, 10), new MeshStandardMaterial({ color: pCol, roughness: 0.72 })));
+	    pot.position.set(fdMaxX - 0.08, frontDeckY + 1.035, pz);
+	    frontDeckGroup.add(pot);
+	    const rosette = createShrub({ radius: 0.085, height: 0.09, leafMats: shrubLeafMats, seed: pSeed });
+	    rosette.position.set(fdMaxX - 0.08, frontDeckY + 1.11, pz);
+	    frontDeckGroup.add(rosette);
+	  }
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.24, 0.12, 1);
+	  // White fluted bowl planter with trailing green succulent tendrils (v3_665s_cat.jpg!)
+	  const whiteBowl = addShadow(new Mesh(new CylinderGeometry(0.15, 0.1, 0.16, 12), trimMat));
+	  whiteBowl.position.set(fdMaxX - 0.08, frontDeckY + 1.045, 6.62);
+	  frontDeckGroup.add(whiteBowl);
+	  const bowlSucc = createShrub({ radius: 0.17, height: 0.14, leafMats: shrubLeafMats, seed: 66 });
+	  bowlSucc.position.set(fdMaxX - 0.08, frontDeckY + 1.13, 6.62);
+	  frontDeckGroup.add(bowlSucc);
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 6.95, 0.1, 0);
+	  addPumpkin(fdMaxX - 0.08, frontDeckY + 0.965, 7.18, 0.16, 1);
 
-	  // Pumpkins clustered along the right deck floor & top step (fe_20_260s.jpg!)
+	  // Pumpkins clustered along the right deck floor & top step (v3_660s_deck.jpg!)
 	  addPumpkin(fdMaxX - 0.35, frontDeckY, 5.15, 0.16, 2);
 	  addPumpkin(fdMaxX - 0.32, frontDeckY, 5.72, 0.2, 0);
 	  addPumpkin(fdMaxX - 0.42, frontDeckY, 6.35, 0.18, 1);
@@ -65954,12 +66567,12 @@ void main() {
 	  }
 	  twigGroup.position.set(fdMaxX - 0.42, frontDeckY, 6.46);
 	  frontDeckGroup.add(twigGroup);
-	  // White hanging/perched succulent basket on front-right railing corner post + yellow smiling garden figurine & spiky agave at bottom of steps (hr_650s.jpg!)
+	  // White hanging/perched succulent basket on front-right railing corner post + yellow smiling garden figurine at bottom of steps (hr_650s.jpg!)
 	  const cornerBasket = addShadow(new Mesh(new CylinderGeometry(0.18, 0.12, 0.18, 12), trimMat));
-	  cornerBasket.position.set(fdMaxX - 0.08, frontDeckY + 1.05, 7.26);
+	  cornerBasket.position.set(fdMaxX - 0.08, frontDeckY + 1.05, 7.28);
 	  frontDeckGroup.add(cornerBasket);
 	  const cornerSucc = createShrub({ radius: 0.24, height: 0.22, leafMats: shrubLeafMats, seed: 88 });
-	  cornerSucc.position.set(fdMaxX - 0.08, frontDeckY + 1.15, 7.26);
+	  cornerSucc.position.set(fdMaxX - 0.08, frontDeckY + 1.15, 7.28);
 	  frontDeckGroup.add(cornerSucc);
 	  const stepFigMat = new MeshStandardMaterial({ color: 0xe6c83e, roughness: 0.52 });
 	  const stepFigBody = addShadow(new Mesh(new CylinderGeometry(0.11, 0.12, 0.28, 10), stepFigMat));
@@ -65969,15 +66582,19 @@ void main() {
 	  stepFigHead.position.set(6.62, 0.35, 7.72);
 	  frontDeckGroup.add(stepFigHead);
 
-	  // 3 Blue 5-Gallon Water Jugs tucked by the front-left deck corner (fe_20_260s.jpg, fe_25_270s.jpg!)
+	  // 4 Five-Gallon Water Jugs (3 blue + 1 clear-silver rear jug) lined along left sunroom wall (v3_660s_deck.jpg!)
 	  const jugMat = new MeshPhysicalMaterial({ color: 0x4b74b8, roughness: 0.15, transparent: true, opacity: 0.72 });
-	  for (let j = 0; j < 3; j++) {
-	    const jug = addShadow(new Mesh(new CylinderGeometry(0.14, 0.14, 0.46, 12), jugMat));
-	    jug.position.set(3.86 + (j === 2 ? 0.22 : 0), frontDeckY + 0.23, 4.35 + j * 0.26);
+	  const clearJugMat = new MeshPhysicalMaterial({ color: 0xd4dde6, roughness: 0.15, transparent: true, opacity: 0.65 });
+	  for (let j = 0; j < 4; j++) {
+	    const jug = addShadow(new Mesh(new CylinderGeometry(0.135, 0.135, 0.45, 12), j === 0 ? clearJugMat : jugMat));
+	    jug.position.set(3.86, frontDeckY + 0.225, 4.28 + j * 0.31);
 	    frontDeckGroup.add(jug);
+	    const jCap = new Mesh(new CylinderGeometry(0.036, 0.044, 0.06, 8), trimMat);
+	    jCap.position.set(3.86, frontDeckY + 0.48, 4.28 + j * 0.31);
+	    frontDeckGroup.add(jCap);
 	  }
 
-	  // Carved Wooden Standing Bear Sculpture & Blue Glazed Agave Planter on front-right deck corner (10s, 15s, hr_650s.jpg!)
+	  // Carved Wooden Standing Bear Sculpture & Blue Glazed Agave Planter with spiky rosette leaves on front-right deck corner (10s, 15s, hr_650s.jpg!)
 	  const bearGroup = new Group();
 	  const bearWoodMat = new MeshStandardMaterial({ color: 0x4e463e, roughness: 0.86 });
 	  const bearSnoutMat = new MeshStandardMaterial({ color: 0x6f655a, roughness: 0.84 });
@@ -66007,35 +66624,58 @@ void main() {
 	  ));
 	  deckBluePot.position.set(fdMaxX - 0.35, frontDeckY + 0.17, 6.18);
 	  frontDeckGroup.add(deckBluePot);
+	  const agaveMat = new MeshStandardMaterial({ color: 0x62805c, roughness: 0.72 });
+	  for (let lf = 0; lf < 8; lf++) {
+	    const a = (lf / 8) * Math.PI * 2;
+	    const blade = new Mesh(new ConeGeometry(0.04, 0.26, 4), agaveMat);
+	    blade.position.set(fdMaxX - 0.35 + Math.cos(a) * 0.09, frontDeckY + 0.39, 6.18 + Math.sin(a) * 0.09);
+	    blade.rotation.z = -Math.cos(a) * 0.65;
+	    blade.rotation.x = Math.sin(a) * 0.65;
+	    frontDeckGroup.add(blade);
+	  }
 
-	  // Cute Tuxedo Cat perched on its carpeted cat tree peeking through the tall right front-entry window (665s, 670s, 675s!)
+	  // Cute Tuxedo Cat perched on its multi-tier carpeted cat tree + cat-shaped "KEEP DOOR CLOSED" wooden sign peeking through right front window (v3_665s_cat.jpg!)
 	  const catWinC = document.createElement('canvas');
 	  catWinC.width = 160; catWinC.height = 360;
 	  const cwc = catWinC.getContext('2d');
 	  cwc.clearRect(0, 0, 160, 360);
-	  // Beige cat-tree post & top hammock perch
-	  cwc.fillStyle = '#a49b8c';
-	  cwc.fillRect(72, 160, 18, 190);
-	  cwc.fillStyle = '#b6ada0';
-	  cwc.fillRect(36, 148, 92, 22);
+	  // Multi-tier beige carpeted cat tree (posts, mid cubby box, hammock & top perch!)
+	  cwc.fillStyle = '#9c9282';
+	  cwc.fillRect(92, 92, 16, 250);
+	  cwc.fillRect(36, 175, 14, 168);
+	  cwc.fillStyle = '#aba192';
+	  cwc.fillRect(46, 134, 72, 42); // mid cat cubby
+	  cwc.fillStyle = '#b8afa0';
+	  cwc.fillRect(62, 84, 76, 16); // top hammock perch
+	  cwc.fillRect(28, 226, 98, 16); // lower deck
 	  // Adorable tuxedo cat sitting on top perch (black back/ears, white chest & muzzle, golden eyes!)
 	  cwc.fillStyle = '#1b1d20';
-	  cwc.beginPath(); cwc.ellipse(82, 124, 34, 26, 0, 0, Math.PI * 2); cwc.fill();
-	  cwc.beginPath(); cwc.arc(82, 92, 22, 0, Math.PI * 2); cwc.fill();
-	  cwc.beginPath(); cwc.moveTo(62, 80); cwc.lineTo(66, 58); cwc.lineTo(78, 76); cwc.fill();
-	  cwc.beginPath(); cwc.moveTo(102, 80); cwc.lineTo(98, 58); cwc.lineTo(86, 76); cwc.fill();
+	  cwc.beginPath(); cwc.ellipse(98, 72, 28, 16, 0, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.arc(84, 58, 16, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.moveTo(70, 50); cwc.lineTo(72, 34); cwc.lineTo(82, 46); cwc.fill();
+	  cwc.beginPath(); cwc.moveTo(98, 50); cwc.lineTo(96, 34); cwc.lineTo(86, 46); cwc.fill();
 	  cwc.fillStyle = '#f2f2ef';
-	  cwc.beginPath(); cwc.ellipse(82, 130, 18, 18, 0, 0, Math.PI * 2); cwc.fill();
-	  cwc.beginPath(); cwc.ellipse(82, 99, 13, 9, 0, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.ellipse(84, 68, 12, 11, 0, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.ellipse(84, 62, 9, 6, 0, 0, Math.PI * 2); cwc.fill();
 	  cwc.fillStyle = '#d4d88c';
-	  cwc.beginPath(); cwc.arc(74, 89, 3.6, 0, Math.PI * 2); cwc.arc(90, 89, 3.6, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.arc(78, 55, 2.8, 0, Math.PI * 2); cwc.arc(90, 55, 2.8, 0, Math.PI * 2); cwc.fill();
 	  cwc.fillStyle = '#141618';
-	  cwc.beginPath(); cwc.arc(74, 89, 1.8, 0, Math.PI * 2); cwc.arc(90, 89, 1.8, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.arc(78, 55, 1.4, 0, Math.PI * 2); cwc.arc(90, 55, 1.4, 0, Math.PI * 2); cwc.fill();
+	  // Adorable cat-head shaped wooden sign at bottom-left of window: "KEEP DOOR CLOSED" (v3_665s_cat.jpg!)
+	  cwc.fillStyle = '#b4aa98';
+	  cwc.beginPath(); cwc.arc(54, 316, 36, 0, Math.PI * 2); cwc.fill();
+	  cwc.beginPath(); cwc.moveTo(22, 302); cwc.lineTo(26, 268); cwc.lineTo(48, 286); cwc.fill();
+	  cwc.beginPath(); cwc.moveTo(86, 302); cwc.lineTo(82, 268); cwc.lineTo(60, 286); cwc.fill();
+	  cwc.fillStyle = '#2d2a26';
+	  cwc.font = '700 10px system-ui, sans-serif';
+	  cwc.textAlign = 'center';
+	  cwc.fillText('KEEP DOOR', 54, 308);
+	  cwc.fillText('CLOSED', 54, 322);
 	  const catWinTex = new CanvasTexture(catWinC);
 	  catWinTex.colorSpace = SRGBColorSpace;
 	  const catWinMesh = new Mesh(
 	    new PlaneGeometry(0.68, 1.72),
-	    new MeshStandardMaterial({ map: catWinTex, transparent: true, opacity: 0.78, roughness: 0.4 })
+	    new MeshStandardMaterial({ map: catWinTex, transparent: true, opacity: 0.86, roughness: 0.36 })
 	  );
 	  catWinMesh.position.set(6.02, frontDeckY + 1.06, mainD / 2 + 0.068);
 	  houseGroup.add(catWinMesh);
@@ -66306,27 +66946,57 @@ void main() {
 	  rackGroup.position.set(0.08, 0.06, 9.52);
 	  frontWing.add(rackGroup);
 
-	  // Blue & yellow Step2 toddler water/sand play table tucked neatly under the wall-mounted TV (vid3 030s, 065s!)
+	  // Blue & lime-green Step2 toddler spiral water play table + beside 5-gal jug + rustic white X trail signpost under TV (v3_30s_porch.jpg!)
 	  const wtGroup = new Group();
-	  const wtBlueMat = new MeshStandardMaterial({ color: 0x3b6cc4, roughness: 0.48 });
-	  const wtYellowMat = new MeshStandardMaterial({ color: 0xe6be38, roughness: 0.52 });
-	  const wtBasin = addShadow(new Mesh(new CylinderGeometry(0.34, 0.28, 0.16, 14), wtBlueMat));
+	  const wtBlueMat = new MeshStandardMaterial({ color: 0x5282c8, roughness: 0.48 });
+	  const wtLimeMat = new MeshStandardMaterial({ color: 0x76b83a, roughness: 0.5 });
+	  const wtBasin = addShadow(new Mesh(new CylinderGeometry(0.36, 0.3, 0.16, 14), wtBlueMat));
 	  wtBasin.position.y = 0.44;
 	  wtGroup.add(wtBasin);
 	  for (let l = 0; l < 3; l++) {
 	    const a = (l / 3) * Math.PI * 2 + 0.4;
-	    const wtLeg = addShadow(new Mesh(new CylinderGeometry(0.032, 0.038, 0.42, 8), wtYellowMat));
-	    wtLeg.position.set(Math.cos(a) * 0.22, 0.21, Math.sin(a) * 0.22);
+	    const wtLeg = addShadow(new Mesh(new CylinderGeometry(0.036, 0.044, 0.42, 8), wtBlueMat));
+	    wtLeg.position.set(Math.cos(a) * 0.24, 0.21, Math.sin(a) * 0.24);
 	    wtGroup.add(wtLeg);
 	  }
-	  const wtTower = addShadow(new Mesh(new CylinderGeometry(0.055, 0.075, 0.34, 10), wtYellowMat));
+	  const wtTower = addShadow(new Mesh(new BoxGeometry(0.16, 0.36, 0.16), wtLimeMat));
 	  wtTower.position.y = 0.64;
 	  wtGroup.add(wtTower);
-	  const wtFunnel = new Mesh(new CylinderGeometry(0.12, 0.04, 0.09, 10), wtBlueMat);
-	  wtFunnel.position.y = 0.82;
-	  wtGroup.add(wtFunnel);
-	  wtGroup.position.set(1.26, 0.06, 9.32);
+	  const wtUpperTray = addShadow(new Mesh(new BoxGeometry(0.38, 0.08, 0.22), wtBlueMat));
+	  wtUpperTray.position.set(0.06, 0.86, 0);
+	  wtUpperTray.rotation.z = -0.18;
+	  wtGroup.add(wtUpperTray);
+	  wtGroup.position.set(1.22, 0.06, 9.32);
 	  frontWing.add(wtGroup);
+	  // Blue 5-gallon water jug beside the toddler water table (v3_30s_porch.jpg!)
+	  const porchJug = addShadow(new Mesh(new CylinderGeometry(0.135, 0.135, 0.44, 12), jugMat));
+	  porchJug.position.set(1.78, 0.28, 9.42);
+	  frontWing.add(porchJug);
+	  // Rustic weathered-white X-crossed wooden trail signpost leaning against the left porch wall (v3_30s_porch.jpg!)
+	  const trailPost = addShadow(new Mesh(new CylinderGeometry(0.025, 0.028, 0.96, 7), woodPostMat));
+	  trailPost.position.set(2.38, 0.54, 9.64);
+	  frontWing.add(trailPost);
+	  for (const [py, rz, len] of [[0.82, -0.24, 0.72], [0.58, 0.14, 0.46]]) {
+	    const plank = addShadow(new Mesh(new BoxGeometry(len, 0.11, 0.025), trimMat));
+	    plank.position.set(2.38, py, 9.61);
+	    plank.rotation.z = rz;
+	    frontWing.add(plank);
+	  }
+	  // Rolled-up beige outdoor rug tucked behind the pallet sofa & glossy black-and-white inflatable Halloween eyeball ball by popcorn popper (t_025s.jpg, t_040s.jpg!)
+	  const rolledRug = addShadow(new Mesh(new CylinderGeometry(0.11, 0.11, 1.45, 12), new MeshStandardMaterial({ color: 0xbcb29d, roughness: 0.92 })));
+	  rolledRug.rotation.z = Math.PI / 2;
+	  rolledRug.rotation.y = 0.28;
+	  rolledRug.position.set(0.45, 0.34, 7.72);
+	  frontWing.add(rolledRug);
+	  const eyeBall = addShadow(new Mesh(new SphereGeometry(0.24, 12, 10), new MeshStandardMaterial({ color: 0x1e2024, roughness: 0.28 })));
+	  eyeBall.position.set(2.58, 0.3, 8.06);
+	  frontWing.add(eyeBall);
+	  const eyeWhite = new Mesh(new SphereGeometry(0.14, 10, 8), trimMat);
+	  eyeWhite.position.set(2.58, 0.42, 8.16);
+	  frontWing.add(eyeWhite);
+	  const eyePupil = new Mesh(new SphereGeometry(0.065, 8, 6), darkMetalMat);
+	  eyePupil.position.set(2.58, 0.47, 8.24);
+	  frontWing.add(eyePupil);
 
 	  // Recessed dark vertical-slat screen door & threshold step tucked behind the fridge on the sunroom wall (vid3 035s, 045s, 050s!)
 	  const screenDoorTrim = new Mesh(new BoxGeometry(0.88, 2.02, 0.05), trimMat);
@@ -66732,18 +67402,21 @@ void main() {
 	    new BoxGeometry(0.18, 0.56, 0.03),
 	    new MeshStandardMaterial({ map: numTex, roughness: 0.5 })
 	  );
-	  // Vertical "1 2 0" plaque mounted on outer right (+X = 3.62) garage corner trim facing the driveway approach (630s!)
-	  numPlaque.rotation.y = Math.PI / 2;
-	  numPlaque.position.set(garCx + garW / 2 + 0.02, 1.72, wingZEnd - 0.14);
+	  // Vertical "1 2 0" numbers mounted cleanly on the front-right corner trim (visible in both f_04_038s.jpg & 630s!)
+	  numPlaque.position.set(garCx + garW / 2 - 0.11, 1.72, wingZEnd + 0.035);
 	  frontWing.add(numPlaque);
 
 	  const charger = addShadow(new Mesh(new BoxGeometry(0.2, 0.36, 0.11), powerwallSideMat));
 	  charger.position.set(garCx + 3.35, 1.15, wingZEnd + 0.06);
 	  frontWing.add(charger);
-	  // White exterior GFCI outlet box beside Tesla Wall Connector (f_04_038s.jpg!)
+	  // White exterior GFCI outlet box & slim leaning white driveway marker rod beside Tesla Wall Connector (f_04_038s.jpg!)
 	  const extOutlet = addShadow(new Mesh(new BoxGeometry(0.11, 0.15, 0.07), trimMat));
 	  extOutlet.position.set(garCx + 2.95, 1.18, wingZEnd + 0.04);
 	  frontWing.add(extOutlet);
+	  const garRod = new Mesh(new CylinderGeometry(0.012, 0.012, 1.18, 6), trimMat);
+	  garRod.position.set(garCx + 3.74, 0.58, wingZEnd + 0.16);
+	  garRod.rotation.z = 0.14;
+	  frontWing.add(garRod);
 	  // Black wireless garage door keypad & left-side black EV wall charger below the heart wreath (hr_620s.jpg!)
 	  const garKeypad = addShadow(new Mesh(new BoxGeometry(0.09, 0.16, 0.05), darkMetalMat));
 	  garKeypad.position.set(garCx - 2.75, 1.48, wingZEnd + 0.03);
@@ -66793,22 +67466,33 @@ void main() {
 	  rearCam.rotation.x = Math.PI / 2 - 0.25;
 	  rearCam.position.set(-4.92, 2.55, -mainD / 2 - 0.1);
 	  houseGroup.add(rearCam);
-	  // White curved right-front garage downspout angled from outer eave onto right corner beside "1 2 0" (f_04_038s.jpg!)
+	  // White curved right-front garage downspout angled from outer eave onto right corner beside "1 2 0" with mounting straps & splash shoe (f_04_038s.jpg!)
 	  const garDsUpper = addShadow(new Mesh(new BoxGeometry(0.075, 0.62, 0.075), gutterMat));
 	  garDsUpper.position.set(garCx + garW / 2 + 0.18, 2.58, wingZEnd + 0.04);
 	  garDsUpper.rotation.z = -0.78;
 	  frontWing.add(garDsUpper);
 	  const garDsVert = addShadow(new Mesh(new BoxGeometry(0.075, 2.38, 0.075), gutterMat));
-	  garDsVert.position.set(garCx + garW / 2 - 0.02, 1.21, wingZEnd + 0.04);
+	  garDsVert.position.set(garCx + garW / 2 + 0.02, 1.21, wingZEnd + 0.04);
 	  frontWing.add(garDsVert);
+	  for (const sy of [0.52, 1.38, 2.18]) {
+	    const strap = new Mesh(new BoxGeometry(0.11, 0.032, 0.1), gutterMat);
+	    strap.position.set(garCx + garW / 2 + 0.02, sy, wingZEnd + 0.04);
+	    frontWing.add(strap);
+	  }
+	  const garDsShoe = new Mesh(new BoxGeometry(0.24, 0.08, 0.085), gutterMat);
+	  garDsShoe.position.set(garCx + garW / 2 + 0.12, 0.08, wingZEnd + 0.04);
+	  garDsShoe.rotation.z = -0.28;
+	  frontWing.add(garDsShoe);
 
+	  // Tesla charging cable snaking across the pavers and plugging straight into the left-rear taillight port (f_32_290s.jpg!)
 	  const cableCurve = new CatmullRomCurve3([
 	    new Vector3(garCx + 3.35, 0.98, wingZEnd + 0.08),
-	    new Vector3(garCx + 3.1, 0.12, wingZEnd + 0.9),
-	    new Vector3(1.85, 0.05, 15.0),
-	    new Vector3(1.6, 0.75, 15.5),
+	    new Vector3(garCx + 3.05, 0.08, wingZEnd + 0.72),
+	    new Vector3(2.05, 0.035, 14.12),
+	    new Vector3(1.66, 0.14, 14.52),
+	    new Vector3(1.52, 0.85, 14.74),
 	  ]);
-	  exportRoot.add(new Mesh(new TubeGeometry(cableCurve, 20, 0.018, 6, false), darkMetalMat));
+	  exportRoot.add(new Mesh(new TubeGeometry(cableCurve, 24, 0.018, 6, false), darkMetalMat));
 
 	  const frontLight = new PointLight(0xffd49a, 0.15, 16, 1.4);
 	  frontLight.position.set(garCx, 3.7, wingZEnd + 0.8);
@@ -66992,7 +67676,7 @@ void main() {
 	        );
 	        car.add(new Mesh(new TubeGeometry(archCurve, 18, 0.032, 6, false), paintMat));
 	      }
-	      // Silver Tesla "T" nose badge seated cleanly flush on top of the bevelled front hood
+	      // Silver Tesla "T" nose badge seated cleanly flush on top of the bevelled front hood + rear trunk "T" badge + open left-rear charging port flap & CA HOV decal (f_32_290s.jpg!)
 	      const tBadge = new Group();
 	      const tTop = new Mesh(new BoxGeometry(0.125, 0.016, 0.022), chromeMat);
 	      tTop.position.set(0, 0, -0.042);
@@ -67003,6 +67687,28 @@ void main() {
 	      tBadge.position.set(0, 0.742, 2.155);
 	      tBadge.rotation.x = 0.38;
 	      car.add(tBadge);
+	      const rearT = tBadge.clone();
+	      rearT.position.set(0, 0.87, -2.31);
+	      rearT.rotation.set(Math.PI / 2, 0, 0);
+	      car.add(rearT);
+	      // Open black left-rear charging port flap (+X = driver side when front is +Z!) + plugged-in black connector handle (f_32_290s.jpg!)
+	      const portHousing = new Mesh(new BoxGeometry(0.06, 0.11, 0.14), grilleMat);
+	      portHousing.position.set(wid / 2 - 0.02, 0.86, -2.02);
+	      car.add(portHousing);
+	      const portFlap = new Mesh(new BoxGeometry(0.09, 0.02, 0.14), paintMat);
+	      portFlap.position.set(wid / 2 + 0.03, 0.94, -2.02);
+	      portFlap.rotation.z = 0.35;
+	      car.add(portFlap);
+	      const plugHandle = new Mesh(new CylinderGeometry(0.028, 0.034, 0.15, 8), grilleMat);
+	      plugHandle.rotation.z = Math.PI / 2 + 0.25;
+	      plugHandle.position.set(wid / 2 + 0.065, 0.84, -2.02);
+	      car.add(plugHandle);
+	      // Small oval California HOV clean-air decal on left rear quarter bumper (f_32_290s.jpg!)
+	      const hovDecal = new Mesh(new CircleGeometry(0.048, 10), new MeshStandardMaterial({ color: 0xb68b86, roughness: 0.45 }));
+	      hovDecal.rotation.y = Math.PI / 2;
+	      hovDecal.scale.set(1.35, 0.75, 1);
+	      hovDecal.position.set(wid / 2 + 0.012, 0.46, -1.86);
+	      car.add(hovDecal);
 	    }
 
 	    // Dark lower rocker cladding, wheel-arch brow trim & side door handles
@@ -67022,7 +67728,7 @@ void main() {
 	    frontGrille.position.set(0, isSUV ? 0.62 : 0.34, isSUV ? 2.29 : 2.345);
 	    car.add(frontGrille);
 
-	    // Crisp California License Plate (e.g. "7MMA279" on the Nissan Rogue from f_04_038s.jpg!)
+	    // Crisp California License Plate (e.g. "7MMA279" on Rogue from f_04_038s.jpg & "8FRZ710" on Tesla from f_32_290s.jpg!)
 	    let plateMat = trimMat;
 	    if (plateText) {
 	      const pc = document.createElement('canvas');
@@ -67062,7 +67768,7 @@ void main() {
 	      car.add(mirror);
 	    }
 
-	    // 4 Realistic Wheels with dark wheel-well recesses & 5-spoke / aero alloy rims
+	    // 4 Realistic Wheels with dark wheel-well recesses & 5-spoke / Model 3 Aero wheel covers (f_32_290s.jpg!)
 	    for (const wx of [-wid / 2 + 0.04, wid / 2 - 0.04]) {
 	      for (const wz of [-1.36, 1.36]) {
 	        const well = new Mesh(new CylinderGeometry(wheelR + 0.055, wheelR + 0.055, 0.18, 16), grilleMat);
@@ -67077,7 +67783,19 @@ void main() {
 	        rim.rotation.z = Math.PI / 2;
 	        rim.position.set(wx, wheelR, wz);
 	        car.add(rim);
-	        const hub = new Mesh(new CylinderGeometry(wheelR * 0.24, wheelR * 0.24, 0.258, 10), chromeMat);
+	        // 5 sculpted turbine aero blades (Tesla) or alloy spokes (Rogue)
+	        const spokeSide = wx > 0 ? wx + 0.125 : wx - 0.125;
+	        for (let sp = 0; sp < 5; sp++) {
+	          const ang = (sp / 5) * Math.PI * 2;
+	          const spoke = new Mesh(
+	            new BoxGeometry(0.014, wheelR * 0.54, isSUV ? 0.036 : 0.068),
+	            isSUV ? chromeMat : new MeshStandardMaterial({ color: 0x454a52, roughness: 0.42, metalness: 0.55 })
+	          );
+	          spoke.position.set(spokeSide, wheelR + Math.cos(ang) * wheelR * 0.3, wz + Math.sin(ang) * wheelR * 0.3);
+	          spoke.rotation.x = ang;
+	          car.add(spoke);
+	        }
+	        const hub = new Mesh(new CylinderGeometry(wheelR * 0.2, wheelR * 0.2, 0.262, 10), isSUV ? chromeMat : rimDarkMat);
 	        hub.rotation.z = Math.PI / 2;
 	        hub.position.set(wx, wheelR, wz);
 	        car.add(hub);
@@ -67109,7 +67827,7 @@ void main() {
 	    return car;
 	  }
 
-	  const tesla = createSculptedCar({ color: 0x881a24, isSUV: false });
+	  const tesla = createSculptedCar({ color: 0x751a24, isSUV: false, plateText: '8FRZ710' });
 	  tesla.position.set(0.7, 0.01, 16.8);
 	  tesla.rotation.y = 0.08;
 	  exportRoot.add(tesla);
@@ -67330,9 +68048,11 @@ void main() {
 	  addContactShadow(5.82, 0.025, 25.05, 1.3, 1.3);
 	  addCollider(5.22, 6.42, 24.45, 25.65, 2.8);
 
-	  // 2) Cute Green Inflatable T-Rex with Lime Belly, Big Eyes, Santa Hat & Yellow Gift Box (vid3 150s, 615s!)
+	  // 2) Cute Green Inflatable T-Rex with Wide-Open Toothed Mouth, Pink Tongue, Hugged Teddy Bear & Yellow Gift Box (v3_150s_dino.jpg!)
 	  const dragon = new Group();
 	  const drBellyMat = new MeshStandardMaterial({ color: 0x9ac86a, roughness: 0.56 });
+	  const drMouthDark = new MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.72 });
+	  const drTongueMat = new MeshStandardMaterial({ color: 0xd45b58, roughness: 0.62 });
 	  const drBody = addShadow(new Mesh(new SphereGeometry(0.42, 12, 10), dragonGreen));
 	  drBody.scale.set(0.92, 1.18, 1.15);
 	  drBody.position.y = 0.52;
@@ -67341,37 +68061,86 @@ void main() {
 	  drBelly.scale.set(0.88, 1.12, 0.72);
 	  drBelly.position.set(0, 0.52, 0.28);
 	  dragon.add(drBelly);
-	  const drNeck = addShadow(new Mesh(new CylinderGeometry(0.18, 0.25, 0.62, 10), dragonGreen));
-	  drNeck.position.set(0, 1.06, 0.15);
-	  drNeck.rotation.x = 0.18;
+	  const drNeck = addShadow(new Mesh(new CylinderGeometry(0.18, 0.25, 0.58, 10), dragonGreen));
+	  drNeck.position.set(0.05, 1.04, 0.16);
+	  drNeck.rotation.x = 0.16;
+	  drNeck.rotation.z = -0.18;
 	  dragon.add(drNeck);
-	  const drHead = addShadow(new Mesh(new SphereGeometry(0.24, 12, 10), dragonGreen));
-	  drHead.scale.set(0.9, 0.85, 1.35);
-	  drHead.position.set(0, 1.36, 0.34);
-	  dragon.add(drHead);
+	  // Tilted playfully upward wide-open mouth T-Rex head with dark maw, pink tongue & twin rows of white pointed teeth (v3_150s_dino.jpg!)
+	  const drHeadGrp = new Group();
+	  const drUpperSnout = addShadow(new Mesh(new SphereGeometry(0.22, 12, 10), dragonGreen));
+	  drUpperSnout.scale.set(0.88, 0.68, 1.48);
+	  drUpperSnout.position.set(0, 0.15, 0.12);
+	  drUpperSnout.rotation.x = -0.32;
+	  drHeadGrp.add(drUpperSnout);
+	  const drLowerJaw = addShadow(new Mesh(new SphereGeometry(0.18, 10, 8), dragonGreen));
+	  drLowerJaw.scale.set(0.86, 0.48, 1.38);
+	  drLowerJaw.position.set(0, -0.14, 0.11);
+	  drLowerJaw.rotation.x = 0.34;
+	  drHeadGrp.add(drLowerJaw);
+	  const drMaw = new Mesh(new SphereGeometry(0.17, 10, 8), drMouthDark);
+	  drMaw.scale.set(0.82, 0.92, 1.12);
+	  drMaw.position.set(0, 0.01, 0.1);
+	  drHeadGrp.add(drMaw);
+	  const drTongue = new Mesh(new SphereGeometry(0.1, 8, 6), drTongueMat);
+	  drTongue.scale.set(0.95, 0.45, 1.25);
+	  drTongue.position.set(0, -0.09, 0.16);
+	  drHeadGrp.add(drTongue);
+	  for (let t = -3; t <= 3; t++) {
+	    const tx = t * 0.042;
+	    const tz = 0.34 - Math.abs(t) * 0.032;
+	    const uTooth = new Mesh(new ConeGeometry(0.018, 0.055, 4), santaWhite);
+	    uTooth.rotation.x = Math.PI;
+	    uTooth.position.set(tx, 0.07, tz);
+	    drHeadGrp.add(uTooth);
+	    const lTooth = new Mesh(new ConeGeometry(0.016, 0.048, 4), santaWhite);
+	    lTooth.position.set(tx, -0.07, tz - 0.01);
+	    drHeadGrp.add(lTooth);
+	  }
 	  for (const side of [-1, 1]) {
-	    const drEyeW = new Mesh(new SphereGeometry(0.055, 8, 6), santaWhite);
-	    drEyeW.position.set(side * 0.15, 1.44, 0.44);
-	    dragon.add(drEyeW);
-	    const drPupil = new Mesh(new SphereGeometry(0.028, 6, 6), bootMat);
-	    drPupil.position.set(side * 0.17, 1.44, 0.48);
-	    dragon.add(drPupil);
-	    const drArm = new Mesh(new CylinderGeometry(0.055, 0.065, 0.28, 8), dragonGreen);
-	    drArm.position.set(side * 0.26, 0.86, 0.34);
-	    drArm.rotation.x = 0.85;
+	    const drEyeW = new Mesh(new SphereGeometry(0.052, 8, 6), santaWhite);
+	    drEyeW.position.set(side * 0.14, 0.25, 0.16);
+	    drHeadGrp.add(drEyeW);
+	    const drPupil = new Mesh(new SphereGeometry(0.026, 6, 6), bootMat);
+	    drPupil.position.set(side * 0.155, 0.25, 0.205);
+	    drHeadGrp.add(drPupil);
+	  }
+	  drHeadGrp.position.set(0.14, 1.38, 0.24);
+	  drHeadGrp.rotation.x = -0.22;
+	  drHeadGrp.rotation.z = -0.34;
+	  dragon.add(drHeadGrp);
+	  // Green T-Rex arms hugging a cute tan teddy bear with yellow snout (v3_150s_dino.jpg!)
+	  for (const side of [-1, 1]) {
+	    const drArm = new Mesh(new CylinderGeometry(0.055, 0.068, 0.34, 8), dragonGreen);
+	    drArm.position.set(side * 0.24, 0.78, 0.34);
+	    drArm.rotation.x = 0.92;
+	    drArm.rotation.z = side * 0.42;
 	    dragon.add(drArm);
 	  }
-	  const drHatTrim = new Mesh(new TorusGeometry(0.17, 0.045, 6, 12), santaWhite);
-	  drHatTrim.rotation.x = Math.PI / 2 - 0.25;
-	  drHatTrim.position.set(0, 1.51, 0.28);
-	  dragon.add(drHatTrim);
-	  const drHat = new Mesh(new ConeGeometry(0.18, 0.34, 10), santaRed);
-	  drHat.position.set(0, 1.68, 0.2);
-	  drHat.rotation.x = -0.35;
-	  dragon.add(drHat);
-	  const drPom = new Mesh(new SphereGeometry(0.05, 8, 6), santaWhite);
-	  drPom.position.set(0, 1.82, 0.12);
-	  dragon.add(drPom);
+	  const drBear = new Group();
+	  const dbBody = new Mesh(new SphereGeometry(0.115, 10, 8), teddyMat);
+	  dbBody.scale.set(0.95, 1.15, 0.85);
+	  drBear.add(dbBody);
+	  const dbHead = new Mesh(new SphereGeometry(0.1, 10, 8), teddyMat);
+	  dbHead.position.y = 0.165;
+	  drBear.add(dbHead);
+	  const dbSnout = new Mesh(new SphereGeometry(0.048, 8, 6), new MeshStandardMaterial({ color: 0xe6d258, roughness: 0.72 }));
+	  dbSnout.position.set(0, 0.15, 0.09);
+	  drBear.add(dbSnout);
+	  const dbNose = new Mesh(new SphereGeometry(0.018, 6, 6), bootMat);
+	  dbNose.position.set(0, 0.16, 0.13);
+	  drBear.add(dbNose);
+	  for (const side of [-1, 1]) {
+	    const dbEar = new Mesh(new SphereGeometry(0.036, 8, 6), teddyMat);
+	    dbEar.position.set(side * 0.075, 0.245, 0);
+	    drBear.add(dbEar);
+	    const dbPaw = new Mesh(new SphereGeometry(0.04, 6, 6), teddyMat);
+	    dbPaw.position.set(side * 0.11, -0.05, 0.06);
+	    drBear.add(dbPaw);
+	  }
+	  drBear.position.set(0, 0.74, 0.46);
+	  drBear.rotation.z = 0.18;
+	  dragon.add(drBear);
 	  const drTail = new Mesh(new ConeGeometry(0.24, 0.95, 10), dragonGreen);
 	  drTail.rotation.x = -Math.PI / 2 - 0.22;
 	  drTail.position.set(0, 0.26, -0.58);
@@ -67388,10 +68157,88 @@ void main() {
 	  exportRoot.add(dragon);
 	  addContactShadow(6.28, 0.025, 23.65, 1.1, 1.2);
 
-	  // White helical spiral light tree standing right beside the green T-Rex (vid3 150s, 615s!)
-	  const drSpiralTree = createHelicalSpiralTree(1.25, 0.28, 6.5);
-	  drSpiralTree.position.set(6.25, 0.02, 22.72);
+	  // Subtle white nylon guy-wire tether cords staking Santa & T-Rex back to the driveway border (v3_150s_dino.jpg!)
+	  const tetherMat = new MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.7 });
+	  for (const [p1, p2] of [
+	    [[5.82, 1.45, 25.05], [7.25, 0.12, 24.3]],
+	    [[5.82, 1.45, 25.05], [6.85, 0.12, 26.25]],
+	    [[6.28, 1.05, 23.65], [7.38, 0.18, 22.95]],
+	  ]) {
+	    const tCurve = new LineCurve3(new Vector3(...p1), new Vector3(...p2));
+	    exportRoot.add(new Mesh(new TubeGeometry(tCurve, 4, 0.005, 4, false), tetherMat));
+	  }
+
+	  // White helical spiral light tree standing right beside the green T-Rex with multicolor fairy bulbs (v3_150s_dino.jpg!)
+	  const drSpiralTree = createHelicalSpiralTree(1.32, 0.29, 7.0, true);
+	  drSpiralTree.position.set(6.25, 0.02, 22.68);
 	  exportRoot.add(drSpiralTree);
+
+	  // Large Tan Cardboard Shipping Box, Red Metal Hand-Truck Dolly, Orange Ratchet Strap & Red Mallet along right driveway pavers (v3_150s_dino.jpg, v3_580s_trex.jpg!)
+	  const shipGroup = new Group();
+	  const cardboardMat = new MeshStandardMaterial({ color: 0xb6a485, roughness: 0.9 });
+	  const shipBox = addShadow(new Mesh(new BoxGeometry(0.66, 0.86, 1.88), cardboardMat));
+	  shipBox.position.set(0, 0.45, 0);
+	  shipGroup.add(shipBox);
+	  for (const lz of [-0.72, 0.72]) {
+	    const label = new Mesh(new PlaneGeometry(0.24, 0.18), santaWhite);
+	    label.rotation.y = -Math.PI / 2;
+	    label.position.set(-0.332, 0.72, lz);
+	    shipGroup.add(label);
+	  }
+	  // Parked red hand-truck dolly with pneumatic black wheels leaning against the +Z end of the shipping box
+	  const dollyRedMat = new MeshStandardMaterial({ color: 0x9b3438, roughness: 0.48, metalness: 0.35 });
+	  const dolly = new Group();
+	  for (const dx of [-0.18, 0.18]) {
+	    const rail = addShadow(new Mesh(new CylinderGeometry(0.016, 0.016, 1.18, 6), dollyRedMat));
+	    rail.position.set(dx, 0.62, 0);
+	    dolly.add(rail);
+	  }
+	  const handleArch = new Mesh(new TorusGeometry(0.18, 0.016, 6, 12, Math.PI), dollyRedMat);
+	  handleArch.position.set(0, 1.21, 0);
+	  dolly.add(handleArch);
+	  for (let cr = 0; cr < 3; cr++) {
+	    const rung = new Mesh(new BoxGeometry(0.36, 0.03, 0.025), dollyRedMat);
+	    rung.position.set(0, 0.32 + cr * 0.28, 0);
+	    dolly.add(rung);
+	  }
+	  const toePlate = addShadow(new Mesh(new BoxGeometry(0.38, 0.02, 0.22), dollyRedMat));
+	  toePlate.position.set(0, 0.03, 0.1);
+	  dolly.add(toePlate);
+	  for (const dx of [-0.23, 0.23]) {
+	    const dw = addShadow(new Mesh(new CylinderGeometry(0.11, 0.11, 0.06, 12), bootMat));
+	    dw.rotation.z = Math.PI / 2;
+	    dw.position.set(dx, 0.11, -0.06);
+	    dolly.add(dw);
+	    const dhub = new Mesh(new CylinderGeometry(0.055, 0.055, 0.068, 8), silverMetalMat);
+	    dhub.rotation.z = Math.PI / 2;
+	    dhub.position.set(dx, 0.11, -0.06);
+	    dolly.add(dhub);
+	  }
+	  dolly.position.set(-0.08, 0, 1.02);
+	  dolly.rotation.y = 0.25;
+	  dolly.rotation.x = -0.08;
+	  shipGroup.add(dolly);
+	  // Orange tie-down strap & red rubber mallet resting on the pavers beside the dolly (v3_150s_dino.jpg!)
+	  const strapCurve = new CatmullRomCurve3([
+	    new Vector3(-0.22, 0.02, 1.06),
+	    new Vector3(-0.32, 0.018, 1.48),
+	    new Vector3(-0.18, 0.018, 1.95),
+	    new Vector3(-0.42, 0.018, 2.38),
+	  ]);
+	  shipGroup.add(new Mesh(new TubeGeometry(strapCurve, 14, 0.016, 4, false), new MeshStandardMaterial({ color: 0xdf7b2c, roughness: 0.72 })));
+	  const malletHandle = new Mesh(new CylinderGeometry(0.014, 0.016, 0.34, 6), woodPostMat);
+	  malletHandle.rotation.z = Math.PI / 2;
+	  malletHandle.position.set(-0.34, 0.035, 1.78);
+	  shipGroup.add(malletHandle);
+	  const malletHead = new Mesh(new CylinderGeometry(0.042, 0.042, 0.11, 8), dollyRedMat);
+	  malletHead.rotation.x = Math.PI / 2;
+	  malletHead.position.set(-0.19, 0.045, 1.78);
+	  shipGroup.add(malletHead);
+	  shipGroup.position.set(5.92, 0.01, 19.35);
+	  shipGroup.rotation.y = 0.06;
+	  exportRoot.add(shipGroup);
+	  addContactShadow(5.92, 0.025, 19.35, 1.2, 2.4);
+	  addCollider(5.45, 6.45, 18.2, 20.6, 1.2);
 
 	  // 3) Cheerful 3-Piece Inflatable Snowmen Family (red-vest top-hat snowman w/ green mittens, green-sweater snowkid & red tumbling elf-snowman — hr_145s.jpg, 140s!)
 	  const carrotMat = new MeshStandardMaterial({ color: 0xe27228, roughness: 0.55 });
@@ -67489,6 +68336,14 @@ void main() {
 	    const wall = createWorldTiledBox(0.28, sec.h, len, retainingMat, 2.2, 2.0);
 	    wall.position.set(sec.x, sec.h / 2, zc);
 	    exportRoot.add(wall);
+	    if (sec.z1 >= 13.5) {
+	      const curb = addShadow(new Mesh(
+	        new BoxGeometry(0.18, 0.14, len + 0.04),
+	        new MeshStandardMaterial({ color: 0x8a877f, roughness: 0.94 })
+	      ), false, true);
+	      curb.position.set(sec.x + 0.2, 0.07, zc);
+	      exportRoot.add(curb);
+	    }
 	    const pCount = Math.max(2, Math.round(len / 2.2));
 	    for (let i = 0; i <= pCount; i++) {
 	      const pz = sec.z1 + (len * i) / pCount;
@@ -67544,8 +68399,23 @@ void main() {
 	      opacity: 0.88,
 	    })
 	  ));
+	  // Stainless corner turnbuckles & tension guy cords anchoring all 3 shade-sail vertices + black gate T-latch (f_33_299s.jpg, f_35_317s.jpg!)
+	  for (const [sp, ap] of [
+	    [pA, new Vector3(-8.75, 2.48, 13.55)],
+	    [pB, new Vector3(-4.82, 2.72, 13.32)],
+	    [pC, new Vector3(-8.68, 2.46, 10.52)],
+	  ]) {
+	    const cord = new Mesh(new TubeGeometry(new LineCurve3(sp, ap), 4, 0.008, 5, false), silverMetalMat);
+	    exportRoot.add(cord);
+	    const ring = new Mesh(new TorusGeometry(0.032, 0.008, 5, 10), silverMetalMat);
+	    ring.position.copy(sp);
+	    exportRoot.add(ring);
+	  }
+	  const alleyGateLatch = new Mesh(new BoxGeometry(0.18, 0.045, 0.07), darkMetalMat);
+	  alleyGateLatch.position.set(-7.74, 1.38, 13.43);
+	  exportRoot.add(alleyGateLatch);
 
-	  // Stacked black & clear storage bins + white 5-gal bucket + harvest pumpkin + fence plaque tucked just inside the shed-alley gate (sheet_2.jpg 317s!)
+	  // Stacked black & clear storage bins, leaning clear lid, chair rack, white 5-gal bucket & pumpkin tucked inside shed-alley gate (f_35_317s.jpg!)
 	  const blackTote = addShadow(new Mesh(
 	    new BoxGeometry(0.62, 0.36, 0.44),
 	    new MeshStandardMaterial({ color: 0x26292e, roughness: 0.65 })
@@ -67560,6 +68430,16 @@ void main() {
 	  const clearTote2 = addShadow(new Mesh(new BoxGeometry(0.36, 0.24, 0.3), clearToteMat));
 	  clearTote2.position.set(-7.22, 0.14, 12.55);
 	  exportRoot.add(clearTote2);
+	  const leanLid = new Mesh(new BoxGeometry(0.64, 0.42, 0.03), clearToteMat);
+	  leanLid.position.set(-7.65, 0.34, 13.18);
+	  leanLid.rotation.x = -0.18;
+	  exportRoot.add(leanLid);
+	  // Wall-mounted black folding chair rack just inside the retaining wall beside "GRAB YOUR GEAR" (f_35_317s.jpg!)
+	  for (let fc = 0; fc < 3; fc++) {
+	    const foldChair = addShadow(new Mesh(new BoxGeometry(0.06, 0.78, 0.46), darkMetalMat));
+	    foldChair.position.set(-8.52 + fc * 0.065, 0.85, 12.35);
+	    exportRoot.add(foldChair);
+	  }
 	  const whiteBucket = addShadow(new Mesh(new CylinderGeometry(0.15, 0.13, 0.34, 12), trimMat));
 	  whiteBucket.position.set(-7.95, 0.17, 12.15);
 	  exportRoot.add(whiteBucket);
@@ -67766,6 +68646,47 @@ void main() {
 	      bench.add(leg);
 	    }
 	  }
+	  // Two light-blue kids' plastic chairs (one upright, one tipped!), purple ball & yellow/black cords under the workbench (f_45_407s.jpg!)
+	  const toddlerBlueMat = new MeshStandardMaterial({ color: 0x7ea2c6, roughness: 0.52 });
+	  function createToddlerChair() {
+	    const tc = new Group();
+	    const seat = addShadow(new Mesh(new BoxGeometry(0.32, 0.04, 0.3), toddlerBlueMat));
+	    seat.position.y = 0.26;
+	    tc.add(seat);
+	    const back = addShadow(new Mesh(new BoxGeometry(0.32, 0.28, 0.04), toddlerBlueMat));
+	    back.position.set(0, 0.42, -0.14);
+	    back.rotation.x = -0.12;
+	    tc.add(back);
+	    for (const lx of [-0.13, 0.13]) {
+	      for (const lz of [-0.12, 0.12]) {
+	        const cl = new Mesh(new CylinderGeometry(0.016, 0.014, 0.26, 6), toddlerBlueMat);
+	        cl.position.set(lx, 0.13, lz);
+	        tc.add(cl);
+	      }
+	    }
+	    return tc;
+	  }
+	  const tChair1 = createToddlerChair();
+	  tChair1.position.set(-0.28, 0, -0.58);
+	  tChair1.rotation.y = 0.55;
+	  bench.add(tChair1);
+	  const tChair2 = createToddlerChair();
+	  tChair2.position.set(-0.08, 0.16, -0.34);
+	  tChair2.rotation.set(0.72, -0.4, 0.85);
+	  bench.add(tChair2);
+	  const purpBall = addShadow(new Mesh(new SphereGeometry(0.095, 10, 8), new MeshStandardMaterial({ color: 0x5c428c, roughness: 0.48 })));
+	  purpBall.position.set(0.18, 0.095, -0.18);
+	  bench.add(purpBall);
+	  const benchCordY = new Mesh(new TorusGeometry(0.16, 0.01, 5, 14), new MeshStandardMaterial({ color: 0xd8c436, roughness: 0.65 }));
+	  benchCordY.rotation.x = Math.PI / 2;
+	  benchCordY.position.set(0.38, 0.02, 0.08);
+	  bench.add(benchCordY);
+	  const benchCordB = new Mesh(new TubeGeometry(new CatmullRomCurve3([
+	    new Vector3(0.28, 0.68, 0.28),
+	    new Vector3(0.46, 0.04, 0.18),
+	    new Vector3(0.78, 0.03, -0.38),
+	  ]), 12, 0.011, 5, false), darkMetalMat);
+	  bench.add(benchCordB);
 	  bench.position.set(6.98, 0.02, -4.48);
 	  exportRoot.add(bench);
 	  addCollider(6.22, 7.74, -4.92, -4.02, 1.0);
@@ -67784,6 +68705,10 @@ void main() {
 	  const tableTop = addShadow(new Mesh(new BoxGeometry(1.12, 0.045, 1.82), tableTopMat));
 	  tableTop.position.y = 0.74;
 	  dining.add(tableTop);
+	  const umbRing = new Mesh(new TorusGeometry(0.038, 0.009, 6, 12), frameBronzeMat);
+	  umbRing.rotation.x = Math.PI / 2;
+	  umbRing.position.y = 0.766;
+	  dining.add(umbRing);
 	  const tableRim = new Mesh(new BoxGeometry(1.16, 0.055, 1.86), frameBronzeMat);
 	  tableRim.position.y = 0.715;
 	  dining.add(tableRim);
@@ -67835,7 +68760,7 @@ void main() {
 	  const sectionalGroup = new Group();
 	  const wickerBaseMat = new MeshStandardMaterial({ map: createWickerTexture('#453528', 6, 1), roughness: 0.88 });
 	  const tarpMat = new MeshStandardMaterial({ color: 0x26292f, roughness: 0.44, metalness: 0.08 });
-	  const puddleMat = new MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.14, metalness: 0.32 });
+	  const puddleMat = new MeshPhysicalMaterial({ color: 0x161c24, roughness: 0.06, metalness: 0.35, reflectivity: 0.92, clearcoat: 0.9 });
 	  // Long back section (-4.4 .. -1.0, z = -9.32 .. -8.38)
 	  const wBase1 = addShadow(new Mesh(new BoxGeometry(3.26, 0.16, 0.92), wickerBaseMat));
 	  wBase1.position.set(-2.6, 0.22, -8.85);
@@ -67874,7 +68799,7 @@ void main() {
 	  const fpTarp = addShadow(new Mesh(new BoxGeometry(1.12, 0.34, 1.12), tarpMat));
 	  fpTarp.position.set(-2.35, 0.44, -7.58);
 	  sectionalGroup.add(fpTarp);
-	  const fpPuddle = new Mesh(new PlaneGeometry(0.68, 0.68), puddleMat);
+	  const fpPuddle = new Mesh(new CircleGeometry(0.42, 16), puddleMat);
 	  fpPuddle.rotation.x = -Math.PI / 2;
 	  fpPuddle.position.set(-2.35, 0.614, -7.58);
 	  sectionalGroup.add(fpPuddle);
@@ -68038,19 +68963,40 @@ void main() {
 	  addCollider(9.1, 9.48, -17.6, -3.95, 2.2);
 	  minimapFeatures.push({ type: 'fence', x1: 9.28, z1: -17.6, x2: 9.28, z2: -3.95 });
 
-	  // TALL Exterior Horizontal-Plank Timber Retaining Wall Skirt & Heavy Buttress Posts descending down into the North ravine (hr_345s, hr_395s, hr_425s, 430s-440s!)
+	  // TALL Exterior Horizontal-Plank Timber Retaining Wall Skirt & Heavy Buttress Posts with top cap rail descending down into the North ravine (hr_345s, hr_395s, hr_425s, 430s-440s!)
 	  const northRetSkirt = createWorldTiledBox(0.24, 2.55, 18.2, retainingMat, 2.2, 1.8);
 	  northRetSkirt.position.set(9.34, -1.22, -8.6);
 	  exportRoot.add(northRetSkirt);
+	  const northRetCap = addShadow(new Mesh(new BoxGeometry(0.32, 0.08, 18.3), woodPostMat));
+	  northRetCap.position.set(9.38, 0.07, -8.6);
+	  exportRoot.add(northRetCap);
 	  for (let pz = -17.6; pz <= 0.4; pz += 1.8) {
 	    const buttress = addShadow(new Mesh(new BoxGeometry(0.18, 4.18, 0.18), woodPostMat));
 	    buttress.position.set(9.48, -0.42, pz);
 	    exportRoot.add(buttress);
+	    const bCap = new Mesh(new BoxGeometry(0.22, 0.05, 0.22), darkMetalMat);
+	    bCap.position.set(9.48, 1.69, pz);
+	    exportRoot.add(bCap);
 	  }
 	  // Returned rear-corner timber retaining wall wing holding up the back-right play lawn corner above the ravine trail (430s, 435s, 440s!)
 	  const rearRetWing = createWorldTiledBox(3.4, 2.35, 0.24, retainingMat, 2.2, 1.8);
 	  rearRetWing.position.set(7.65, -1.12, -17.65);
 	  exportRoot.add(rearRetWing);
+	  // Weathered diagonal wooden plank pile stacked on the uphill left wooded slope behind the retaining wall (vid3 510s!)
+	  const plankPile = new Group();
+	  for (let pl = 0; pl < 7; pl++) {
+	    const board = addShadow(new Mesh(
+	      new BoxGeometry(0.18, 0.045, 2.4 + (pl % 3) * 0.35),
+	      pl % 2 === 0 ? woodPostMat : fenceMat
+	    ));
+	    board.position.set((pl % 3 - 1) * 0.22, 0.04 + Math.floor(pl / 3) * 0.06, (pl % 2) * 0.14);
+	    board.rotation.y = 0.28 + (pl % 3) * 0.08;
+	    plankPile.add(board);
+	  }
+	  const ppX = -10.8, ppZ = -2.4;
+	  plankPile.position.set(ppX, computeSceneGroundY(ppX, ppZ) + 0.08, ppZ);
+	  plankPile.rotation.z = -0.26;
+	  exportRoot.add(plankPile);
 
 	  // Massive Mossy Charred Redwood Stump with Iconic Weathered Red "KEEP OUT" Sign & Fallen Nurse Log outside back-right corner (hr_425s.jpg, 420s-430s!)
 	  const stumpX = 11.4;
@@ -68088,12 +69034,12 @@ void main() {
 	  nurseLog.position.set(11.1, stumpY + 0.32, -18.5);
 	  exportRoot.add(nurseLog);
 
-	  // Wooden backyard gate opening directly from the stepping-stone path (z=-3.92) INTO the green fenced backyard (fe_00_220s.jpg, fe_01_222s.jpg, f_008.jpg!)
+	  // Wooden backyard gate opening directly from the stepping-stone path (z=-3.92) INTO the green fenced backyard (fe_00_220s.jpg, f_45_407s.jpg!)
 	  // Left latch post & short fence wing attached to the deeper stepped-out rear bay corner (x=7.88..8.12)
 	  exportRoot.add(createFenceRun({ x1: 7.88, z1: -3.92, x2: 8.12, z2: -3.92, height: 1.48, fenceMat, postMat: woodPostMat }));
 	  // Right gate leaf swung open inward into the backyard from the outer corner (x=9.28, z=-3.95) -> wide walkable entry (x=8.12..9.05)!
 	  exportRoot.add(createFenceRun({ x1: 9.28, z1: -3.95, x2: 8.95, z2: -4.85, height: 1.48, fenceMat, postMat: woodPostMat }));
-	  // Diagonal timber Z-brace bar on the inside face of the wooden backyard gate leaf (f_24_218s.jpg, f_45_407s.jpg!)
+	  // Diagonal timber Z-brace bar + twin black steel strap hinges & thumb latch on the wooden backyard gate (f_24_218s.jpg, f_45_407s.jpg!)
 	  const gateP0 = new Vector3(9.23, 0.24, -4.02);
 	  const gateP1 = new Vector3(8.95, 1.24, -4.78);
 	  const gateBraceDir = gateP1.clone().sub(gateP0);
@@ -68101,6 +69047,15 @@ void main() {
 	  gateBrace.position.copy(gateP0).add(gateP1).multiplyScalar(0.5);
 	  gateBrace.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), gateBraceDir.normalize());
 	  exportRoot.add(gateBrace);
+	  for (const hy of [0.34, 1.18]) {
+	    const gHinge = new Mesh(new BoxGeometry(0.06, 0.075, 0.22), darkMetalMat);
+	    gHinge.position.set(9.21, hy, -4.08);
+	    gHinge.rotation.y = 0.36;
+	    exportRoot.add(gHinge);
+	  }
+	  const gLatch = new Mesh(new BoxGeometry(0.06, 0.11, 0.14), darkMetalMat);
+	  gLatch.position.set(8.96, 1.24, -4.82);
+	  exportRoot.add(gLatch);
 
 	  // Sculpted Ceramic Lantern Owl perched right on the wooden gate rail beside the back-right corner (sheet_3.jpg 416s!)
 	  const owlGroup = new Group();
@@ -68329,6 +69284,18 @@ void main() {
 	  topNetRing.rotation.x = Math.PI / 2;
 	  topNetRing.position.y = 2.68;
 	  tramp.add(topNetRing);
+	  // Radial seam lines around the blue spring pad + bright yellow vertical zipper-entry strip above the 2-step ladder (v3_455s_tramp.jpg!)
+	  for (let sm = 0; sm < 6; sm++) {
+	    const a = (sm / 6) * Math.PI * 2;
+	    const seam = new Mesh(new BoxGeometry(0.24, 0.02, 0.018), darkMetalMat);
+	    seam.position.set(Math.cos(a) * (trampR - 0.06), 0.995, Math.sin(a) * (trampR - 0.06));
+	    seam.rotation.y = -a;
+	    tramp.add(seam);
+	  }
+	  const trampZipMat = new MeshStandardMaterial({ color: 0xe2c836, roughness: 0.55 });
+	  const trampZip = new Mesh(new BoxGeometry(0.036, 1.56, 0.02), trampZipMat);
+	  trampZip.position.set(0.18, 1.72, trampR - 0.06);
+	  tramp.add(trampZip);
 	  const netMesh = new Mesh(
 	    new CylinderGeometry(trampR - 0.16, trampR, 1.8, 24, 1, true),
 	    new MeshStandardMaterial({ color: 0x15181c, transparent: true, opacity: 0.34, side: DoubleSide })
@@ -68355,7 +69322,7 @@ void main() {
 	  addContactShadow(-4.6, 0.025, -14.2, 4.1, 4.1);
 	  addCollider(-6.5, -2.7, -16.1, -12.3, 3.0);
 
-	  // Pair of Mossy Flat-Cut Twin Redwood Stumps & Round Cast-Iron Pit Cover on the wooded trail outside rear-left fence (vid3 480s, 485s, vid1 15s!)
+	  // Pair of Mossy Flat-Cut Twin Redwood Stumps, Mossy Forest Boulder & Round Cast-Iron Pit Cover outside rear-left fence (v3_455s_tramp.jpg, 480s!)
 	  const twinStumpMat = new MeshStandardMaterial({ color: 0x586041, roughness: 0.96 });
 	  for (const [sx, sz, sr, sh] of [[-10.8, -14.8, 0.56, 1.08], [-11.6, -15.9, 0.48, 0.86]]) {
 	    const sy = computeSceneGroundY(sx, sz);
@@ -68363,6 +69330,15 @@ void main() {
 	    st.position.set(sx, sy + sh * 0.42, sz);
 	    exportRoot.add(st);
 	  }
+	  const boulderX = -9.4, boulderZ = -18.8;
+	  const boulderY = computeSceneGroundY(boulderX, boulderZ);
+	  const mossyBoulder = addShadow(new Mesh(
+	    new DodecahedronGeometry(0.46, 1),
+	    new MeshStandardMaterial({ color: 0x626b54, roughness: 0.95 })
+	  ));
+	  mossyBoulder.scale.set(1.25, 0.72, 1.05);
+	  mossyBoulder.position.set(boulderX, boulderY + 0.22, boulderZ);
+	  exportRoot.add(mossyBoulder);
 	  const pitLidX = -9.6, pitLidZ = -13.1;
 	  const pitLidY = computeSceneGroundY(pitLidX, pitLidZ);
 	  const pitLid = addShadow(new Mesh(
@@ -68372,6 +69348,7 @@ void main() {
 	  pitLid.position.set(pitLidX, pitLidY + 0.04, pitLidZ);
 	  exportRoot.add(pitLid);
 
+	  // Blue A-Frame Soccer/Baseball Rebounder with Taut Black Diamond-Mesh Net & Soccer Balls (v3_455s_tramp.jpg, f_18!)
 	  const blueFrameMat = new MeshStandardMaterial({ color: 0x3a56b8, roughness: 0.45, metalness: 0.45 });
 	  const aFrame = new Group();
 	  for (const az of [-0.65, 0.65]) {
@@ -68386,6 +69363,38 @@ void main() {
 	  topBar.rotation.x = Math.PI / 2;
 	  topBar.position.y = 1.74;
 	  aFrame.add(topBar);
+	  const botBar = new Mesh(new CylinderGeometry(0.024, 0.024, 1.4, 8), blueFrameMat);
+	  botBar.rotation.x = Math.PI / 2;
+	  botBar.position.set(0.68, 0.14, 0);
+	  aFrame.add(botBar);
+	  const rebNetC = document.createElement('canvas');
+	  rebNetC.width = 128; rebNetC.height = 128;
+	  const rnc = rebNetC.getContext('2d');
+	  rnc.strokeStyle = 'rgba(20, 24, 30, 0.88)';
+	  rnc.lineWidth = 3;
+	  for (let k = -128; k <= 256; k += 18) {
+	    rnc.beginPath(); rnc.moveTo(k, 0); rnc.lineTo(k + 128, 128); rnc.stroke();
+	    rnc.beginPath(); rnc.moveTo(k, 128); rnc.lineTo(k + 128, 0); rnc.stroke();
+	  }
+	  const rebNetTex = new CanvasTexture(rebNetC);
+	  rebNetTex.wrapS = RepeatWrapping;
+	  rebNetTex.wrapT = RepeatWrapping;
+	  rebNetTex.repeat.set(3, 3);
+	  const rebNet = new Mesh(
+	    new PlaneGeometry(1.24, 1.66),
+	    new MeshStandardMaterial({ map: rebNetTex, transparent: true, side: DoubleSide })
+	  );
+	  rebNet.rotation.y = Math.PI / 2;
+	  rebNet.rotation.x = -0.38;
+	  rebNet.position.set(0.36, 0.92, 0);
+	  aFrame.add(rebNet);
+	  // White soccer ball & yellow kickball resting by the rebounder base (v3_455s_tramp.jpg!)
+	  const sBallW = addShadow(new Mesh(new SphereGeometry(0.115, 10, 8), trimMat));
+	  sBallW.position.set(0.95, 0.115, 0.42);
+	  aFrame.add(sBallW);
+	  const sBallY = addShadow(new Mesh(new SphereGeometry(0.095, 10, 8), new MeshStandardMaterial({ color: 0xe6c83e, roughness: 0.55 })));
+	  sBallY.position.set(0.74, 0.095, -0.32);
+	  aFrame.add(sBallY);
 	  aFrame.position.set(-6.6, 0, -11.4);
 	  exportRoot.add(aFrame);
 
@@ -68423,7 +69432,7 @@ void main() {
 	  exportRoot.add(domeGroup);
 	  addCollider(3.0, 6.1, -13.5, -10.5, 1.8);
 
-	  // Two-Tone Brick-Red & Stone-Grey Cottage Kids Playhouse + Yellow-and-White Striped Kids Umbrella (f_18_164s.jpg, sheet_3.jpg 380s!)
+	  // Two-Tone Brick-Red & Stone-Grey Cottage Kids Playhouse with Flower Box, Mullions, Chimney & Yellow-and-White Striped Umbrella (f_18_164s.jpg!)
 	  const playhouse = new Group();
 	  const phStoneMat = new MeshStandardMaterial({ color: 0xc2c3be, roughness: 0.82 });
 	  const phBrickMat = new MeshStandardMaterial({ color: 0x8e3b42, roughness: 0.78 });
@@ -68444,7 +69453,10 @@ void main() {
 	  });
 	  phGableRoof.position.set(0.45, 1.36, 0.04);
 	  playhouse.add(phGableRoof);
-	  // Half Dutch door + framed windows
+	  const phChimney = addShadow(new Mesh(new BoxGeometry(0.22, 0.42, 0.22), phBrickMat));
+	  phChimney.position.set(-0.52, 1.56, -0.18);
+	  playhouse.add(phChimney);
+	  // Half Dutch door with brass knob + mullioned window & green window flower box
 	  const phDoor = new Mesh(new BoxGeometry(0.44, 0.86, 0.06), new MeshStandardMaterial({ color: 0x5c3c36, roughness: 0.8 }));
 	  phDoor.position.set(0.45, 0.44, 0.72);
 	  playhouse.add(phDoor);
@@ -68454,6 +69466,20 @@ void main() {
 	  const phWinGlass = new Mesh(new BoxGeometry(0.4, 0.34, 0.08), darkMetalMat);
 	  phWinGlass.position.set(-0.28, 0.76, 0.66);
 	  playhouse.add(phWinGlass);
+	  const phMullV = new Mesh(new BoxGeometry(0.03, 0.36, 0.095), trimMat);
+	  phMullV.position.set(-0.28, 0.76, 0.665);
+	  playhouse.add(phMullV);
+	  const phMullH = new Mesh(new BoxGeometry(0.42, 0.03, 0.095), trimMat);
+	  phMullH.position.set(-0.28, 0.76, 0.665);
+	  playhouse.add(phMullH);
+	  const phFlowerBox = addShadow(new Mesh(new BoxGeometry(0.54, 0.14, 0.16), new MeshStandardMaterial({ color: 0x3b6c46, roughness: 0.76 })));
+	  phFlowerBox.position.set(-0.28, 0.49, 0.72);
+	  playhouse.add(phFlowerBox);
+	  for (const [fx, fCol] of [[-0.42, 0xe86a7c], [-0.28, 0xf2d24b], [-0.14, 0x9b6ed8]]) {
+	    const fl = new Mesh(new SphereGeometry(0.045, 6, 6), new MeshStandardMaterial({ color: fCol, roughness: 0.68 }));
+	    fl.position.set(fx, 0.59, 0.72);
+	    playhouse.add(fl);
+	  }
 	  // Cute Yellow-and-White Striped Kids Patio Umbrella beside the playhouse (f_18_164s.jpg!)
 	  const umbPole = new Mesh(new CylinderGeometry(0.02, 0.02, 1.65, 8), trimMat);
 	  umbPole.position.set(1.28, 0.82, -0.15);
@@ -68587,29 +69613,57 @@ void main() {
 	  // =========================================================================
 	  // 10. USGS 3DEP LIDAR-SURVEYED COAST REDWOOD FOREST (125 REAL TREES, 3 DRAW CALLS)
 	  // =========================================================================
-	  // Shed-alley real-world props from road_sheet_3.jpg (294s-312s): domed black trash bin outside gate, grey wheelbarrow inside gate, black lamp post by house wall!
+	  // Shed-alley real-world props from f_33_299s.jpg & road_sheet_3.jpg: spherical domed black composter atop grey bin + 2 orange buckets, sloped grey wheelbarrow, Victorian carriage lantern!
 	  const domedBin = new Group();
-	  const dbBase = addShadow(new Mesh(new CylinderGeometry(0.24, 0.21, 0.68, 12), darkMetalMat));
-	  dbBase.position.y = 0.34;
+	  const dbBase = addShadow(new Mesh(new CylinderGeometry(0.24, 0.2, 0.66, 14), new MeshStandardMaterial({ color: 0x3b3e42, roughness: 0.72 })));
+	  dbBase.position.y = 0.33;
 	  domedBin.add(dbBase);
-	  const dbTop = addShadow(new Mesh(new SphereGeometry(0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkMetalMat));
-	  dbTop.position.y = 0.68;
+	  const dbRim = new Mesh(new TorusGeometry(0.24, 0.025, 6, 14), darkMetalMat);
+	  dbRim.rotation.x = Math.PI / 2;
+	  dbRim.position.y = 0.66;
+	  domedBin.add(dbRim);
+	  const dbTop = addShadow(new Mesh(new SphereGeometry(0.27, 14, 10), new MeshStandardMaterial({ color: 0x26292e, roughness: 0.56 })));
+	  dbTop.scale.set(1.0, 0.88, 1.0);
+	  dbTop.position.y = 0.88;
 	  domedBin.add(dbTop);
+	  for (const hx of [-0.27, 0.27]) {
+	    const compHandle = new Mesh(new TorusGeometry(0.045, 0.014, 6, 10), darkMetalMat);
+	    compHandle.rotation.y = Math.PI / 2;
+	    compHandle.position.set(hx, 0.84, 0);
+	    domedBin.add(compHandle);
+	  }
+	  // Two nested orange Home Depot 5-gallon buckets resting right beside the domed composter (f_33_299s.jpg!)
+	  const hdOrangeMat = new MeshStandardMaterial({ color: 0xd96828, roughness: 0.55 });
+	  for (const [bx, by, bz] of [[-0.44, 0.17, 0.08], [-0.46, 0.26, 0.08]]) {
+	    const hdBucket = addShadow(new Mesh(new CylinderGeometry(0.155, 0.13, 0.34, 12), hdOrangeMat));
+	    hdBucket.position.set(bx, by, bz);
+	    domedBin.add(hdBucket);
+	  }
 	  domedBin.position.set(-6.15, 0.02, 13.95);
 	  exportRoot.add(domedBin);
 
 	  const wb = new Group();
-	  const wbMat = new MeshStandardMaterial({ color: 0x767c82, roughness: 0.72 });
-	  const wbTub = addShadow(new Mesh(new BoxGeometry(0.58, 0.28, 0.82), wbMat));
-	  wbTub.position.set(0, 0.44, 0);
+	  const wbMat = new MeshStandardMaterial({ color: 0x767c82, roughness: 0.66, metalness: 0.34 });
+	  const wbTub = addShadow(new Mesh(new CylinderGeometry(0.46, 0.28, 0.3, 4), wbMat));
+	  wbTub.rotation.y = Math.PI / 4;
+	  wbTub.scale.set(0.95, 1.0, 1.38);
+	  wbTub.position.set(0, 0.46, 0.04);
 	  wb.add(wbTub);
-	  const wbWheel = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 12), darkMetalMat);
+	  const wbRim = new Mesh(new BoxGeometry(0.64, 0.035, 0.92), wbMat);
+	  wbRim.position.set(0, 0.61, 0.04);
+	  wb.add(wbRim);
+	  const wbWheel = addShadow(new Mesh(new CylinderGeometry(0.17, 0.17, 0.085, 14), darkMetalMat));
 	  wbWheel.rotation.z = Math.PI / 2;
-	  wbWheel.position.set(0, 0.16, 0.46);
+	  wbWheel.position.set(0, 0.17, 0.48);
 	  wb.add(wbWheel);
+	  const wbHub = new Mesh(new CylinderGeometry(0.075, 0.075, 0.095, 10), silverMetalMat);
+	  wbHub.rotation.z = Math.PI / 2;
+	  wbHub.position.set(0, 0.17, 0.48);
+	  wb.add(wbHub);
 	  for (const hx of [-0.22, 0.22]) {
-	    const handle = new Mesh(new BoxGeometry(0.04, 0.04, 0.7), woodPostMat);
-	    handle.position.set(hx, 0.42, -0.58);
+	    const handle = new Mesh(new BoxGeometry(0.04, 0.04, 1.12), woodPostMat);
+	    handle.position.set(hx, 0.38, -0.34);
+	    handle.rotation.x = -0.14;
 	    wb.add(handle);
 	    const leg = new Mesh(new BoxGeometry(0.04, 0.34, 0.04), darkMetalMat);
 	    leg.position.set(hx, 0.17, -0.25);
@@ -68632,7 +69686,7 @@ void main() {
 	  alleyLamp.add(alCollar);
 	  const alGlass = new Mesh(
 	    new CylinderGeometry(0.145, 0.105, 0.28, 6),
-	    new MeshPhysicalMaterial({ color: 0xf0f4f8, roughness: 0.12, transparent: true, opacity: 0.48 })
+	    new MeshPhysicalMaterial({ color: 0xf6f0dc, emissive: 0xffd288, emissiveIntensity: 0.24, roughness: 0.14, transparent: true, opacity: 0.56 })
 	  );
 	  alGlass.position.y = 1.78;
 	  alleyLamp.add(alGlass);
@@ -68644,7 +69698,7 @@ void main() {
 	    strut.rotation.x = Math.sin(ang) * 0.12;
 	    alleyLamp.add(strut);
 	  }
-	  const alGlow = new Mesh(new SphereGeometry(0.045, 8, 8), stringBulbMat);
+	  const alGlow = new Mesh(new SphereGeometry(0.052, 8, 8), stringBulbMat);
 	  alGlow.position.y = 1.76;
 	  alleyLamp.add(alGlow);
 	  const alCap = addShadow(new Mesh(new ConeGeometry(0.19, 0.14, 6), darkMetalMat));
@@ -68723,8 +69777,34 @@ void main() {
 	    flareGeo.translate(tx, footY + 0.6, tz);
 	    trunkGeos.push(flareGeo);
 
+	    // Thick climbing English-ivy vine sleeves enveloping foreground Coast Redwood trunks along the North ravine & uphill road (vid3 sheet_06 380s, 395s, 405s, v2_44s_rail.jpg!)
+	    const inIvyZone = ((tx > 9.5 && tx < 23.5 && tz > -16 && tz < 30) || (tx < -10.5 && tx > -22 && tz > 12 && tz < 32));
+	    if (!t.holds && inIvyZone && idx % 2 === 0 && distFromHouse < 34) {
+	      const ivyH = 5.5 + (idx % 4) * 1.4;
+	      const ivySleeve = addShadow(new Mesh(
+	        new CylinderGeometry(t.tr * 1.08, t.tr * 1.24, ivyH, 8),
+	        ivyMat
+	      ), true, true);
+	      ivySleeve.position.set(tx, footY + ivyH * 0.48, tz);
+	      exportRoot.add(ivySleeve);
+	      for (let cl = 0; cl < 3; cl++) {
+	        const cAng = (cl / 3) * Math.PI * 2 + idx * 0.7;
+	        const cBush = createShrub({ radius: t.tr * 0.68, height: 0.95, leafMats: shrubLeafMats, seed: 700 + idx * 5 + cl });
+	        cBush.position.set(tx + Math.cos(cAng) * (t.tr * 0.96), footY + 1.4 + cl * (ivyH * 0.28), tz + Math.sin(cAng) * (t.tr * 0.96));
+	        exportRoot.add(cBush);
+	      }
+	    }
+
 	    if (t.holds) {
 	      const holdColors = [0xd9483b, 0x3b7dd9, 0xe3b838, 0x45a858];
+	      const strapMat = new MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.85 });
+	      for (let st = 0; st < 6; st++) {
+	        const sy = 1.05 + st * 0.62;
+	        const strap = new Mesh(new TorusGeometry(t.tr * 1.03, 0.022, 6, 18), strapMat);
+	        strap.rotation.x = Math.PI / 2;
+	        strap.position.set(tx, sy, tz);
+	        exportRoot.add(strap);
+	      }
 	      for (let h = 0; h < 12; h++) {
 	        const ang = (h * 1.15) % (Math.PI * 2);
 	        const hy = 0.95 + h * 0.34;
@@ -68887,6 +69967,9 @@ void main() {
 	    [13.4, -0.5, 22.4, 1.45], [14.2, -0.7, 16.5, 1.5], [12.8, -0.4, 10.2, 1.35],
 	    [13.8, -0.6, 3.8, 1.4], [14.6, -0.8, -3.5, 1.45], [12.4, -0.3, -11.2, 1.3],
 	    [11.8, -0.2, -16.8, 1.35], [-12.2, 1.9, -14.8, 1.3], [-11.5, 0.4, 24.5, 1.2],
+	    // Extra Glenwood Dr ivy-bank & ravine trail sword-fern clusters (vid3 sheet_06 380s-415s!)
+	    [17.4, -2.5, 14.2, 1.45], [18.2, -2.7, 6.4, 1.5], [17.8, -2.6, -1.8, 1.4],
+	    [18.0, -2.8, -9.6, 1.45], [17.6, -2.9, -18.2, 1.4], [15.4, -1.6, 26.8, 1.35],
 	  ];
 	  fernSpots.forEach(([fx, fy, fz, sc], i) => {
 	    const fern = createSwordFern(fernMat, sc, i + 1);

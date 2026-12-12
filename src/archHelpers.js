@@ -125,7 +125,7 @@ export function createGableRoof({
       }
     }
 
-    // Crisp outer eave fascia board
+    // Crisp outer eave fascia board + charcoal roof drip-edge flashing lip
     const fascia = addShadow(new THREE.Mesh(
       new THREE.BoxGeometry(0.055, 0.19, fullLen + 0.04),
       trimMat
@@ -133,7 +133,15 @@ export function createGableRoof({
     fascia.position.set(side * (halfSpan + 0.01), -slopeDrop - 0.01, 0);
     group.add(fascia);
 
-    // Aluminum rain gutter
+    const dripMat = new THREE.MeshStandardMaterial({ color: 0x2c3037, roughness: 0.55, metalness: 0.35 });
+    const eaveDrip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.065, 0.032, fullLen + 0.06),
+      dripMat
+    );
+    eaveDrip.position.set(side * (halfSpan + 0.014), -slopeDrop + 0.088, 0);
+    group.add(eaveDrip);
+
+    // Aluminum rain gutter with crisp end-caps
     if (addGutters && gutterMat) {
       const gutter = addShadow(new THREE.Mesh(
         new THREE.BoxGeometry(0.11, 0.1, fullLen + 0.06),
@@ -141,10 +149,16 @@ export function createGableRoof({
       ));
       gutter.position.set(side * (halfSpan + 0.085), -slopeDrop - 0.01, 0);
       group.add(gutter);
+      for (const ez of [-1, 1]) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.112, 0.025), gutterMat);
+        cap.position.set(side * (halfSpan + 0.085), -slopeDrop - 0.01, ez * (fullLen / 2 + 0.03));
+        group.add(cap);
+      }
     }
   }
 
-  // Rake bargeboard trim on front & back gable edges
+  // Rake bargeboard trim & charcoal rake drip-edge on front & back gable edges
+  const rakeDripMat = new THREE.MeshStandardMaterial({ color: 0x2c3037, roughness: 0.55, metalness: 0.35 });
   for (const zSide of [-1, 1]) {
     for (const xSide of [-1, 1]) {
       const rake = addShadow(new THREE.Mesh(
@@ -158,6 +172,18 @@ export function createGableRoof({
       );
       rake.rotation.z = -xSide * slopeAngle;
       group.add(rake);
+
+      const rakeDrip = new THREE.Mesh(
+        new THREE.BoxGeometry(slopeLen + 0.08, 0.032, 0.065),
+        rakeDripMat
+      );
+      rakeDrip.position.set(
+        xSide * (halfSpan / 2),
+        rise - (rise + slopeDrop) / 2 + 0.105,
+        zSide * (fullLen / 2 + 0.015)
+      );
+      rakeDrip.rotation.z = -xSide * slopeAngle;
+      group.add(rakeDrip);
     }
   }
 
@@ -173,7 +199,7 @@ export function createGableRoof({
 }
 
 /**
- * Recessed architectural window with deep shadow reveal, outer casing, windowsill,
+ * Recessed architectural window with deep shadow reveal, outer casing, stepped sill & apron,
  * authentic screened-left / reflective-right slider glass panes, and warm interior backing.
  */
 export function createWindow({
@@ -207,21 +233,29 @@ export function createWindow({
   blindStrip.position.set(0, height * 0.32, 0.018);
   g.add(blindStrip);
 
-  // Split slider glass: left screened half + right clear reflective half (authentic match!)
+  // Split slider glass: left screened half with subtle dark screen border + right clear reflective half (authentic match to hr_515s.jpg!)
   if (cols === 2 && !doubleHung) {
     const halfW = (width - 0.08) / 2;
     const leftPane = new THREE.Mesh(
       new THREE.PlaneGeometry(halfW, height - 0.08),
       screenGlassMat || glassMat
     );
-    leftPane.position.set(-halfW / 2, 0, 0.036);
+    leftPane.position.set(-halfW / 2, 0, 0.038);
     g.add(leftPane);
+
+    const screenBorderMat = new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.72 });
+    const screenFrameTop = new THREE.Mesh(new THREE.BoxGeometry(halfW, 0.018, 0.016), screenBorderMat);
+    screenFrameTop.position.set(-halfW / 2, height / 2 - 0.052, 0.044);
+    g.add(screenFrameTop);
+    const screenFrameBot = new THREE.Mesh(new THREE.BoxGeometry(halfW, 0.018, 0.016), screenBorderMat);
+    screenFrameBot.position.set(-halfW / 2, -height / 2 + 0.052, 0.044);
+    g.add(screenFrameBot);
 
     const rightPane = new THREE.Mesh(
       new THREE.PlaneGeometry(halfW, height - 0.08),
       glassMat
     );
-    rightPane.position.set(halfW / 2, 0, 0.028);
+    rightPane.position.set(halfW / 2, 0, 0.026);
     g.add(rightPane);
   } else {
     const glass = new THREE.Mesh(
@@ -232,14 +266,18 @@ export function createWindow({
     g.add(glass);
   }
 
-  // Outer white casing trim with slight drip cap & projecting sill
-  const topTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width + trimW * 2.1, trimW * 1.15, depth), trimMat));
+  // Outer white casing trim with slight drip cap, projecting sill horn & lower sill apron (v2_58s_hvac.jpg, hr_515s.jpg!)
+  const topTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width + trimW * 2.15, trimW * 1.15, depth), trimMat));
   topTrim.position.set(0, height / 2 + trimW * 0.45, depth / 2);
   g.add(topTrim);
 
-  const sill = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width + trimW * 2.4, trimW * 0.92, depth + 0.055), trimMat));
-  sill.position.set(0, -height / 2 - trimW * 0.35, depth / 2 + 0.024);
+  const sill = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width + trimW * 2.55, trimW * 0.56, depth + 0.062), trimMat));
+  sill.position.set(0, -height / 2 - trimW * 0.16, depth / 2 + 0.028);
   g.add(sill);
+
+  const sillApron = addShadow(new THREE.Mesh(new THREE.BoxGeometry(width + trimW * 2.0, trimW * 0.58, depth * 0.76), trimMat));
+  sillApron.position.set(0, -height / 2 - trimW * 0.68, depth * 0.38);
+  g.add(sillApron);
 
   for (const s of [-1, 1]) {
     const sideTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(trimW, height, depth * 0.85), trimMat));
@@ -275,7 +313,7 @@ export function createWindow({
 }
 
 /**
- * Sectional carriage-style double garage door with 4 top arched mullioned window bays,
+ * Sectional carriage-style double garage door with 4 top arched 5-pane mullioned window bays,
  * recessed door opening, panel reliefs, and bottom weather seal (exact match to f_04_038s.jpg).
  */
 export function createGarageDoor({
@@ -326,26 +364,27 @@ export function createGarageDoor({
     for (let c = 0; c < panelCount; c++) {
       const cx = -width / 2 + 0.16 + pw * (c + 0.5);
       if (r === rows - 1 && glassMat && glowMat) {
-        // Arched carriage window bay with 4 narrow vertical mullions!
+        // Arched carriage window bay with 4 narrow vertical mullions (= 5 crisp glass lites per bay, f_04_038s.jpg!)
         const winW = pw - 0.16;
-        const winH = rowH * 0.58;
+        const winH = rowH * 0.6;
         const bk = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), glowMat);
         bk.position.set(cx, cy - 0.01, 0.02);
         g.add(bk);
         const gl = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), glassMat);
         gl.position.set(cx, cy - 0.01, 0.026);
         g.add(gl);
-        // Dark window frame & 3 vertical mullions
-        for (let m = 1; m <= 3; m++) {
-          const mx = cx - winW / 2 + (winW * m) / 4;
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.022, winH, 0.02), doorMat);
+        // Dark window frame & 4 vertical mullions (5 lites!)
+        for (let m = 1; m <= 4; m++) {
+          const mx = cx - winW / 2 + (winW * m) / 5;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, winH, 0.02), doorMat);
           bar.position.set(mx, cy - 0.01, 0.032);
           g.add(bar);
         }
-        // Subtle arch valance corners on top of each window bay
+        // Subtle gentle-arch valance header corners matching f_04_038s.jpg
         for (const side of [-1, 1]) {
-          const corner = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.022), doorMat);
-          corner.position.set(cx + side * (winW / 2 - 0.05), cy + winH / 2 - 0.03, 0.033);
+          const corner = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.068, 0.024), doorMat);
+          corner.position.set(cx + side * (winW / 2 - 0.075), cy + winH / 2 - 0.03, 0.034);
+          corner.rotation.z = side * -0.14;
           g.add(corner);
         }
       } else {

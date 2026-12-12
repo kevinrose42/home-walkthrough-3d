@@ -49,19 +49,19 @@ export function createVerticalT11PBR(baseHex = '#b2bdd0', grooves = 12, repeatX 
     ctx.fillStyle = delta > 0 ? `rgba(255,255,255,${delta})` : `rgba(20,28,42,${-delta})`;
     ctx.fillRect(x, 0, gw, 512);
 
-    // Subtle vertical cedar grain streaks
-    for (let k = 0; k < 22; k++) {
+    // Subtle vertical & arched cathedral cedar grain streaks (v2_13s_entry.jpg, v2_58s_hvac.jpg!)
+    for (let k = 0; k < 28; k++) {
       const gx = x + 4 + rng() * (gw - 8);
       const bright = rng() > 0.5;
-      ctx.strokeStyle = bright ? 'rgba(255,255,255,0.045)' : 'rgba(28,36,50,0.055)';
-      ctx.lineWidth = 1 + rng() * 1.4;
+      ctx.strokeStyle = bright ? 'rgba(255,255,255,0.052)' : 'rgba(26,34,48,0.068)';
+      ctx.lineWidth = 1 + rng() * 1.5;
       ctx.beginPath();
       ctx.moveTo(gx, 0);
-      ctx.lineTo(gx + (rng() - 0.5) * 4, 512);
+      ctx.bezierCurveTo(gx + (rng() - 0.5) * 6, 170, gx + (rng() - 0.5) * 6, 340, gx + (rng() - 0.5) * 4, 512);
       ctx.stroke();
 
-      bctx.strokeStyle = bright ? 'rgba(240,240,240,0.22)' : 'rgba(140,140,140,0.22)';
-      bctx.lineWidth = 1.2;
+      bctx.strokeStyle = bright ? 'rgba(244,244,244,0.26)' : 'rgba(128,128,128,0.26)';
+      bctx.lineWidth = 1.3;
       bctx.beginPath();
       bctx.moveTo(gx, 0);
       bctx.lineTo(gx + (rng() - 0.5) * 4, 512);
@@ -69,16 +69,23 @@ export function createVerticalT11PBR(baseHex = '#b2bdd0', grooves = 12, repeatX 
     }
 
     // Crisp recessed T1-11 vertical groove
-    ctx.fillStyle = 'rgba(24, 32, 46, 0.42)';
-    ctx.fillRect(x, 0, 3.6, 512);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.fillRect(x + 3.6, 0, 1.8, 512);
+    ctx.fillStyle = 'rgba(22, 30, 44, 0.46)';
+    ctx.fillRect(x, 0, 3.8, 512);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.fillRect(x + 3.8, 0, 1.8, 512);
 
-    bctx.fillStyle = '#141414';
-    bctx.fillRect(x, 0, 4.0, 512);
-    bctx.fillStyle = '#efefef';
-    bctx.fillRect(x + 4.0, 0, 2.0, 512);
+    bctx.fillStyle = '#101010';
+    bctx.fillRect(x, 0, 4.2, 512);
+    bctx.fillStyle = '#f2f2f2';
+    bctx.fillRect(x + 4.2, 0, 2.0, 512);
   }
+  // Subtle horizontal 8-ft T1-11 sheet Z-flashing butt-joint seam visible across wall stories (f_028.jpg, f_029.jpg!)
+  ctx.fillStyle = 'rgba(22, 28, 40, 0.22)';
+  ctx.fillRect(0, 254, 512, 2.5);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(0, 256.5, 512, 1.5);
+  bctx.fillStyle = '#484848';
+  bctx.fillRect(0, 254, 512, 2.5);
 
   return {
     map: finalizeTexture(c, repeatX, repeatY, true),
@@ -211,18 +218,34 @@ export function createStampedPaverPBR(repeatX = 1, repeatY = 1) {
     ctx.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
   }
 
+  // Subtle diagonal concrete expansion/control joint groove visible across driveway pavers (v3_150s_dino.jpg, f_32_290s.jpg!)
+  ctx.strokeStyle = 'rgba(42, 40, 36, 0.34)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 256);
+  ctx.lineTo(512, 256);
+  ctx.moveTo(256, 0);
+  ctx.lineTo(256, 512);
+  ctx.stroke();
+  bctx.strokeStyle = '#141414';
+  bctx.lineWidth = 3.5;
+  bctx.beginPath();
+  bctx.moveTo(0, 256);
+  bctx.lineTo(512, 256);
+  bctx.stroke();
+
   // Subtle moss tint in random grout joints + tiny scattered redwood twigs/leaves
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 26; i++) {
     const my = Math.floor(rng() * 4) * 128;
     const mx = rng() * 460;
-    ctx.fillStyle = 'rgba(66, 84, 44, 0.28)';
+    ctx.fillStyle = 'rgba(66, 84, 44, 0.30)';
     ctx.fillRect(mx, my - 2, 22 + rng() * 35, 5);
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 32; i++) {
     ctx.save();
     ctx.translate(rng() * 512, rng() * 512);
     ctx.rotate(rng() * Math.PI);
-    ctx.fillStyle = rng() > 0.5 ? 'rgba(84, 62, 42, 0.42)' : 'rgba(104, 82, 54, 0.36)';
+    ctx.fillStyle = rng() > 0.5 ? 'rgba(84, 62, 42, 0.44)' : 'rgba(104, 82, 54, 0.38)';
     ctx.fillRect(-5, -1, 10 + rng() * 6, 2);
     ctx.restore();
   }
@@ -259,12 +282,24 @@ export function createDeckWoodPBR(repeatX = 5, repeatY = 3) {
     bctx.fillStyle = '#d0d0d0';
     bctx.fillRect(0, y + 2.5, 512, ph - 5);
 
-    // Subtle butt-joint seam
+    // Subtle butt-joint seam + paired stainless/dark deck screw indentations along joist lines
     const jx = (i * 173 + 90) % 440 + 36;
     ctx.fillStyle = '#2d1b14';
     ctx.fillRect(jx, y + 2, 2.5, ph - 4);
     bctx.fillStyle = '#202020';
     bctx.fillRect(jx, y + 2, 2.5, ph - 4);
+    for (const sx of [64, 192, 320, 448]) {
+      for (const syOff of [ph * 0.24, ph * 0.76]) {
+        ctx.fillStyle = 'rgba(34, 22, 16, 0.55)';
+        ctx.beginPath();
+        ctx.arc(sx, y + syOff, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        bctx.fillStyle = '#383838';
+        bctx.beginPath();
+        bctx.arc(sx, y + syOff, 2.0, 0, Math.PI * 2);
+        bctx.fill();
+      }
+    }
 
     for (let k = 0; k < 28; k++) {
       const gy = y + 4 + rng() * (ph - 8);
@@ -681,13 +716,33 @@ export function createAsphaltTexture(repeatX = 14, repeatY = 2) {
   const rng = seededRandom(303);
   ctx.fillStyle = '#3b3e45';
   ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 16000; i++) {
+  // Subtle weathered utility trench repair patches & wheel-track wear (vid3 sheet_06 385s, 410s!)
+  ctx.fillStyle = 'rgba(44, 47, 52, 0.36)';
+  ctx.fillRect(0, 88, 512, 92);
+  ctx.fillStyle = 'rgba(72, 74, 78, 0.22)';
+  ctx.fillRect(0, 290, 512, 118);
+  for (let i = 0; i < 18000; i++) {
     const x = rng() * 512;
     const y = rng() * 512;
     const sz = 1 + rng() * 2;
-    const v = Math.floor(45 + rng() * 56);
+    const v = Math.floor(45 + rng() * 58);
     ctx.fillStyle = `rgba(${v},${v},${v + 4},0.34)`;
     ctx.fillRect(x, y, sz, sz);
+  }
+  // Meandering dark tar-sealed pavement cracks
+  ctx.strokeStyle = 'rgba(20, 22, 26, 0.45)';
+  ctx.lineWidth = 1.6;
+  for (let cr = 0; cr < 5; cr++) {
+    let cx = rng() * 512;
+    let cy = rng() * 512;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 12; s++) {
+      cx += (rng() - 0.35) * 44;
+      cy += (rng() - 0.5) * 38;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
   }
   return finalizeTexture(c, repeatX, repeatY, true);
 }
@@ -1131,9 +1186,27 @@ export function createWelcomeSignTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#6c665f';
   ctx.fillRect(0, 0, 128, 512);
+  // Subtle weathered vertical woodgrain streaks
+  for (let x = 8; x < 120; x += 9) {
+    ctx.fillStyle = x % 18 === 0 ? 'rgba(255,250,242,0.06)' : 'rgba(24,20,16,0.08)';
+    ctx.fillRect(x, 0, 3, 512);
+  }
   ctx.strokeStyle = '#4e4842';
   ctx.lineWidth = 6;
   ctx.strokeRect(4, 4, 120, 504);
+
+  // Stenciled dusty-rose & sage botanical rosettes along left/right edges matching v3_665s_cat.jpg
+  for (const [fx, fy, col] of [[24, 138, '#7c8c78'], [104, 212, '#a46462'], [22, 316, '#9c605e'], [102, 412, '#7b8b76']]) {
+    ctx.fillStyle = col;
+    for (let p = 0; p < 7; p++) {
+      const a = (p / 7) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(fx + Math.cos(a) * 10, fy + Math.sin(a) * 10, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#d6c8a8';
+    ctx.beginPath(); ctx.arc(fx, fy, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
 
   const letters = ['W', 'E', 'L', 'C', 'O', 'M', 'E'];
   ctx.fillStyle = '#ece9e2';
