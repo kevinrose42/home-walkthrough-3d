@@ -672,6 +672,18 @@ export function buildHomeScene(scene) {
     stone.position.set(sx, 0.025, sz);
     exportRoot.add(stone);
   }
+  // Signature neat row of bright lime-green border shrubs lining the outer (+X) gravel edge along the front walkway (hr_650s.jpg, vid3 070s, 630s, 645s!)
+  const limeShrubMats = [
+    new THREE.MeshStandardMaterial({ color: 0x7aa444, roughness: 0.88 }),
+    new THREE.MeshStandardMaterial({ color: 0x678f38, roughness: 0.9 }),
+  ];
+  for (let b = 0; b < 13; b++) {
+    const bz = 5.2 + b * 0.96;
+    const bx = 9.05 - (bz > 12.0 ? (bz - 12.0) * 0.12 : 0);
+    const bush = createShrub({ radius: 0.34 + (b % 3) * 0.05, height: 0.36 + (b % 2) * 0.08, leafMats: limeShrubMats, seed: 700 + b });
+    bush.position.set(bx, 0.01, bz);
+    exportRoot.add(bush);
+  }
 
   // Low horizontal weathered cedar timber retaining rail & posts along outer right (+X) ravine with hanging grey rail planters (f_023.jpg!)
   const sideRailFence = new THREE.Group();
@@ -1653,12 +1665,24 @@ export function buildHomeScene(scene) {
     line.position.set(2.55, 0.42 + row * 0.54, 4.85);
     rightNeighbor.add(line);
   }
-  // Tall angled trapezoid loft window tucked directly under the peak + left dark-trimmed windows (hr_370s.jpg!)
-  const rnLoftFrame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.85, 0.1), rnTrimMat);
-  rnLoftFrame.position.set(-0.95, 4.25, 4.83);
+  // Tall sloped-top trapezoid loft window following the asymmetric Mid-Century roofline + left dark-trimmed windows (hr_370s.jpg!)
+  const rnLoftShape = new THREE.Shape();
+  rnLoftShape.moveTo(-0.72, 0);
+  rnLoftShape.lineTo(0.72, 0);
+  rnLoftShape.lineTo(0.72, 1.38);
+  rnLoftShape.lineTo(-0.72, 1.94);
+  rnLoftShape.closePath();
+  const rnLoftFrame = new THREE.Mesh(new THREE.ExtrudeGeometry(rnLoftShape, { depth: 0.1, bevelEnabled: false }), rnTrimMat);
+  rnLoftFrame.position.set(-0.95, 3.32, 4.78);
   rightNeighbor.add(rnLoftFrame);
-  const rnLoftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.62, 0.12), glassMat);
-  rnLoftGlass.position.set(-0.95, 4.25, 4.84);
+  const rnLoftGlassShape = new THREE.Shape();
+  rnLoftGlassShape.moveTo(-0.6, 0.12);
+  rnLoftGlassShape.lineTo(0.6, 0.12);
+  rnLoftGlassShape.lineTo(0.6, 1.28);
+  rnLoftGlassShape.lineTo(-0.6, 1.8);
+  rnLoftGlassShape.closePath();
+  const rnLoftGlass = new THREE.Mesh(new THREE.ExtrudeGeometry(rnLoftGlassShape, { depth: 0.12, bevelEnabled: false }), glassMat);
+  rnLoftGlass.position.set(-0.95, 3.32, 4.79);
   rightNeighbor.add(rnLoftGlass);
   for (const [wx, wy, ww, wh] of [[-3.7, 3.45, 1.55, 1.15], [-5.2, 1.7, 1.45, 1.15]]) {
     const wf = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.1), rnTrimMat);
@@ -1668,6 +1692,19 @@ export function buildHomeScene(scene) {
     wg.position.set(wx, wy, 4.84);
     rightNeighbor.add(wg);
   }
+  // Low concrete planter curb & large lush evergreen privacy bush fronting left half of 3333 + side cedar fence & tarped boat (hr_370s.jpg!)
+  const rnCurb = addShadow(new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.52, 0.36), ravineCurbMat));
+  rnCurb.position.set(-3.1, 0.26, 6.05);
+  rightNeighbor.add(rnCurb);
+  const rnBush = createShrub({ radius: 1.55, height: 2.35, leafMats: shrubLeafMats, seed: 333 });
+  rnBush.position.set(-2.35, 0.25, 5.45);
+  rightNeighbor.add(rnBush);
+  const rnSideFence = addShadow(new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.65, 0.14), fenceMat));
+  rnSideFence.position.set(9.4, 0.82, 4.4);
+  rightNeighbor.add(rnSideFence);
+  const rnBoat = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.15, 1.65), new THREE.MeshStandardMaterial({ color: 0x3b4d62, roughness: 0.72 })));
+  rnBoat.position.set(9.6, 1.15, 2.8);
+  rightNeighbor.add(rnBoat);
   // Bold dark "3333" house numbers above the left edge of the garage door (hr_370s.jpg!)
   const n3333C = document.createElement('canvas');
   n3333C.width = 160; n3333C.height = 56;
@@ -1703,13 +1740,18 @@ export function buildHomeScene(scene) {
   rightNeighbor.rotation.y = -Math.PI / 2 - 0.14; // +Z garage facade faces -X cleanly toward Glenwood Dr & 120 Redwood Grove!
   exportRoot.add(rightNeighbor);
 
-  // Detailed Vintage 1970s/80s Travel Trailer + Raised "H E R B S" Wooden Planter Box
-  // Parked perpendicular at the far front-right edge of the long stamped concrete driveway (z ≈ 28.0),
-  // long side (entry door on left/+X, curtained window + HERBS planter on right/-X) facing -Z toward house!
-  // Matches fe_30_280s.jpg, f_31_281s.jpg, d_22_285s.jpg, f_02_020s.jpg!
-  const trailerPad = addShadow(new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.06, 3.2), gravelMat), false, true);
-  trailerPad.position.set(6.55, -0.025, 27.85);
+  // Detailed Vintage 1970s/80s Travel Trailer + Raised "H E R B S" Wooden Planter Box + Rolled Awning & Coiled Hose
+  // Parked along the angled front-right (NE) driveway edge (x=7.65, z=26.85, rotY=-0.32):
+  // long striped side & HERBS planter face -X/-Z across the driveway toward the garage & cat mailbox, while slanted nose & hitch tongue point +Z toward Northridge Dr!
+  // Matches hr_145s.jpg, vid3 130s-165s, 605s, 615s & satellite esri_70m.png!
+  const trailerPad = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 6.8), gravelMat), false, true);
+  trailerPad.position.set(7.65, -0.025, 26.85);
+  trailerPad.rotation.y = -0.32;
   exportRoot.add(trailerPad);
+  const trailerPadSkirt = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.32, 1.45, 6.92), nbFoundMat), false, true);
+  trailerPadSkirt.position.set(7.65, -0.76, 26.85);
+  trailerPadSkirt.rotation.y = -0.32;
+  exportRoot.add(trailerPadSkirt);
 
   const trailer = new THREE.Group();
   trailer.name = 'VintageCamperTrailer';
@@ -1722,7 +1764,7 @@ export function buildHomeScene(scene) {
   const trailerCreamMat = new THREE.MeshStandardMaterial({ color: 0xe3e0d6, roughness: 0.62, metalness: 0.18 });
   const tireDarkMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.9 });
 
-  // Sculpted side profile with classic slanted front nose (+Z end) and rounded upper corners!
+  // Sculpted side profile with classic slanted front nose (+Z end -> points toward Northridge Dr!) and rounded upper corners!
   const trProfile = new THREE.Shape();
   trProfile.moveTo(-2.7, 0.52);
   trProfile.lineTo(2.15, 0.52);   // bottom chassis edge
@@ -1750,11 +1792,20 @@ export function buildHomeScene(scene) {
     trUV.setXY(i, (px + 2.75) / 5.5, (py - 0.52) / 2.05);
   }
   trUV.needsUpdate = true;
-  // Rotate so length runs along local Z (+Z slanted nose, -X side faces -Z once trailer is rotated -PI/2!)
+  // Rotate so length runs along local Z (+Z slanted nose toward road, -X long window/HERBS side facing driveway!)
   trGeo.rotateY(-Math.PI / 2);
   trailer.add(addShadow(new THREE.Mesh(trGeo, trailerSidingMat)));
 
-  // Rooftop white AC cowling & roof vent (visible in f_02_020s.jpg!)
+  // Rolled-up white camper awning tube along upper roofline + vertical anodized aluminum awning support arm beside HERBS (hr_145s.jpg!)
+  const awningRoll = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 4.4, 10), trailerCreamMat));
+  awningRoll.rotation.x = Math.PI / 2;
+  awningRoll.position.set(-trW / 2 - 0.06, 2.52, -0.15);
+  trailer.add(awningRoll);
+  const awningArm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.98, 0.075), silverMetalMat));
+  awningArm.position.set(-trW / 2 - 0.07, 1.54, 1.96);
+  trailer.add(awningArm);
+
+  // Rooftop white AC cowling & roof vent
   const roofAC = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 1.25), trailerCreamMat));
   roofAC.position.set(0, 2.68, -0.35);
   trailer.add(roofAC);
@@ -1762,17 +1813,17 @@ export function buildHomeScene(scene) {
   roofVent.position.set(0, 2.63, 1.25);
   trailer.add(roofVent);
 
-  // Side camper entry door (toward rear -Z -> world +X left behind green dragon) & curtained windows facing -Z!
+  // Side camper entry door & curtained windows facing -X toward the driveway & cat mailbox!
   const trDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.72, 0.72), trimMat);
-  trDoorFrame.position.set(-trW / 2 - 0.04, 1.44, -1.25);
+  trDoorFrame.position.set(-trW / 2 - 0.04, 1.44, -1.55);
   trailer.add(trDoorFrame);
   const trDoorWin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.44), glassMat);
-  trDoorWin.position.set(-trW / 2 - 0.04, 1.88, -1.25);
+  trDoorWin.position.set(-trW / 2 - 0.04, 1.88, -1.55);
   trailer.add(trDoorWin);
 
-  // Curtained camper windows on -X (walkway-facing) side
+  // Curtained camper windows on -X (driveway-facing) side: smaller square window (left) + wide curtained window over HERBS (right, hr_145s.jpg!)
   const curtainMat = new THREE.MeshStandardMaterial({ color: 0xdedbd2, roughness: 0.9 });
-  for (const [wz, ww, wh] of [[1.05, 0.92, 0.62], [-0.12, 0.72, 0.56]]) {
+  for (const [wz, ww, wh] of [[1.12, 0.96, 0.64], [-0.48, 0.56, 0.54]]) {
     const wf = new THREE.Mesh(new THREE.BoxGeometry(0.06, wh + 0.08, ww + 0.08), silverMetalMat);
     wf.position.set(-trW / 2 - 0.04, 1.74, wz);
     trailer.add(wf);
@@ -1784,7 +1835,7 @@ export function buildHomeScene(scene) {
     trailer.add(wg);
   }
 
-  // Chassis A-frame hitch tongue sticking out front (+Z -> world -X) + grounded tongue jack + rear corner stabilizer jacks!
+  // Chassis A-frame hitch tongue sticking out front (+Z -> road side right of HERBS!) + grounded tongue jack + rear stabilizer jacks!
   const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.95), darkMetalMat);
   tongue.position.set(0, 0.5, 2.75);
   trailer.add(tongue);
@@ -1810,7 +1861,7 @@ export function buildHomeScene(scene) {
     }
   }
 
-  // Raised Wooden "H E R B S" Planter Box directly alongside the trailer facing -Z toward the walkway (f_02_020s.jpg, d_22_285s.jpg!)
+  // Raised Wooden "H E R B S" Planter Box + Coiled Black Hose tucked underneath directly under right camper window (hr_145s.jpg!)
   const herbsBox = new THREE.Group();
   const herbsFaceMat = new THREE.MeshStandardMaterial({ map: createHerbsPlanterTexture(), roughness: 0.85 });
   const herbsWoodMat = new THREE.MeshStandardMaterial({ color: 0xcbc6ba, roughness: 0.88 });
@@ -1826,6 +1877,13 @@ export function buildHomeScene(scene) {
       herbsBox.add(leg);
     }
   }
+  // Coiled black garden hose resting neatly underneath the HERBS planter trough (hr_145s.jpg!)
+  for (let ch = 0; ch < 3; ch++) {
+    const hCoil = new THREE.Mesh(new THREE.TorusGeometry(0.24 + ch * 0.018, 0.018, 6, 16), tireDarkMat);
+    hCoil.rotation.y = Math.PI / 2;
+    hCoil.position.set(0.04 - ch * 0.025, 0.34, 0);
+    herbsBox.add(hCoil);
+  }
   // Lush green herbs growing in top of the planter box
   for (let h = 0; h < 4; h++) {
     const herb = createShrub({ radius: 0.2, height: 0.22, leafMats: shrubLeafMats, seed: 120 + h });
@@ -1835,13 +1893,13 @@ export function buildHomeScene(scene) {
   herbsBox.position.set(-trW / 2 - 0.36, 0, 1.15);
   trailer.add(herbsBox);
 
-  // Position trailer perpendicular at far front-right edge of the long driveway (long side & HERBS planter facing -Z toward house!)
-  trailer.position.set(6.45, 0, 27.95);
-  trailer.rotation.y = -Math.PI / 2 + 0.06;
+  // Position trailer along the angled front-right (NE) driveway edge facing across the driveway & cat mailbox!
+  trailer.position.set(7.65, 0, 26.85);
+  trailer.rotation.y = -0.32;
   exportRoot.add(trailer);
-  addContactShadow(6.45, 0.025, 27.95, 5.8, 2.8);
-  addCollider(3.4, 9.3, 26.6, 29.2, 3.2);
-  minimapFeatures.push({ type: 'garage', x: 6.45, z: 27.95, w: 5.5, d: 2.3 });
+  addContactShadow(7.65, 0.025, 26.85, 3.0, 5.8);
+  addCollider(5.9, 9.4, 24.0, 29.7, 3.2);
+  minimapFeatures.push({ type: 'garage', x: 7.65, z: 26.85, w: 2.4, d: 5.6 });
 
   // =========================================================================
   // 4. MAIN 2-STORY HOUSE + CANTILEVERED FRONT ENTRY OVERHANG & FRONT DOOR!
@@ -2243,6 +2301,25 @@ export function buildHomeScene(scene) {
   placeWindow(houseGroup, { w: 1.88, h: 1.12, cols: 2, rows: 1 }, mainMaxX + 0.01, 4.98, 3.74, Math.PI / 2);
   //    2nd-floor TALL vertical stairwell picture window tucked cleanly into the inside corner right below bayRoof front eave (f_007, f_008, f_027, f_028!)
   placeWindow(houseGroup, { w: 0.84, h: 1.88, cols: 1, rows: 1 }, mainMaxX + 0.01, 4.44, 0.66, Math.PI / 2);
+  const stairGlowC = document.createElement('canvas');
+  stairGlowC.width = 128; stairGlowC.height = 288;
+  const sgc = stairGlowC.getContext('2d');
+  const sgg = sgc.createLinearGradient(0, 0, 0, 288);
+  sgg.addColorStop(0, '#cfc8b4'); sgg.addColorStop(0.55, '#b8b29e'); sgg.addColorStop(1, '#8c8a7c');
+  sgc.fillStyle = sgg; sgc.fillRect(0, 0, 128, 288);
+  // Two warm glowing ceiling pot lights visible up inside the stairwell ceiling (f_028.jpg!)
+  sgc.fillStyle = '#fff9df';
+  sgc.beginPath(); sgc.arc(54, 52, 10, 0, Math.PI * 2); sgc.fill();
+  sgc.beginPath(); sgc.arc(44, 118, 8, 0, Math.PI * 2); sgc.fill();
+  const stairGlowTex = new THREE.CanvasTexture(stairGlowC);
+  stairGlowTex.colorSpace = THREE.SRGBColorSpace;
+  const stairGlowPane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.72, 1.74),
+    new THREE.MeshStandardMaterial({ map: stairGlowTex, emissiveMap: stairGlowTex, emissive: new THREE.Color(0xfff0c8), emissiveIntensity: 0.45, roughness: 0.2 })
+  );
+  stairGlowPane.rotation.y = Math.PI / 2;
+  stairGlowPane.position.set(mainMaxX + 0.055, 4.44, 0.66);
+  houseGroup.add(stairGlowPane);
   //    1st-floor tall vertical picture window right beside the Front Entry Deck corner (f_008, f_029, f_030!)
   placeWindow(houseGroup, { w: 0.96, h: 1.72, cols: 1, rows: 1 }, mainMaxX + 0.01, 1.78, 3.06, Math.PI / 2);
   //    Small high horizontal window directly above the Mitsubishi HVAC unit, vertically stacked below the tall 2nd-floor stairwell window (f_028, f_029!)
@@ -2612,21 +2689,43 @@ export function buildHomeScene(scene) {
   addPumpkin(fdMaxX - 0.52, frontDeckY, 6.95, 0.21, 1);
   addPumpkin(fdMaxX - 0.26, frontDeckY, 7.12, 0.16, 1);
 
-  // Decorative white-painted lighted winter twig branch perched on front deck railing (fe_20_260s.jpg, fe_25_270s.jpg!)
+  // Tall (~1.85m) floor-standing white-painted lighted winter birch tree in square white base beside bear & agave pot (hr_650s.jpg, 010s, 660s!)
   const twigGroup = new THREE.Group();
-  const twigTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.72, 6), trimMat);
-  twigTrunk.position.y = 0.36;
+  const twigBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.24), trimMat));
+  twigBase.position.y = 0.018;
+  twigGroup.add(twigBase);
+  const twigTrunk = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.032, 1.48, 7), trimMat));
+  twigTrunk.position.y = 0.76;
   twigGroup.add(twigTrunk);
-  for (let b = 0; b < 6; b++) {
-    const ang = (b / 6) * Math.PI * 2 + 0.3;
-    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.011, 0.48, 5), trimMat);
-    br.position.set(Math.cos(ang) * 0.14, 0.48 + (b % 3) * 0.12, Math.sin(ang) * 0.14);
-    br.rotation.z = Math.cos(ang) * 0.65;
-    br.rotation.x = Math.sin(ang) * 0.65;
+  for (let b = 0; b < 10; b++) {
+    const ang = (b / 10) * Math.PI * 2 + (b % 2) * 0.25;
+    const by = 0.88 + (b % 5) * 0.18;
+    const len = 0.56 - (b % 3) * 0.09;
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.014, len, 5), trimMat);
+    br.position.set(Math.cos(ang) * (len * 0.34), by + len * 0.28, Math.sin(ang) * (len * 0.34));
+    br.rotation.z = -Math.cos(ang) * 0.58;
+    br.rotation.x = Math.sin(ang) * 0.58;
     twigGroup.add(br);
+    const tipBulb = new THREE.Mesh(new THREE.SphereGeometry(0.016, 5, 5), stringBulbMat);
+    tipBulb.position.set(Math.cos(ang) * (len * 0.62), by + len * 0.54, Math.sin(ang) * (len * 0.62));
+    twigGroup.add(tipBulb);
   }
-  twigGroup.position.set(fdMaxX - 0.12, frontDeckY + 0.96, 5.88);
+  twigGroup.position.set(fdMaxX - 0.42, frontDeckY, 6.46);
   frontDeckGroup.add(twigGroup);
+  // White hanging/perched succulent basket on front-right railing corner post + yellow smiling garden figurine & spiky agave at bottom of steps (hr_650s.jpg!)
+  const cornerBasket = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.18, 12), trimMat));
+  cornerBasket.position.set(fdMaxX - 0.08, frontDeckY + 1.05, 7.26);
+  frontDeckGroup.add(cornerBasket);
+  const cornerSucc = createShrub({ radius: 0.24, height: 0.22, leafMats: shrubLeafMats, seed: 88 });
+  cornerSucc.position.set(fdMaxX - 0.08, frontDeckY + 1.15, 7.26);
+  frontDeckGroup.add(cornerSucc);
+  const stepFigMat = new THREE.MeshStandardMaterial({ color: 0xe6c83e, roughness: 0.52 });
+  const stepFigBody = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.28, 10), stepFigMat));
+  stepFigBody.position.set(6.62, 0.14, 7.72);
+  frontDeckGroup.add(stepFigBody);
+  const stepFigHead = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe69a42, roughness: 0.58 })));
+  stepFigHead.position.set(6.62, 0.35, 7.72);
+  frontDeckGroup.add(stepFigHead);
 
   // 3 Blue 5-Gallon Water Jugs tucked by the front-left deck corner (fe_20_260s.jpg, fe_25_270s.jpg!)
   const jugMat = new THREE.MeshPhysicalMaterial({ color: 0x4b74b8, roughness: 0.15, transparent: true, opacity: 0.72 });
@@ -2657,14 +2756,14 @@ export function buildHomeScene(scene) {
     paw.position.set(sx * 0.9, 0.28, 0.09);
     bearGroup.add(paw);
   }
-  bearGroup.position.set(fdMaxX - 0.42, frontDeckY, 6.72);
+  bearGroup.position.set(fdMaxX - 0.42, frontDeckY, 6.76);
   bearGroup.rotation.y = 0.35;
   frontDeckGroup.add(bearGroup);
   const deckBluePot = addShadow(new THREE.Mesh(
     new THREE.CylinderGeometry(0.22, 0.16, 0.34, 12),
     new THREE.MeshStandardMaterial({ color: 0x3b4d6e, roughness: 0.38, metalness: 0.14 })
   ));
-  deckBluePot.position.set(fdMaxX - 0.35, frontDeckY + 0.17, 6.22);
+  deckBluePot.position.set(fdMaxX - 0.35, frontDeckY + 0.17, 6.18);
   frontDeckGroup.add(deckBluePot);
 
   // Cute Tuxedo Cat perched on its carpeted cat tree peeking through the tall right front-entry window (665s, 670s, 675s!)
@@ -2724,9 +2823,32 @@ export function buildHomeScene(scene) {
   addCollider(-4.8, 3.6, 3.9, 7.2, 6);
   minimapFeatures.push({ type: 'house', x: garCx, z: 3.9 + sunD / 2, w: garW, d: sunD });
 
-  // 3 Tall Floor-to-Ceiling Sunroom/Office Glass Windows facing +X onto the Raised Front Deck (fe_20_260s.jpg, fe_25_270s.jpg!)
+  // 3 Tall Floor-to-Ceiling Sunroom/Office Glass Windows facing +X onto the Raised Front Deck with warm backlit interior shelving (hr_650s.jpg, 660s!)
+  const deckSunC = document.createElement('canvas');
+  deckSunC.width = 160; deckSunC.height = 360;
+  const dsc = deckSunC.getContext('2d');
+  const dsg = dsc.createLinearGradient(0, 0, 0, 360);
+  dsg.addColorStop(0, '#eee4c8'); dsg.addColorStop(0.6, '#d9cfa8'); dsg.addColorStop(1, '#bdb392');
+  dsc.fillStyle = dsg; dsc.fillRect(0, 0, 160, 360);
+  dsc.fillStyle = '#4c4842';
+  for (const sy of [78, 152, 226, 294]) dsc.fillRect(14, sy, 132, 7);
+  dsc.fillStyle = '#9aa0a8'; dsc.fillRect(28, 42, 66, 32); dsc.fillRect(86, 118, 48, 30);
+  dsc.fillStyle = '#6c7c8e'; dsc.fillRect(22, 186, 54, 36); dsc.fillRect(88, 252, 46, 38);
+  const deckSunTex = new THREE.CanvasTexture(deckSunC);
+  deckSunTex.colorSpace = THREE.SRGBColorSpace;
+  const deckSunMat = new THREE.MeshStandardMaterial({
+    map: deckSunTex,
+    emissiveMap: deckSunTex,
+    emissive: new THREE.Color(0xfff0cc),
+    emissiveIntensity: 0.36,
+    roughness: 0.18,
+  });
   for (const wz of [4.65, 5.68, 6.72]) {
     placeWindow(frontWing, { w: 0.88, h: 1.98, cols: 1, rows: 1 }, 3.61, frontDeckY + 1.04, wz, Math.PI / 2);
+    const dPane = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.84), deckSunMat);
+    dPane.rotation.y = Math.PI / 2;
+    dPane.position.set(3.655, frontDeckY + 1.04, wz);
+    frontWing.add(dPane);
   }
 
   // B) Left-side Enclosed Hallway beside Covered Porch (x = -4.8 .. -0.8, z = 7.2 .. 9.8)
@@ -2941,6 +3063,36 @@ export function buildHomeScene(scene) {
   }
   rackGroup.position.set(0.08, 0.06, 9.52);
   frontWing.add(rackGroup);
+
+  // Blue & yellow Step2 toddler water/sand play table tucked neatly under the wall-mounted TV (vid3 030s, 065s!)
+  const wtGroup = new THREE.Group();
+  const wtBlueMat = new THREE.MeshStandardMaterial({ color: 0x3b6cc4, roughness: 0.48 });
+  const wtYellowMat = new THREE.MeshStandardMaterial({ color: 0xe6be38, roughness: 0.52 });
+  const wtBasin = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.16, 14), wtBlueMat));
+  wtBasin.position.y = 0.44;
+  wtGroup.add(wtBasin);
+  for (let l = 0; l < 3; l++) {
+    const a = (l / 3) * Math.PI * 2 + 0.4;
+    const wtLeg = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.42, 8), wtYellowMat));
+    wtLeg.position.set(Math.cos(a) * 0.22, 0.21, Math.sin(a) * 0.22);
+    wtGroup.add(wtLeg);
+  }
+  const wtTower = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.34, 10), wtYellowMat));
+  wtTower.position.y = 0.64;
+  wtGroup.add(wtTower);
+  const wtFunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.04, 0.09, 10), wtBlueMat);
+  wtFunnel.position.y = 0.82;
+  wtGroup.add(wtFunnel);
+  wtGroup.position.set(1.26, 0.06, 9.32);
+  frontWing.add(wtGroup);
+
+  // Recessed dark vertical-slat screen door & threshold step tucked behind the fridge on the sunroom wall (vid3 035s, 045s, 050s!)
+  const screenDoorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.02, 0.05), trimMat);
+  screenDoorTrim.position.set(-0.36, 1.08, 7.22);
+  frontWing.add(screenDoorTrim);
+  const screenDoorPane = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.92, 0.06), new THREE.MeshStandardMaterial({ color: 0x353940, roughness: 0.78 }));
+  screenDoorPane.position.set(-0.36, 1.06, 7.23);
+  frontWing.add(screenDoorPane);
 
   // White upright refrigerator/freezer in back-right corner of Covered Lounge Porch (t_025s.jpg!)
   const fridgeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.36, metalness: 0.08 });
@@ -3930,13 +4082,13 @@ export function buildHomeScene(scene) {
   teddyGroup.position.set(0, 1.38, 0.49);
   santa.add(teddyGroup);
 
-  santa.position.set(6.28, 0, 25.55);
-  santa.rotation.y = -Math.PI / 2 - 0.28;
+  santa.position.set(5.82, 0, 25.05);
+  santa.rotation.y = -Math.PI / 2 - 0.32;
   exportRoot.add(santa);
-  addContactShadow(6.28, 0.025, 25.55, 1.3, 1.3);
-  addCollider(5.68, 6.88, 24.95, 26.15, 2.8);
+  addContactShadow(5.82, 0.025, 25.05, 1.3, 1.3);
+  addCollider(5.22, 6.42, 24.45, 25.65, 2.8);
 
-  // 2) Cute Green Inflatable T-Rex with Lime Belly, Big Eyes, Santa Hat & Yellow Gift Box (road_sheet_0.jpg 24s!)
+  // 2) Cute Green Inflatable T-Rex with Lime Belly, Big Eyes, Santa Hat & Yellow Gift Box (vid3 150s, 615s!)
   const dragon = new THREE.Group();
   const drBellyMat = new THREE.MeshStandardMaterial({ color: 0x9ac86a, roughness: 0.56 });
   const drBody = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), dragonGreen));
@@ -3982,38 +4134,38 @@ export function buildHomeScene(scene) {
   drTail.rotation.x = -Math.PI / 2 - 0.22;
   drTail.position.set(0, 0.26, -0.58);
   dragon.add(drTail);
-  // Little wrapped yellow gift box with red ribbon at the green T-Rex's feet (road_sheet_0.jpg 24s!)
+  // Little wrapped yellow gift box with red ribbon at the green T-Rex's feet
   const drGift = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.26), new THREE.MeshStandardMaterial({ color: 0xe6c84e, roughness: 0.6 })));
   drGift.position.set(0, 0.12, 0.56);
   dragon.add(drGift);
   const drRib = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.25, 0.05), santaRed);
   drRib.position.set(0, 0.12, 0.56);
   dragon.add(drRib);
-  dragon.position.set(7.42, 0, 25.38);
-  dragon.rotation.y = -Math.PI / 2 - 0.12;
+  dragon.position.set(6.28, 0, 23.65);
+  dragon.rotation.y = -Math.PI / 2 - 0.26;
   exportRoot.add(dragon);
-  addContactShadow(7.42, 0.025, 25.38, 1.1, 1.2);
+  addContactShadow(6.28, 0.025, 23.65, 1.1, 1.2);
 
-  // White helical spiral light tree standing right beside the green dragon (road_sheet_0.jpg 24s, fe_30_280s.jpg!)
+  // White helical spiral light tree standing right beside the green T-Rex (vid3 150s, 615s!)
   const drSpiralTree = createHelicalSpiralTree(1.25, 0.28, 6.5);
-  drSpiralTree.position.set(7.12, 0.02, 24.88);
+  drSpiralTree.position.set(6.25, 0.02, 22.72);
   exportRoot.add(drSpiralTree);
 
-  // 3) Cheerful 3-Piece Inflatable Snowmen Family with Carrot Noses, Coal Eyes & Twig Arms (road_sheet_0.jpg 22s!)
+  // 3) Cheerful 3-Piece Inflatable Snowmen Family (red-vest top-hat snowman w/ green mittens, green-sweater snowkid & red tumbling elf-snowman — hr_145s.jpg, 140s!)
   const carrotMat = new THREE.MeshStandardMaterial({ color: 0xe27228, roughness: 0.55 });
   const greenScarfMat = new THREE.MeshStandardMaterial({ color: 0x3b8a48, roughness: 0.6 });
-  function createSnowman(scale = 1.0, scarfMat = santaRed, hatType = 'top') {
+  function createSnowman(scale = 1.0, vestMat = santaRed, hatType = 'top') {
     const sm = new THREE.Group();
     const b1 = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.36 * scale, 12, 10), santaWhite));
     b1.position.y = 0.32 * scale;
     sm.add(b1);
-    const b2 = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.26 * scale, 12, 10), santaWhite));
+    const b2 = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.26 * scale, 12, 10), vestMat));
     b2.position.y = 0.78 * scale;
     sm.add(b2);
     const b3 = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.19 * scale, 12, 10), santaWhite));
     b3.position.y = 1.12 * scale;
     sm.add(b3);
-    // Carrot nose, coal eyes & chest buttons
+    // Carrot nose, coal eyes, rosy cheeks & chest buttons
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.032 * scale, 0.16 * scale, 8), carrotMat);
     nose.rotation.x = Math.PI / 2;
     nose.position.set(0, 1.12 * scale, 0.24 * scale);
@@ -4022,17 +4174,20 @@ export function buildHomeScene(scene) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022 * scale, 6, 6), bootMat);
       eye.position.set(side * 0.068 * scale, 1.17 * scale, 0.175 * scale);
       sm.add(eye);
-      const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * scale, 0.016 * scale, 0.38 * scale, 6), woodPostMat);
-      twig.position.set(side * 0.32 * scale, 0.86 * scale, 0.04 * scale);
-      twig.rotation.z = side * -1.05;
-      sm.add(twig);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * scale, 0.05 * scale, 0.34 * scale, 6), santaWhite);
+      arm.position.set(side * 0.28 * scale, 0.88 * scale, 0.05 * scale);
+      arm.rotation.z = side * -0.78;
+      sm.add(arm);
+      const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.062 * scale, 8, 6), greenScarfMat);
+      mitten.position.set(side * 0.4 * scale, 1.02 * scale, 0.08 * scale);
+      sm.add(mitten);
     }
     for (const by of [0.7, 0.82]) {
       const btn = new THREE.Mesh(new THREE.SphereGeometry(0.025 * scale, 6, 6), bootMat);
       btn.position.set(0, by * scale, 0.255 * scale);
       sm.add(btn);
     }
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.19 * scale, 0.045 * scale, 8, 14), scarfMat);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.19 * scale, 0.045 * scale, 8, 14), vestMat === santaRed ? greenScarfMat : santaRed);
     scarf.rotation.x = Math.PI / 2;
     scarf.position.y = 0.96 * scale;
     sm.add(scarf);
@@ -4044,7 +4199,7 @@ export function buildHomeScene(scene) {
       hatTop.position.y = 1.4 * scale;
       sm.add(hatTop);
     } else {
-      const beanie = new THREE.Mesh(new THREE.ConeGeometry(0.17 * scale, 0.28 * scale, 10), scarfMat);
+      const beanie = new THREE.Mesh(new THREE.ConeGeometry(0.17 * scale, 0.28 * scale, 10), santaRed);
       beanie.position.set(0, 1.38 * scale, -0.02 * scale);
       beanie.rotation.x = -0.2;
       sm.add(beanie);
@@ -4052,24 +4207,25 @@ export function buildHomeScene(scene) {
     return sm;
   }
   const bigSnowman = createSnowman(1.0, santaRed, 'top');
-  bigSnowman.position.set(4.65, 0, 25.68);
-  bigSnowman.rotation.y = -Math.PI / 2 - 0.22;
+  bigSnowman.position.set(5.32, 0, 26.38);
+  bigSnowman.rotation.y = -Math.PI / 2 - 0.34;
   exportRoot.add(bigSnowman);
-  addContactShadow(4.65, 0.025, 25.68, 0.85, 0.85);
+  addContactShadow(5.32, 0.025, 26.38, 0.85, 0.85);
 
-  const greenSnowkid = createSnowman(0.72, greenScarfMat, 'beanie');
-  greenSnowkid.position.set(5.32, 0, 25.42);
-  greenSnowkid.rotation.y = -Math.PI / 2 - 0.15;
+  const greenSnowkid = createSnowman(0.76, greenScarfMat, 'beanie');
+  greenSnowkid.position.set(5.05, 0, 25.92);
+  greenSnowkid.rotation.y = -Math.PI / 2 - 0.28;
   exportRoot.add(greenSnowkid);
 
-  const miniSnowman = createSnowman(0.58, santaRed, 'top');
-  miniSnowman.position.set(3.98, 0, 25.92);
-  miniSnowman.rotation.y = -Math.PI / 2 - 0.3;
+  const miniSnowman = createSnowman(0.58, santaRed, 'beanie');
+  miniSnowman.position.set(4.78, 0, 26.55);
+  miniSnowman.rotation.y = -Math.PI / 2 - 0.36;
+  miniSnowman.rotation.z = 0.42; // playful tumbling pose matching 140s!
   exportRoot.add(miniSnowman);
 
   // Soft warm glow on the inflatable holiday display & trailer in Evening mode
   const holidayLight = new THREE.PointLight(0xffe1a8, 0.0, 12, 1.5);
-  holidayLight.position.set(5.9, 1.9, 25.3);
+  holidayLight.position.set(5.6, 1.9, 25.4);
   exportRoot.add(holidayLight);
   eveningPointLights.push({ light: holidayLight, maxIntensity: 2.6 });
 
@@ -4172,6 +4328,34 @@ export function buildHomeScene(scene) {
   gatePumpkin.scale.set(1.08, 0.86, 1.08);
   gatePumpkin.position.set(-7.05, 0.16, 12.92);
   exportRoot.add(gatePumpkin);
+  // Rustic wooden "GRAB YOUR GEAR" plaque mounted on left fence post just inside the shed-alley gate (vid1 sheet_2.jpg 317s!)
+  const gearC = document.createElement('canvas');
+  gearC.width = 160; gearC.height = 96;
+  const gctx = gearC.getContext('2d');
+  gctx.fillStyle = '#745e47'; gctx.fillRect(0, 0, 160, 96);
+  gctx.strokeStyle = '#3b2e22'; gctx.lineWidth = 6; gctx.strokeRect(3, 3, 154, 90);
+  gctx.fillStyle = '#e8dfd0'; gctx.font = '700 22px system-ui, sans-serif'; gctx.textAlign = 'center';
+  gctx.fillText('GRAB YOUR', 80, 40);
+  gctx.fillText('GEAR', 80, 72);
+  const gearTex = new THREE.CanvasTexture(gearC);
+  gearTex.colorSpace = THREE.SRGBColorSpace;
+  const gearSign = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.4), new THREE.MeshStandardMaterial({ map: gearTex, roughness: 0.85 })));
+  gearSign.position.set(-8.58, 1.06, 12.95);
+  exportRoot.add(gearSign);
+  // 3 slender holiday candy-cane garden stakes lined outside the left shed-alley wooden gate (vid1 sheet_2.jpg 299s!)
+  const gateStakeCols = [candyRedMat, candyWhiteMat, candyGreenMat];
+  for (let s = 0; s < 3; s++) {
+    const sx = -8.15 + s * 0.42;
+    const sz = 14.12 + s * 0.08;
+    for (let seg = 0; seg < 5; seg++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.22, 6), gateStakeCols[(seg + s) % 3]);
+      st.position.set(sx, 0.12 + seg * 0.22, sz);
+      exportRoot.add(st);
+    }
+    const topper = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), silverMetalMat);
+    topper.position.set(sx, 1.24, sz);
+    exportRoot.add(topper);
+  }
 
   const alleyLight = new THREE.PointLight(0xffcb82, 0.0, 12, 1.6);
   alleyLight.position.set(-6.6, 2.5, 2.5);
@@ -4870,7 +5054,7 @@ export function buildHomeScene(scene) {
   minimapFeatures.push({ type: 'fence', x1: -7.8, z1: -17.6, x2: 9.28, z2: -17.6 });
   minimapFeatures.push({ type: 'fence', x1: -7.8, z1: -9.8, x2: -7.8, z2: -17.6 });
 
-  // Trampoline, Blue A-Frame, Geodesic Dome, Cottage Playhouse, Toddler Slide
+  // Trampoline with Real Inward-Curved Arched Fiberglass Enclosure Poles, Top Ring & 2-Step Access Ladder (vid3 455s-470s!)
   const tramp = new THREE.Group();
   const trampR = 1.85;
   const trampMatMesh = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(trampR, trampR, 0.08, 24), darkMetalMat));
@@ -4883,22 +5067,68 @@ export function buildHomeScene(scene) {
   trampPad.rotation.x = Math.PI / 2;
   trampPad.position.y = 0.88;
   tramp.add(trampPad);
+  // W-shaped steel legs under frame
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.68, 8), darkMetalMat);
-    pole.position.set(Math.cos(a) * trampR, 1.34, Math.sin(a) * trampR);
-    tramp.add(pole);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.86, 6), darkMetalMat);
+    leg.position.set(Math.cos(a) * (trampR - 0.06), 0.43, Math.sin(a) * (trampR - 0.06));
+    tramp.add(leg);
+    // Gracefully inward-arched fiberglass enclosure pole curving from frame rim up to top tension ring (455s, 460s!)
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const archCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ca * trampR, 0.84, sa * trampR),
+      new THREE.Vector3(ca * (trampR + 0.14), 1.62, sa * (trampR + 0.14)),
+      new THREE.Vector3(ca * (trampR + 0.04), 2.34, sa * (trampR + 0.04)),
+      new THREE.Vector3(ca * (trampR - 0.18), 2.68, sa * (trampR - 0.18)),
+    ]);
+    tramp.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 12, 0.024, 6, false), darkMetalMat));
   }
+  const topNetRing = new THREE.Mesh(new THREE.TorusGeometry(trampR - 0.18, 0.02, 6, 28), darkMetalMat);
+  topNetRing.rotation.x = Math.PI / 2;
+  topNetRing.position.y = 2.68;
+  tramp.add(topNetRing);
   const netMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(trampR, trampR, 1.82, 24, 1, true),
+    new THREE.CylinderGeometry(trampR - 0.16, trampR, 1.8, 24, 1, true),
     new THREE.MeshStandardMaterial({ color: 0x15181c, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
   );
-  netMesh.position.y = 1.76;
+  netMesh.position.y = 1.78;
   tramp.add(netMesh);
+  // Black 2-step steel trampoline access ladder hooked onto the front (+Z) rim (455s!)
+  const trampLadder = new THREE.Group();
+  for (const lx of [-0.19, 0.19]) {
+    const rail = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.02, 6), darkMetalMat));
+    rail.position.set(lx, 0.45, 0.2);
+    rail.rotation.x = -0.36;
+    trampLadder.add(rail);
+  }
+  for (let r = 0; r < 2; r++) {
+    const rung = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.028, 0.075), darkMetalMat));
+    rung.position.set(0, 0.28 + r * 0.3, 0.26 - r * 0.11);
+    trampLadder.add(rung);
+  }
+  trampLadder.position.set(0.18, 0, trampR + 0.02);
+  tramp.add(trampLadder);
   tramp.position.set(-4.6, 0, -14.2);
   exportRoot.add(tramp);
   addContactShadow(-4.6, 0.025, -14.2, 4.1, 4.1);
   addCollider(-6.5, -2.7, -16.1, -12.3, 3.0);
+
+  // Pair of Mossy Flat-Cut Twin Redwood Stumps & Round Cast-Iron Pit Cover on the wooded trail outside rear-left fence (vid3 480s, 485s, vid1 15s!)
+  const twinStumpMat = new THREE.MeshStandardMaterial({ color: 0x586041, roughness: 0.96 });
+  for (const [sx, sz, sr, sh] of [[-10.8, -14.8, 0.56, 1.08], [-11.6, -15.9, 0.48, 0.86]]) {
+    const sy = computeSceneGroundY(sx, sz);
+    const st = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(sr * 0.9, sr * 1.15, sh, 10), twinStumpMat));
+    st.position.set(sx, sy + sh * 0.42, sz);
+    exportRoot.add(st);
+  }
+  const pitLidX = -9.6, pitLidZ = -13.1;
+  const pitLidY = computeSceneGroundY(pitLidX, pitLidZ);
+  const pitLid = addShadow(new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.38, 0.05, 16),
+    new THREE.MeshStandardMaterial({ color: 0x4b4642, roughness: 0.86, metalness: 0.35 })
+  ));
+  pitLid.position.set(pitLidX, pitLidY + 0.04, pitLidZ);
+  exportRoot.add(pitLid);
 
   const blueFrameMat = new THREE.MeshStandardMaterial({ color: 0x3a56b8, roughness: 0.45, metalness: 0.45 });
   const aFrame = new THREE.Group();
@@ -4947,9 +5177,9 @@ export function buildHomeScene(scene) {
     const v2 = new THREE.Vector3().fromBufferAttribute(posAttr, i + 2);
     addStrut(v0, v1); addStrut(v1, v2); addStrut(v2, v0);
   }
-  domeGroup.position.set(3.45, 0.04, -13.2);
+  domeGroup.position.set(4.55, 0.04, -12.0);
   exportRoot.add(domeGroup);
-  addCollider(1.9, 5.0, -14.7, -11.7, 1.8);
+  addCollider(3.0, 6.1, -13.5, -10.5, 1.8);
 
   // Two-Tone Brick-Red & Stone-Grey Cottage Kids Playhouse + Yellow-and-White Striped Kids Umbrella (f_18_164s.jpg, sheet_3.jpg 380s!)
   const playhouse = new THREE.Group();
@@ -5384,6 +5614,23 @@ export function buildHomeScene(scene) {
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       exportRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(18)), wireMat));
     }
+  }
+  // Pair of bright yellow safety-sleeved steel guy wires anchoring the uphill utility pole into the redwood bank (vid3 525s, 550s, vid1 12s!)
+  const guyTop = new THREE.Vector3(-16.8, 4.5 + 9.2, -2.0);
+  for (const [gx, gz] of [[-12.8, -4.6], [-13.1, 0.8]]) {
+    const gy = computeSceneGroundY(gx, gz);
+    const guyBot = new THREE.Vector3(gx, gy - 0.1, gz);
+    const gDir = guyTop.clone().sub(guyBot);
+    const guyWire = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, gDir.length(), 5), darkMetalMat);
+    guyWire.position.copy(guyBot).add(guyTop).multiplyScalar(0.5);
+    guyWire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), gDir.clone().normalize());
+    exportRoot.add(guyWire);
+    // Bright yellow plastic safety guard sleeve covering the lower 2.4m of each guy wire
+    const sleeveEnd = guyBot.clone().addScaledVector(gDir.clone().normalize(), 2.45);
+    const sleeve = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 2.45, 6), safetyYellowMat));
+    sleeve.position.copy(guyBot).add(sleeveEnd).multiplyScalar(0.5);
+    sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), gDir.clone().normalize());
+    exportRoot.add(sleeve);
   }
 
   const fernSpots = [
