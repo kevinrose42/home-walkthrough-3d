@@ -63996,9 +63996,9 @@ void main() {
 	  // =========================================================================
 	  const roadCtrlPts = [
 	    new Vector3(24.8, -5.95, 45.8),  // Flush T-intersection into Glenwood Dr ("GLENWOOD ACRES" corner!)
-	    new Vector3(19.6, -4.05, 41.2),  // Final straight descent past holiday corner mound & STOP stencil
-	    new Vector3(13.6, -1.95, 36.4),  // Passing yellow "NO OUTLET" sign below vintage trailer
-	    new Vector3(7.0, -0.45, 34.4),   // Sweeping cleanly past trailer nose & ivy triangle
+	    new Vector3(19.6, -4.05, 41.6),  // Final straight descent past holiday corner mound & STOP stencil
+	    new Vector3(13.8, -1.95, 38.2),  // Passing yellow "NO OUTLET" sign behind vintage trailer
+	    new Vector3(6.4, -0.45, 36.2),   // Sweeping cleanly past trailer nose & ivy triangle
 	    new Vector3(-1.5, 0.0, 32.8),    // Flush y = 0.0 across front driveway mouth
 	    new Vector3(-8.4, 0.1, 30.8),    // Sweeping right past Cat Mailbox "120" & front-left driveway corner!
 	    new Vector3(-11, 0.95, 24.8),  // Climbing gently past blue pots & lower spiral trees
@@ -64250,9 +64250,10 @@ void main() {
 	  const apronShape = new Shape();
 	  apronShape.moveTo(-6.55, -27.6);
 	  apronShape.lineTo(7.45, -27.6);
-	  apronShape.lineTo(7.45, -28.6);
-	  apronShape.lineTo(4.8, -30.8);
-	  apronShape.lineTo(2.4, -31.8);
+	  apronShape.lineTo(9.4, -29);
+	  apronShape.lineTo(7.2, -32.4);
+	  apronShape.lineTo(4.6, -32.6);
+	  apronShape.lineTo(2.4, -32.2);
 	  apronShape.lineTo(-1.5, -32.1);
 	  apronShape.lineTo(-6.2, -31.3);
 	  apronShape.lineTo(-8.4, -29.8);
@@ -64996,10 +64997,10 @@ void main() {
 	    exportRoot.add(bx);
 	  }
 	  const logTiers = [
-	    { y: 0.14, count: 24, rMin: 0.11, rMax: 0.18, z0: 16.7, z1: 24.4 },
-	    { y: 0.40, count: 22, rMin: 0.10, rMax: 0.17, z0: 16.9, z1: 24.2 },
-	    { y: 0.65, count: 19, rMin: 0.095, rMax: 0.155, z0: 17.2, z1: 23.9 },
-	    { y: 0.88, count: 14, rMin: 0.085, rMax: 0.14, z0: 17.6, z1: 23.4 },
+	    { y: 0.14, count: 29, rMin: 0.11, rMax: 0.18, z0: 16.7, z1: 26.3 },
+	    { y: 0.40, count: 26, rMin: 0.10, rMax: 0.17, z0: 16.9, z1: 26.0 },
+	    { y: 0.65, count: 23, rMin: 0.095, rMax: 0.155, z0: 17.2, z1: 25.6 },
+	    { y: 0.88, count: 17, rMin: 0.085, rMax: 0.14, z0: 17.6, z1: 25.1 },
 	  ];
 	  for (const tier of logTiers) {
 	    for (let i = 0; i < tier.count; i++) {
@@ -65363,7 +65364,7 @@ void main() {
 	  });
 
 	  // Pair of upright red/white/green candy-cane stakes on the right-hand corner curve of Northridge Dr before the STOP sign (v3_605s_mailbox.jpg!)
-	  for (const [cx, cy, cz, ry] of [[4.25, -0.08, 30.85, -0.45], [5.12, -0.18, 31.35, -0.22]]) {
+	  for (const [cx, cy, cz, ry] of [[4.95, -0.06, 34.05, -0.45], [5.95, -0.18, 34.45, -0.22]]) {
 	    const cornerCane = createCandyCaneStake();
 	    cornerCane.scale.setScalar(0.88);
 	    cornerCane.position.set(cx, cy, cz);
@@ -65718,17 +65719,17 @@ void main() {
 	  exportRoot.add(rightNeighbor);
 
 	  // Detailed Vintage 1970s/80s Travel Trailer + Raised "H E R B S" Wooden Planter Box + Rolled Awning & Rear Spare Tire
-	  // Parked angled ACROSS the far-left (NE) end of the driveway (x=6.1, z=28.8, rotY=-1.02):
-	  // long striped side, door, windows & HERBS planter face WSW back toward the garage, driveway & cat mailbox,
-	  // square rear end sits just past the stacked firewood log wall, and slanted nose/hitch point SE toward the ivy triangle & Northridge Dr!
-	  // Matches v3_80s.jpg, v3_85s.jpg, v3_130s.jpg, v3_140s.jpg, v3_145s.jpg, v3_210s.jpg & v3_605s.jpg!
-	  const trailerPad = addShadow(new Mesh(new BoxGeometry(3.2, 0.06, 6.8), gravelMat), false, true);
-	  trailerPad.position.set(6.1, -0.025, 28.8);
-	  trailerPad.rotation.y = -1.02;
+	  // Tucked cleanly into the far-left (NE) driveway pocket (x=7.2, z=30.8, rotY=-0.76, facing 45° SW toward BOTH garage & cat mailbox!):
+	  // leaves the driveway exit wide open, lines up Dino -> Santa -> Snowmen -> HERBS side-by-side from every camera angle,
+	  // and exposes the back long side dead-on behind the yellow "NO OUTLET" sign (v3_85s, v3_130s, v3_145s, v3_210s, v3_605s, v3_612s)!
+	  const trailerPad = addShadow(new Mesh(new BoxGeometry(2.6, 0.04, 6.2), gravelMat), false, true);
+	  trailerPad.position.set(7.65, -0.025, 31.25);
+	  trailerPad.rotation.y = -0.76;
 	  exportRoot.add(trailerPad);
-	  const trailerPadSkirt = addShadow(new Mesh(new BoxGeometry(3.32, 1.45, 6.92), nbFoundMat), false, true);
-	  trailerPadSkirt.position.set(6.1, -0.76, 28.8);
-	  trailerPadSkirt.rotation.y = -1.02;
+	  // Compact rear retaining curb tucked strictly under the outer ravine side (+X/+Z) so nothing juts out into the concrete driveway!
+	  const trailerPadSkirt = addShadow(new Mesh(new BoxGeometry(1.4, 1.15, 5.8), nbFoundMat), false, true);
+	  trailerPadSkirt.position.set(8.45, -0.62, 31.65);
+	  trailerPadSkirt.rotation.y = -0.76;
 	  exportRoot.add(trailerPadSkirt);
 
 	  const trailer = new Group();
@@ -65924,30 +65925,30 @@ void main() {
 	  herbsBox.position.set(-trW / 2 - 0.36, 0, 1.15);
 	  trailer.add(herbsBox);
 
-	  // Position trailer angled across the far-left (NE) end of the driveway facing back toward the garage & cat mailbox!
-	  trailer.position.set(6.1, 0, 28.8);
-	  trailer.rotation.y = -1.02;
+	  // Position trailer tucked into the far-left (NE) corner pocket facing 45° SW toward both garage & cat mailbox!
+	  trailer.position.set(7.2, 0, 30.8);
+	  trailer.rotation.y = -0.76;
 	  exportRoot.add(trailer);
-	  addContactShadow(6.1, 0.025, 28.8, 5.4, 4.4);
-	  addCollider(3.5, 8.8, 26.5, 31.1, 3.2);
-	  minimapFeatures.push({ type: 'garage', x: 6.1, z: 28.8, w: 5.0, d: 3.6 });
+	  addContactShadow(7.2, 0.025, 30.8, 4.8, 5.2);
+	  addCollider(4.9, 9.6, 28.3, 33.3, 3.2);
+	  minimapFeatures.push({ type: 'garage', x: 7.2, z: 30.8, w: 4.4, d: 4.4 });
 
-	  // Lush ivy triangle & small leaning bay/oak sapling tucked directly beside the caravan nose & driveway exit (v3_140s.jpg, v3_145s.jpg, v3_605s.jpg!)
+	  // Lush ivy triangle & small leaning bay/oak sapling tucked directly beside the caravan nose & driveway exit (v3_140s.jpg, v3_165s.jpg, v3_605s.jpg, v3_612s.jpg!)
 	  const noseIvyMound = addShadow(new Mesh(
-	    new SphereGeometry(1.55, 12, 8),
+	    new SphereGeometry(1.65, 12, 8),
 	    new MeshStandardMaterial({ color: 0x3b5834, roughness: 0.94 })
 	  ), false, true);
-	  noseIvyMound.scale.set(1.15, 0.24, 1.25);
-	  noseIvyMound.position.set(4.55, 0.06, 31.65);
+	  noseIvyMound.scale.set(1.25, 0.24, 1.25);
+	  noseIvyMound.position.set(5.15, 0.06, 33.45);
 	  exportRoot.add(noseIvyMound);
 	  const noseTreeTrunk = addShadow(new Mesh(
 	    new CylinderGeometry(0.075, 0.115, 3.6, 8),
 	    new MeshStandardMaterial({ color: 0x524c44, roughness: 0.95 })
 	  ));
-	  noseTreeTrunk.position.set(4.65, 1.68, 31.72);
+	  noseTreeTrunk.position.set(5.22, 1.68, 33.35);
 	  noseTreeTrunk.rotation.set(0.14, 0, -0.22);
 	  exportRoot.add(noseTreeTrunk);
-	  for (const [cx, cy, cz, cr] of [[4.25, 3.35, 31.95, 1.15], [5.05, 3.65, 31.45, 1.05], [4.55, 4.15, 31.75, 0.95]]) {
+	  for (const [cx, cy, cz, cr] of [[4.85, 3.35, 33.65, 1.15], [5.65, 3.65, 33.15, 1.05], [5.15, 4.15, 33.45, 0.95]]) {
 	    const canopy = addShadow(new Mesh(new DodecahedronGeometry(cr, 1), shrubLeafMats[1]));
 	    canopy.scale.set(1.2, 0.78, 1.15);
 	    canopy.position.set(cx, cy, cz);
@@ -68534,11 +68535,11 @@ void main() {
 	  teddyGroup.position.set(0, 1.38, 0.49);
 	  santa.add(teddyGroup);
 
-	  santa.position.set(5.66, 0, 26.78);
-	  santa.rotation.y = -2.58;
+	  santa.position.set(6.72, 0, 28.71);
+	  santa.rotation.y = -2.33;
 	  exportRoot.add(santa);
-	  addContactShadow(5.66, 0.025, 26.78, 1.3, 1.3);
-	  addCollider(5.06, 6.26, 26.18, 27.38, 2.8);
+	  addContactShadow(6.72, 0.025, 28.71, 1.3, 1.3);
+	  addCollider(6.12, 7.32, 28.11, 29.31, 2.8);
 
 	  // 2) Cute Green Inflatable T-Rex with Wide-Open Toothed Mouth, Pink Tongue, Hugged Teddy Bear & Yellow Gift Box (v3_150s_dino.jpg!)
 	  const dragon = new Group();
@@ -68644,17 +68645,17 @@ void main() {
 	  const drRib = new Mesh(new BoxGeometry(0.27, 0.25, 0.05), santaRed);
 	  drRib.position.set(0, 0.12, 0.56);
 	  dragon.add(drRib);
-	  dragon.position.set(6.69, 0, 26.03);
-	  dragon.rotation.y = -2.48;
+	  dragon.position.set(7.33, 0, 27.69);
+	  dragon.rotation.y = -2.18;
 	  exportRoot.add(dragon);
-	  addContactShadow(6.69, 0.025, 26.03, 1.1, 1.2);
+	  addContactShadow(7.33, 0.025, 27.69, 1.1, 1.2);
 
 	  // Subtle white nylon guy-wire tether cords staking Santa & T-Rex back to the caravan & log-wall border (v3_150s.jpg!)
 	  const tetherMat = new MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.7 });
 	  for (const [p1, p2] of [
-	    [[5.66, 1.45, 26.78], [6.45, 0.14, 27.65]],
-	    [[5.66, 1.45, 26.78], [4.95, 0.14, 28.05]],
-	    [[6.69, 1.05, 26.03], [7.82, 0.18, 25.85]],
+	    [[6.72, 1.45, 28.71], [7.65, 0.14, 29.35]],
+	    [[6.72, 1.45, 28.71], [6.22, 0.14, 29.85]],
+	    [[7.33, 1.05, 27.69], [8.35, 0.18, 27.45]],
 	  ]) {
 	    const tCurve = new LineCurve3(new Vector3(...p1), new Vector3(...p2));
 	    exportRoot.add(new Mesh(new TubeGeometry(tCurve, 4, 0.005, 4, false), tetherMat));
@@ -68662,7 +68663,7 @@ void main() {
 
 	  // White helical spiral light tree standing on the concrete corner right beside the log wall & green T-Rex (v3_150s.jpg, v3_605s.jpg!)
 	  const drSpiralTree = createHelicalSpiralTree(1.32, 0.29, 7.0, true);
-	  drSpiralTree.position.set(7.23, 0.02, 25.29);
+	  drSpiralTree.position.set(7.92, 0.02, 26.99);
 	  exportRoot.add(drSpiralTree);
 
 	  // Large Tan Cardboard Shipping Box, Red Metal Hand-Truck Dolly, Orange Ratchet Strap & Red Mallet along right driveway pavers (v3_85s.jpg, v3_150s.jpg!)
@@ -68726,11 +68727,11 @@ void main() {
 	  malletHead.rotation.x = Math.PI / 2;
 	  malletHead.position.set(-0.19, 0.045, 1.78);
 	  shipGroup.add(malletHead);
-	  shipGroup.position.set(6.65, 0.01, 22.85);
+	  shipGroup.position.set(6.75, 0.01, 21.0);
 	  shipGroup.rotation.y = 0.04;
 	  exportRoot.add(shipGroup);
-	  addContactShadow(6.65, 0.025, 22.85, 1.2, 2.4);
-	  addCollider(6.18, 7.18, 21.7, 24.1, 1.2);
+	  addContactShadow(6.75, 0.025, 21.0, 1.2, 2.4);
+	  addCollider(6.28, 7.28, 19.85, 22.25, 1.2);
 
 	  // 3) Cheerful 3-Piece Inflatable Snowmen Family (red-vest top-hat snowman w/ green mittens, green-sweater snowkid & red tumbling elf-snowman — hr_145s.jpg, 140s!)
 	  const carrotMat = new MeshStandardMaterial({ color: 0xe27228, roughness: 0.55 });
@@ -68788,25 +68789,25 @@ void main() {
 	    return sm;
 	  }
 	  const bigSnowman = createSnowman(1.0, santaRed, 'top');
-	  bigSnowman.position.set(4.67, 0, 27.27);
-	  bigSnowman.rotation.y = -2.62;
+	  bigSnowman.position.set(5.98, 0, 29.40);
+	  bigSnowman.rotation.y = -2.36;
 	  exportRoot.add(bigSnowman);
-	  addContactShadow(4.67, 0.025, 27.27, 0.85, 0.85);
+	  addContactShadow(5.98, 0.025, 29.40, 0.85, 0.85);
 
 	  const greenSnowkid = createSnowman(0.76, greenScarfMat, 'beanie');
-	  greenSnowkid.position.set(4.82, 0, 26.75);
-	  greenSnowkid.rotation.y = -2.56;
+	  greenSnowkid.position.set(6.02, 0, 28.88);
+	  greenSnowkid.rotation.y = -2.3;
 	  exportRoot.add(greenSnowkid);
 
 	  const miniSnowman = createSnowman(0.58, santaRed, 'beanie');
-	  miniSnowman.position.set(4.24, 0, 26.80);
-	  miniSnowman.rotation.y = -2.66;
+	  miniSnowman.position.set(5.53, 0, 29.04);
+	  miniSnowman.rotation.y = -2.38;
 	  miniSnowman.rotation.z = 0.42; // playful tumbling pose matching 140s!
 	  exportRoot.add(miniSnowman);
 
 	  // Soft warm glow on the inflatable holiday display & trailer in Evening mode
 	  const holidayLight = new PointLight(0xffe1a8, 0.0, 12, 1.5);
-	  holidayLight.position.set(5.4, 1.9, 26.8);
+	  holidayLight.position.set(6.4, 1.9, 28.8);
 	  exportRoot.add(holidayLight);
 	  eveningPointLights.push({ light: holidayLight, maxIntensity: 2.6 });
 
@@ -70997,7 +70998,7 @@ void main() {
 	      label: 'Trailer & Santa',
 	      refImg: 'assets/refs/trailer_santa.jpg',
 	      pos: [4.75, 0, 14.2],
-	      lookAt: [5.6, 1.35, 27.5],
+	      lookAt: [6.6, 1.35, 29.5],
 	    },
 	  ];
 
