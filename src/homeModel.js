@@ -485,8 +485,8 @@ export function buildHomeScene(scene) {
       const dz = Math.min(24, -18.5 - z);
       y -= dz * 0.14 + Math.cos(x * 0.3) * 0.14;
     }
-    // Left (-X) mountain slope: keep shed alley (z <= 13.8) flat all the way to the sheds (-8.85), then climb up to the road & Victorian neighbor house!
-    const hillStartX = z > 13.8 ? -7.2 : -8.85;
+    // Left (-X) mountain slope: keep shed alley (z <= 16.9) flat all the way to the sheds (-8.85), then climb up to the road & Victorian neighbor house!
+    const hillStartX = z > 16.9 ? -7.2 : -8.85;
     if (x < hillStartX && z < 35.0) {
       const lr = getLeftRoadAtZ(z);
       const roadEdgeHouse = lr.x + roadHalfW;
@@ -614,12 +614,11 @@ export function buildHomeScene(scene) {
     points: [-38, -20, 0, 20, 40, 58].map((z) => ({ x: glenwoodX, z })),
   });
 
-  // Long Stamped Ashlar Concrete Driveway (+Z: 13.4 .. 28.2) + Smooth Flared Polygonal Road-Mouth Apron!
-  // Matches real driveway length & diagonal left-front merge into the mountain road (r_25_050s.jpg, r_47_094s.jpg!)
-  const driveway = createWorldTiledBox(14.0, 0.08, 15.0, paverMat, 1.75, 1.75);
-  driveway.position.set(0.45, -0.02, 20.8);
+  // Long Stamped Ashlar Concrete Driveway (+Z: 16.4 .. 28.4) + Smooth Flared Polygonal Road-Mouth Apron!
+  const driveway = createWorldTiledBox(14.0, 0.08, 12.0, paverMat, 1.75, 1.75);
+  driveway.position.set(0.45, -0.02, 22.4);
   exportRoot.add(driveway);
-  minimapFeatures.push({ type: 'driveway', x: 0.45, z: 20.8, w: 14.0, d: 15.0 });
+  minimapFeatures.push({ type: 'driveway', x: 0.45, z: 22.4, w: 14.0, d: 12.0 });
 
   // Custom flared concrete driveway apron curving smoothly into the road edge with zero boxy overhang!
   const apronShape = new THREE.Shape();
@@ -648,17 +647,17 @@ export function buildHomeScene(scene) {
   exportRoot.add(driveApron);
   minimapFeatures.push({ type: 'driveway', x: -1.6, z: 29.7, w: 11.4, d: 4.2 });
 
-  // Left-side stamped concrete walkway (shed alley)
-  const leftWalk = createWorldTiledBox(4.0, 0.08, 24.0, paverMat, 1.75, 1.75);
-  leftWalk.position.set(-6.7, -0.02, 2.3);
+  // Left-side stamped concrete walkway (shed alley meeting z=16.5 gate & driveway seamlessly!)
+  const leftWalk = createWorldTiledBox(4.0, 0.08, 26.4, paverMat, 1.75, 1.75);
+  leftWalk.position.set(-6.7, -0.02, 3.5);
   exportRoot.add(leftWalk);
-  minimapFeatures.push({ type: 'walkway', x: -6.7, z: 2.3, w: 4.0, d: 24.0 });
+  minimapFeatures.push({ type: 'walkway', x: -6.7, z: 3.5, w: 4.0, d: 26.4 });
 
-  // Right-side stamped concrete walkway (from driveway past garage & covered porch to front deck steps!)
-  const rightWalk = createWorldTiledBox(3.8, 0.08, 7.6, paverMat, 1.75, 1.75);
-  rightWalk.position.set(5.55, -0.02, 10.6);
+  // Right-side stamped concrete walkway (from front deck steps z=6.8 past spacious covered porch & stepped-out garage wall to driveway z=16.6!)
+  const rightWalk = createWorldTiledBox(3.8, 0.08, 9.8, paverMat, 1.75, 1.75);
+  rightWalk.position.set(5.55, -0.02, 11.7);
   exportRoot.add(rightWalk);
-  minimapFeatures.push({ type: 'walkway', x: 5.55, z: 10.6, w: 3.8, d: 7.6 });
+  minimapFeatures.push({ type: 'walkway', x: 5.55, z: 11.7, w: 3.8, d: 9.8 });
 
   // Right-side river-rock pebble gravel bed running flush from the house wall (+6.32) to the outer ravine edge (+9.58) (fe_02_224s.jpg, fe_11_242s.jpg!)
   const rightGravel = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.06, 30.5), gravelMat), false, true);
@@ -679,9 +678,9 @@ export function buildHomeScene(scene) {
     new THREE.MeshStandardMaterial({ color: 0x7aa444, roughness: 0.88 }),
     new THREE.MeshStandardMaterial({ color: 0x678f38, roughness: 0.9 }),
   ];
-  for (let b = 0; b < 13; b++) {
-    const bz = 5.2 + b * 0.96;
-    const bx = 9.05 - (bz > 12.0 ? (bz - 12.0) * 0.12 : 0);
+  for (let b = 0; b < 14; b++) {
+    const bz = 5.2 + b * 0.94;
+    const bx = 9.05 - (bz > 14.0 ? (bz - 14.0) * 0.12 : 0);
     const bush = createShrub({ radius: 0.34 + (b % 3) * 0.05, height: 0.36 + (b % 2) * 0.08, leafMats: limeShrubMats, seed: 700 + b });
     bush.position.set(bx, 0.01, bz);
     exportRoot.add(bush);
@@ -1365,17 +1364,17 @@ export function buildHomeScene(scene) {
   const logBarkMatB = new THREE.MeshStandardMaterial({ color: 0x6f665a, roughness: 0.95 });
   let logSeed = 1337;
   const logRand = () => { logSeed = (logSeed * 16807) % 2147483647; return (logSeed - 1) / 2147483646; };
-  // Continue boxwood border from z=13.5..16.5, then build the 4-tier stacked cut-log wall z=16.7..24.4!
-  for (let i = 0; i < 6; i++) {
+  // Continue boxwood border past the stepped-out garage wall from z=13.8..17.8, then build the 4-tier stacked cut-log wall z=18.2..26.3!
+  for (let i = 0; i < 8; i++) {
     const bx = createShrub({ radius: 0.34, height: 0.38, leafMats: shrubLeafMats, seed: 310 + i });
-    bx.position.set(7.85 + (logRand() - 0.5) * 0.18, 0, 13.8 + i * 0.52);
+    bx.position.set(7.85 + (logRand() - 0.5) * 0.18, 0, 13.8 + i * 0.54);
     exportRoot.add(bx);
   }
   const logTiers = [
-    { y: 0.14, count: 29, rMin: 0.11, rMax: 0.18, z0: 16.7, z1: 26.3 },
-    { y: 0.40, count: 26, rMin: 0.10, rMax: 0.17, z0: 16.9, z1: 26.0 },
-    { y: 0.65, count: 23, rMin: 0.095, rMax: 0.155, z0: 17.2, z1: 25.6 },
-    { y: 0.88, count: 17, rMin: 0.085, rMax: 0.14, z0: 17.6, z1: 25.1 },
+    { y: 0.14, count: 25, rMin: 0.11, rMax: 0.18, z0: 18.2, z1: 26.3 },
+    { y: 0.40, count: 22, rMin: 0.10, rMax: 0.17, z0: 18.4, z1: 26.0 },
+    { y: 0.65, count: 19, rMin: 0.095, rMax: 0.155, z0: 18.7, z1: 25.6 },
+    { y: 0.88, count: 15, rMin: 0.085, rMax: 0.14, z0: 19.0, z1: 25.1 },
   ];
   for (const tier of logTiers) {
     for (let i = 0; i < tier.count; i++) {
@@ -1396,20 +1395,20 @@ export function buildHomeScene(scene) {
   }
   // Black poly drip-irrigation line, scattered terracotta bricks & lavender/blue succulent pots along base of stacked logs (v3_120s_logs.jpg, v3_150s_dino.jpg!)
   const dripCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(7.24, 0.03, 16.5),
-    new THREE.Vector3(7.16, 0.03, 18.4),
-    new THREE.Vector3(7.28, 0.03, 20.6),
-    new THREE.Vector3(7.18, 0.03, 22.8),
+    new THREE.Vector3(7.24, 0.03, 18.1),
+    new THREE.Vector3(7.16, 0.03, 20.1),
+    new THREE.Vector3(7.28, 0.03, 22.2),
+    new THREE.Vector3(7.18, 0.03, 24.4),
   ]);
   exportRoot.add(new THREE.Mesh(new THREE.TubeGeometry(dripCurve, 24, 0.014, 5, false), darkMetalMat));
   const terraBrickMat = new THREE.MeshStandardMaterial({ color: 0x8f6e59, roughness: 0.92 });
-  for (const [bx, bz, bry] of [[7.12, 17.4, 0.35], [7.06, 18.1, -0.42], [7.18, 19.2, 0.18]]) {
+  for (const [bx, bz, bry] of [[7.12, 18.9, 0.35], [7.06, 19.6, -0.42], [7.18, 20.6, 0.18]]) {
     const tBrick = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.21), terraBrickMat));
     tBrick.position.set(bx, 0.03, bz);
     tBrick.rotation.y = bry;
     exportRoot.add(tBrick);
   }
-  for (const [px, pz, pCol, pSeed] of [[7.15, 20.95, 0x625a9c, 91], [7.22, 21.55, 0x667892, 92]]) {
+  for (const [px, pz, pCol, pSeed] of [[7.15, 22.1, 0x625a9c, 91], [7.22, 22.7, 0x667892, 92]]) {
     const lPot = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.16, 10), new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.45 })));
     lPot.position.set(px, 0.08, pz);
     exportRoot.add(lPot);
@@ -1544,7 +1543,7 @@ export function buildHomeScene(scene) {
     const wx = lx - 10.8;
     const wz = lz + 7.5;
     const lr = getLeftRoadAtZ(wz);
-    const wallX = wz > 13.8 ? -6.75 : -8.75;
+    const wallX = wz > 16.9 ? -6.75 : -8.75;
     const roadEdgeX = lr.x + roadHalfW + 0.05;
     const t = THREE.MathUtils.clamp((wallX - wx) / Math.max(1.2, wallX - roadEdgeX), 0, 1);
     const zFade = wz > 25.0 ? THREE.MathUtils.clamp(1 - (wz - 25.0) / 3.8, 0, 1) : 1;
@@ -3213,7 +3212,7 @@ export function buildHomeScene(scene) {
       miniSlide.add(bolt);
     }
   }
-  miniSlide.position.set(3.98, 0, fdMaxZ + 0.04);
+  miniSlide.position.set(4.18, 0, fdMaxZ + 0.04);
   frontDeckGroup.add(miniSlide);
 
   // Autumn Pumpkins, Gourds, Terracotta & Lavender-Blue Succulent Pots, White Fluted Bowl & Birch Tree along Deck Railing (v3_665s_cat.jpg!)
@@ -3428,23 +3427,33 @@ export function buildHomeScene(scene) {
   frontWing.name = 'FrontGarageAndLoungeWing';
   exportRoot.add(frontWing);
 
-  // Single-story wing: x = -4.8 .. +3.6 (width 8.4m, center x = -0.6), z = +3.9 .. +13.4 (9.5m long)
-  // Calibrated to USGS 3DEP LiDAR 17.4° (3.8:12) roof pitch
+  // Single-story wing calibrated to USGS 3DEP LiDAR + aerial ortho + Video 3 T1-11 groove measurements:
+  // Sunroom (z=3.9..7.2, 3.3m) + Covered Lounge Porch (z=7.2..11.7, 4.5m wide x 4.7m deep) + Stepped-out Garage (z=11.7..16.5, 4.8m deep, +0.85m North step-out!)
   const garW = 8.4;
   const garCx = -0.6;
   const garH = 2.86;
   const garRise = 1.31;
+  const slopeTan = garRise / (garW / 2);
+  const porchSlopeAngle = Math.atan2(garRise, garW / 2);
   const wingZStart = 3.9;
-  const wingZEnd = 13.4;
-  const wingLen = wingZEnd - wingZStart; // 9.5m
+  const porchZStart = 7.2;
+  const porchZEnd = 11.7;
+  const porchW = porchZEnd - porchZStart; // 4.50m (real ~14.8ft vs previous cramped 2.60m!)
+  const porchCz = (porchZStart + porchZEnd) / 2; // 9.45
+  const porchBackX = -1.1; // 4.70m deep (x = -1.1 .. +3.6)
+  const wingZEnd = 16.5;
+  const wingLen = wingZEnd - wingZStart; // 12.6m
+  const garStepOut = 0.85; // Real +0.85-0.90m North (+X) garage wall & eave step-out (v3_05s.jpg, aerial photo & LiDAR!)
+  const garStepMaxX = 3.6 + garStepOut; // +4.45
+  const garStepEaveH = garH - garStepOut * slopeTan; // 2.595m
 
   // A) Enclosed Sunroom/Office Volume behind Front Deck (x = -4.8 .. +3.6, z = 3.9 .. 7.2)
-  const sunD = 3.3;
+  const sunD = porchZStart - wingZStart; // 3.3m
   const sunBox = createWorldTiledBox(garW, garH, sunD, sidingMat, 2.35, 2.35);
-  sunBox.position.set(garCx, garH / 2, 3.9 + sunD / 2);
+  sunBox.position.set(garCx, garH / 2, wingZStart + sunD / 2);
   frontWing.add(sunBox);
-  addCollider(-4.8, 3.6, 3.9, 7.2, 6);
-  minimapFeatures.push({ type: 'house', x: garCx, z: 3.9 + sunD / 2, w: garW, d: sunD });
+  addCollider(-4.8, 3.6, wingZStart, porchZStart, 6);
+  minimapFeatures.push({ type: 'house', x: garCx, z: wingZStart + sunD / 2, w: garW, d: sunD });
 
   // 3 Tall Floor-to-Ceiling Sunroom/Office Glass Windows facing +X onto the Raised Front Deck with warm backlit interior shelving (hr_650s.jpg, 660s!)
   const deckSunC = document.createElement('canvas');
@@ -3474,58 +3483,75 @@ export function buildHomeScene(scene) {
     frontWing.add(dPane);
   }
 
-  // B) Left-side Enclosed Hallway beside Covered Porch (x = -4.8 .. -0.8, z = 7.2 .. 9.8)
-  const hallW = 4.0;
-  const hallD = 2.6;
+  // B) Left-side Enclosed Hallway beside Covered Porch (x = -4.8 .. -1.1, z = 7.2 .. 11.7)
+  const hallW = porchBackX - (-4.8); // 3.70m
+  const hallD = porchW; // 4.50m
   const hallBox = createWorldTiledBox(hallW, garH, hallD, sidingMat, 2.35, 2.35);
-  hallBox.position.set(-2.8, garH / 2, 7.2 + hallD / 2);
+  hallBox.position.set(-4.8 + hallW / 2, garH / 2, porchCz);
   frontWing.add(hallBox);
-  addCollider(-4.8, -0.8, 7.2, 9.8, 6);
+  // Real back-right interior corner chase pillar next to copper water-heater pipes & recessed screen door (v3_35s.jpg!)
+  const cornerChase = createWorldTiledBox(0.56, garH + 0.96, 0.92, sidingMat, 2.35, 2.35);
+  cornerChase.position.set(porchBackX + 0.28, (garH + 0.96) / 2, porchZStart + 0.46);
+  frontWing.add(cornerChase);
+  addCollider(-4.8, porchBackX, porchZStart, porchZEnd, 6);
+  addCollider(porchBackX, porchBackX + 0.56, porchZStart, porchZStart + 0.92, 4);
 
-  // C) Open-Air Walkable Covered Lounge Porch (x = -0.8 .. +3.6, z = 7.2 .. 9.8 — fe_28_276s.jpg, fe_18_254s.jpg!)
-  const porchFloor = createWorldTiledBox(4.4, 0.08, 2.7, paverMat, 1.65, 1.65);
-  porchFloor.position.set(1.4, 0.02, 8.5);
+  // C) Open-Air Walkable Covered Lounge Porch (x = -1.1 .. +3.6 [4.7m deep], z = 7.2 .. 11.7 [4.5m wide] — v3_25s.jpg, v3_30s.jpg, v3_35s.jpg!)
+  const porchDepth = 3.6 - porchBackX; // 4.70m
+  const porchCx = (porchBackX + 3.6) / 2; // 1.25
+  const porchFloor = createWorldTiledBox(porchDepth, 0.08, porchW + 0.08, paverMat, 1.65, 1.65);
+  porchFloor.position.set(porchCx, 0.02, porchCz);
   frontWing.add(porchFloor);
-  minimapFeatures.push({ type: 'porch', x: 1.4, z: 8.5, w: 4.4, d: 2.7 });
+  minimapFeatures.push({ type: 'porch', x: porchCx, z: porchCz, w: porchDepth, d: porchW + 0.08 });
 
-  // Vaulted Cathedral Ceiling Side Infill Triangles + Exposed White Sloped Ceiling Rafters (fe_18_254s.jpg, fe_28_276s.jpg!)
-  const porchSlopeAngle = Math.atan2(garRise, garW / 2);
-  const porchRiseSpan = (3.6 - (-0.8)) * (garRise / (garW / 2)); // 1.51m vertical rise from opening to back wall
+  // Vaulted Cathedral Ceiling Side Infill Triangles accurately peaking at ridge (x = garCx = -0.60, y = 4.17) + Exposed White Sloped Ceiling Rafters (v3_35s.jpg!)
+  const porchBackY = garH + garRise - (garCx - porchBackX) * slopeTan;
   const porchVaultShape = new THREE.Shape();
-  porchVaultShape.moveTo(-0.8, garH - 0.02);
+  porchVaultShape.moveTo(porchBackX, garH - 0.02);
   porchVaultShape.lineTo(3.6, garH - 0.02);
-  porchVaultShape.lineTo(-0.8, garH + porchRiseSpan);
+  porchVaultShape.lineTo(garCx, garH + garRise);
+  porchVaultShape.lineTo(porchBackX, porchBackY);
   porchVaultShape.closePath();
   const porchVaultGeo = new THREE.ShapeGeometry(porchVaultShape);
-  const porchVaultMat = new THREE.MeshStandardMaterial({ color: 0xa4b0c0, roughness: 0.85, side: THREE.DoubleSide });
-  for (const vz of [7.21, 9.79]) {
+  const porchVaultMat = new THREE.MeshStandardMaterial({ color: 0xaeb9c8, roughness: 0.85, side: THREE.DoubleSide });
+  for (const vz of [porchZStart + 0.01, porchZEnd - 0.01]) {
     const vTriMesh = new THREE.Mesh(porchVaultGeo, porchVaultMat);
     vTriMesh.position.z = vz;
     frontWing.add(vTriMesh);
   }
-  // Back wall upper infill reaching cleanly up to the vaulted ridge at x = -0.79
+  // Back wall upper infill reaching cleanly up to the vaulted slope at x = porchBackX + 0.01
   const backUpperWall = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.62, 1.65),
-    new THREE.MeshStandardMaterial({ color: 0xa4b0c0, roughness: 0.86 })
+    new THREE.PlaneGeometry(porchW + 0.02, 1.48),
+    new THREE.MeshStandardMaterial({ color: 0xaeb9c8, roughness: 0.86 })
   );
   backUpperWall.rotation.y = Math.PI / 2;
-  backUpperWall.position.set(-0.79, 3.5, 8.5);
+  backUpperWall.position.set(porchBackX + 0.01, 3.36, porchCz);
   frontWing.add(backUpperWall);
 
-  // 5 Crisp Exposed White Vaulted Ceiling Rafters + Ridge Trim Beam inside Covered Porch
-  const porchRafterLen = Math.hypot(4.36, porchRiseSpan);
-  for (const rz of [7.38, 7.94, 8.5, 9.06, 9.62]) {
+  // 7 Crisp Exposed White Vaulted Ceiling Rafters + Ridge Beam + Crossbeam inside spacious 4.5m Covered Porch (v3_35s.jpg!)
+  const porchRafterLen = Math.hypot(3.6 - garCx, garRise);
+  const porchBackRafterLen = Math.hypot(garCx - porchBackX, (garCx - porchBackX) * slopeTan);
+  for (let ri = 0; ri < 7; ri++) {
+    const rz = porchZStart + 0.16 + (ri / 6) * (porchW - 0.32);
     const rafter = new THREE.Mesh(new THREE.BoxGeometry(porchRafterLen, 0.14, 0.065), trimMat);
-    rafter.position.set(1.4, garH + porchRiseSpan * 0.49 - 0.08, rz);
+    rafter.position.set((garCx + 3.6) / 2, garH + garRise * 0.5 - 0.08, rz);
     rafter.rotation.z = -porchSlopeAngle;
     frontWing.add(rafter);
+    const backRafter = new THREE.Mesh(new THREE.BoxGeometry(porchBackRafterLen + 0.06, 0.14, 0.065), trimMat);
+    backRafter.position.set((porchBackX + garCx) / 2, (porchBackY + garH + garRise) * 0.5 - 0.08, rz);
+    backRafter.rotation.z = porchSlopeAngle;
+    frontWing.add(backRafter);
   }
-  const porchRidgeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 2.64), trimMat);
-  porchRidgeTrim.position.set(-0.72, garH + porchRiseSpan - 0.12, 8.5);
+  const porchRidgeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, porchW + 0.04), trimMat);
+  porchRidgeTrim.position.set(garCx, garH + garRise - 0.1, porchCz);
   frontWing.add(porchRidgeTrim);
+  // White collar crossbeam supporting the brushed-nickel ceiling fan (v3_35s.jpg!)
+  const fanCrossBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, porchW + 0.02), trimMat);
+  fanCrossBeam.position.set(1.52, 3.42, porchCz);
+  frontWing.add(fanCrossBeam);
 
-  // TWO Tall Sunlit White-Trimmed Sunroom Interior Glass Windows on right porch wall (z = 7.21 facing +Z, t_040s.jpg!)
-  // Left window (x = 0.58): backlit home office with dual monitors; Right window (x = 2.02): backlit Star Wars & Star Trek LEGO ship display shelf!
+  // TWO Tall Sunlit White-Trimmed Sunroom Interior Glass Windows on right porch wall (z = 7.21 facing +Z, v3_40s.jpg!)
+  // Left window (x = 1.05): backlit home office with dual monitors; Right window (x = 2.42): backlit Star Wars & Star Trek LEGO ship display shelf!
   function createSunroomWindowInteriorTex(isLegoShelf) {
     const cv = document.createElement('canvas');
     cv.width = 256; cv.height = 448;
@@ -3537,37 +3563,30 @@ export function buildHomeScene(scene) {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 256, 448);
     if (!isLegoShelf) {
-      // Back doorway & grey drapes
       ctx.fillStyle = '#d4ccb4'; ctx.fillRect(42, 36, 172, 230);
       ctx.fillStyle = '#5c5f66'; ctx.fillRect(28, 30, 24, 210); ctx.fillRect(204, 30, 24, 210);
       ctx.strokeStyle = '#33363c'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(22, 34); ctx.lineTo(234, 34); ctx.stroke();
-      // Overhead desk lamp bar & warm orange acoustic baffle
       ctx.fillStyle = '#cf6d58'; ctx.fillRect(102, 118, 66, 56);
       ctx.fillStyle = '#f2ede0'; ctx.fillRect(82, 108, 104, 14);
-      // Dual wide dark Dell monitors on white standing desk
       ctx.fillStyle = '#2d3138'; ctx.fillRect(18, 206, 220, 102);
       ctx.fillStyle = '#40454e'; ctx.fillRect(24, 212, 100, 90); ctx.fillRect(132, 212, 100, 90);
       ctx.fillStyle = '#d4d6da'; ctx.fillRect(122, 174, 12, 152);
       ctx.fillStyle = '#ecebe4'; ctx.fillRect(12, 314, 232, 14);
-      ctx.fillStyle = '#3d4046'; ctx.fillRect(88, 336, 86, 58); // desk chair silhouette
+      ctx.fillStyle = '#3d4046'; ctx.fillRect(88, 336, 86, 58);
     } else {
-      // Black steel 4-tier glass display case packed with UCS LEGO ships (t_040s.jpg!)
       ctx.strokeStyle = '#2b2e33'; ctx.lineWidth = 7;
       ctx.strokeRect(24, 14, 208, 312);
       for (const sy of [88, 176, 266, 326]) {
         ctx.fillStyle = '#2b2e33'; ctx.fillRect(22, sy, 212, 8);
       }
-      // Tier 1: Imperial Star Destroyer wedge
       ctx.fillStyle = '#a4a8ae';
       ctx.beginPath(); ctx.moveTo(56, 76); ctx.lineTo(212, 74); ctx.lineTo(188, 22); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#7c8188'; ctx.fillRect(156, 40, 34, 20);
-      // Tier 2: USS Enterprise saucer + nacelles
       ctx.fillStyle = '#b4b8bc';
       ctx.beginPath(); ctx.ellipse(112, 134, 48, 10, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillRect(132, 142, 68, 14);
       ctx.fillStyle = '#30343a'; ctx.fillRect(136, 156, 8, 20);
-      // Tier 3: X-Wing (left) & hexagonal TIE Fighter (right)
       ctx.fillStyle = '#c8ccd0';
       ctx.beginPath(); ctx.moveTo(46, 214); ctx.lineTo(126, 250); ctx.lineTo(120, 256); ctx.lineTo(42, 222); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(46, 254); ctx.lineTo(126, 218); ctx.lineTo(120, 212); ctx.lineTo(42, 246); ctx.closePath(); ctx.fill();
@@ -3576,14 +3595,12 @@ export function buildHomeScene(scene) {
       ctx.beginPath(); ctx.moveTo(154, 192); ctx.lineTo(206, 192); ctx.lineTo(220, 228); ctx.lineTo(206, 262); ctx.lineTo(154, 262); ctx.lineTo(140, 228); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#9ea4ac'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(154, 192); ctx.lineTo(206, 262); ctx.moveTo(206, 192); ctx.lineTo(154, 262); ctx.moveTo(140, 228); ctx.lineTo(220, 228); ctx.stroke();
-      // Lower transom pane: white mullion bar + Millennium Falcon & Tantive IV
       ctx.fillStyle = '#e8eaed'; ctx.fillRect(0, 336, 256, 26);
       ctx.fillStyle = '#686d75'; ctx.fillRect(22, 368, 212, 64);
       ctx.fillStyle = '#b6babf';
       ctx.beginPath(); ctx.ellipse(78, 398, 42, 16, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillRect(134, 392, 82, 16);
     }
-    // Subtle window glass specular highlight
     const sheen = ctx.createLinearGradient(0, 0, 256, 448);
     sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
     sheen.addColorStop(0.5, 'rgba(255,255,255,0.03)');
@@ -3595,14 +3612,14 @@ export function buildHomeScene(scene) {
     return tex;
   }
   const sunroomWinSpecs = [
-    { x: 0.58, isLego: false },
-    { x: 2.02, isLego: true },
+    { x: 1.05, isLego: false },
+    { x: 2.42, isLego: true },
   ];
   for (const sw of sunroomWinSpecs) {
-    placeWindow(frontWing, { w: 1.06, h: 1.94, cols: 1, rows: 1 }, sw.x, 1.52, 7.21, 0);
+    placeWindow(frontWing, { w: 1.08, h: 1.94, cols: 1, rows: 1 }, sw.x, 1.52, porchZStart + 0.01, 0);
     const innerTex = createSunroomWindowInteriorTex(sw.isLego);
     const innerView = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.94, 1.82),
+      new THREE.PlaneGeometry(0.96, 1.82),
       new THREE.MeshStandardMaterial({
         map: innerTex,
         emissiveMap: innerTex,
@@ -3611,92 +3628,91 @@ export function buildHomeScene(scene) {
         roughness: 0.18,
       })
     );
-    innerView.position.set(sw.x, 1.52, 7.255);
+    innerView.position.set(sw.x, 1.52, porchZStart + 0.055);
     frontWing.add(innerView);
   }
   // White louvered exterior foundation air grille centered below right sunroom window (v3_40s.jpg!)
   const sunGrille = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.03), trimMat);
-  sunGrille.position.set(2.02, 0.34, 7.22);
+  sunGrille.position.set(2.42, 0.34, porchZStart + 0.02);
   frontWing.add(sunGrille);
   for (let sl = 0; sl < 5; sl++) {
     const louver = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.014, 0.038), darkMetalMat);
-    louver.position.set(2.02, 0.27 + sl * 0.034, 7.225);
+    louver.position.set(2.42, 0.27 + sl * 0.034, porchZStart + 0.025);
     frontWing.add(louver);
   }
 
-  // Colorful patterned outdoor rug inside Covered Lounge Porch (fe_28_276s.jpg, t_025s.jpg!)
+  // Spacious colorful patterned outdoor rug centered inside Covered Lounge Porch (v3_25s.jpg, v3_30s.jpg!)
   const porchRug = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 2.15),
+    new THREE.PlaneGeometry(3.3, 2.85),
     new THREE.MeshStandardMaterial({ map: createDeckRugTexture(), roughness: 0.94 })
   );
   porchRug.rotation.x = -Math.PI / 2;
-  porchRug.position.set(1.35, 0.068, 8.52);
+  porchRug.position.set(1.18, 0.068, 9.58);
   frontWing.add(porchRug);
 
-  // "gather" cursive + floral medallions + 4-wing butterflies wall art on back wall of porch (x = -0.78 facing +X, unobstructed per t_025s.jpg!)
+  // "gather" cursive + floral medallions + 4-wing butterflies wall art across spacious 4.5m back wall (x = -1.08 facing +X, v3_25s.jpg!)
   const gatherWall = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 2.75),
+    new THREE.PlaneGeometry(porchW, 2.75),
     new THREE.MeshStandardMaterial({ map: createPorchGatherWallTexture(), roughness: 0.85 })
   );
   gatherWall.rotation.y = Math.PI / 2;
-  gatherWall.position.set(-0.78, 1.48, 8.5);
+  gatherWall.position.set(porchBackX + 0.02, 1.48, porchCz);
   frontWing.add(gatherWall);
 
-  // White-trimmed side garage service door directly behind the black RC shelving rack on left interior wall (z = 9.77, t_025s.jpg!)
+  // White-trimmed side garage service door directly behind the black RC shelving rack on left interior wall (z = 11.67, v3_25s.jpg, v3_30s.jpg!)
   const garSideDoorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 2.08, 0.04), trimMat);
-  garSideDoorTrim.position.set(0.08, 1.08, 9.77);
+  garSideDoorTrim.position.set(-0.12, 1.08, porchZEnd - 0.03);
   frontWing.add(garSideDoorTrim);
   const garSideDoorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.98, 0.05), new THREE.MeshStandardMaterial({ color: 0x5c6472, roughness: 0.78 }));
-  garSideDoorPanel.position.set(0.08, 1.05, 9.76);
+  garSideDoorPanel.position.set(-0.12, 1.05, porchZEnd - 0.04);
   frontWing.add(garSideDoorPanel);
 
-  // Wall-mounted flat-screen TV + black 4-tier storage shelving rack on left interior wall (z = 9.76 facing -Z, fe_28_276s.jpg, t_025s.jpg!)
-  const porchTV = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 0.055), darkMetalMat);
-  porchTV.position.set(1.18, 1.88, 9.76);
+  // Wall-mounted flat-screen TV + black 4-tier RC monster-truck shelving rack on left interior wall (z = 11.66 facing -Z, v3_30s.jpg!)
+  const porchTV = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.58, 0.055), darkMetalMat);
+  porchTV.position.set(1.08, 1.88, porchZEnd - 0.04);
   frontWing.add(porchTV);
   const porchTVScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.89, 0.52),
+    new THREE.PlaneGeometry(0.9, 0.52),
     new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.18, metalness: 0.25 })
   );
   porchTVScreen.rotation.y = Math.PI;
-  porchTVScreen.position.set(1.18, 1.88, 9.73);
+  porchTVScreen.position.set(1.08, 1.88, porchZEnd - 0.07);
   frontWing.add(porchTVScreen);
 
   const rackGroup = new THREE.Group();
   for (const rx of [-0.42, 0.42]) {
     for (const rz of [-0.18, 0.18]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.56, 6), darkMetalMat);
-      post.position.set(rx, 0.78, rz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1.62, 6), darkMetalMat);
+      post.position.set(rx, 0.81, rz);
       rackGroup.add(post);
     }
   }
   const rcBodyColors = [0xc93b32, 0x3b6cb8, 0xd8a832];
   for (let sh = 0; sh < 4; sh++) {
     const shelf = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.03, 0.38), darkMetalMat));
-    shelf.position.y = 0.16 + sh * 0.44;
+    shelf.position.y = 0.16 + sh * 0.46;
     rackGroup.add(shelf);
-    // RC monster trucks with chunky black off-road tires parked on shelves 0..2 (t_025s.jpg!)
     if (sh < 3) {
       const rcBody = new THREE.Mesh(
         new THREE.BoxGeometry(0.46, 0.15, 0.24),
         new THREE.MeshStandardMaterial({ color: rcBodyColors[sh], roughness: 0.45 })
       );
-      rcBody.position.set(0, 0.32 + sh * 0.44, 0);
+      rcBody.position.set(0, 0.32 + sh * 0.46, 0);
       rackGroup.add(rcBody);
       for (const tx of [-0.18, 0.18]) {
         for (const tz of [-0.13, 0.13]) {
           const rcWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.055, 10), darkMetalMat);
           rcWheel.rotation.x = Math.PI / 2;
-          rcWheel.position.set(tx, 0.25 + sh * 0.44, tz);
+          rcWheel.position.set(tx, 0.25 + sh * 0.46, tz);
           rackGroup.add(rcWheel);
         }
       }
     }
   }
-  rackGroup.position.set(0.08, 0.06, 9.52);
+  rackGroup.position.set(-0.12, 0.06, porchZEnd - 0.28);
   frontWing.add(rackGroup);
 
-  // Blue & lime-green Step2 toddler spiral water play table + beside 5-gal jug + rustic white X trail signpost under TV (v3_30s_porch.jpg!)
+  // Blue & lime-green Step2 toddler spiral water play table + 5-gal water jug + rustic white X trail signpost under TV (v3_30s.jpg!)
   const wtGroup = new THREE.Group();
   const wtBlueMat = new THREE.MeshStandardMaterial({ color: 0x5282c8, roughness: 0.48 });
   const wtLimeMat = new THREE.MeshStandardMaterial({ color: 0x76b83a, roughness: 0.5 });
@@ -3716,103 +3732,104 @@ export function buildHomeScene(scene) {
   wtUpperTray.position.set(0.06, 0.86, 0);
   wtUpperTray.rotation.z = -0.18;
   wtGroup.add(wtUpperTray);
-  wtGroup.position.set(1.22, 0.06, 9.32);
+  wtGroup.position.set(1.12, 0.06, porchZEnd - 0.5);
   frontWing.add(wtGroup);
-  // Blue 5-gallon water jug beside the toddler water table (v3_30s_porch.jpg!)
   const porchJug = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.44, 12), jugMat));
-  porchJug.position.set(1.78, 0.28, 9.42);
+  porchJug.position.set(1.78, 0.28, porchZEnd - 0.4);
   frontWing.add(porchJug);
-  // Rustic weathered-white X-crossed wooden trail signpost leaning against the left porch wall (v3_30s_porch.jpg!)
   const trailPost = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.96, 7), woodPostMat));
-  trailPost.position.set(2.38, 0.54, 9.64);
+  trailPost.position.set(3.15, 0.54, porchZEnd - 0.14);
   frontWing.add(trailPost);
   for (const [py, rz, len] of [[0.82, -0.24, 0.72], [0.58, 0.14, 0.46]]) {
     const plank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(len, 0.11, 0.025), trimMat));
-    plank.position.set(2.38, py, 9.61);
+    plank.position.set(3.15, py, porchZEnd - 0.17);
     plank.rotation.z = rz;
     frontWing.add(plank);
   }
-  // Rolled-up beige outdoor rug tucked behind the pallet sofa & glossy black-and-white inflatable Halloween eyeball ball by popcorn popper (t_025s.jpg, t_040s.jpg!)
+
+  // Rolled-up beige outdoor rug tucked behind the pallet sofa & glossy black-and-white inflatable Halloween eyeball ball by popcorn pallet (v3_25s.jpg, v3_40s.jpg!)
   const rolledRug = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.45, 12), new THREE.MeshStandardMaterial({ color: 0xbcb29d, roughness: 0.92 })));
   rolledRug.rotation.z = Math.PI / 2;
-  rolledRug.rotation.y = 0.28;
-  rolledRug.position.set(0.45, 0.34, 7.72);
+  rolledRug.rotation.y = 0.24;
+  rolledRug.position.set(0.92, 0.34, porchZStart + 0.52);
   frontWing.add(rolledRug);
   const eyeBall = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.28 })));
-  eyeBall.position.set(2.58, 0.3, 8.06);
+  eyeBall.position.set(2.74, 0.3, porchZStart + 0.98);
   frontWing.add(eyeBall);
   const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), trimMat);
-  eyeWhite.position.set(2.58, 0.42, 8.16);
+  eyeWhite.position.set(2.74, 0.42, porchZStart + 1.08);
   frontWing.add(eyeWhite);
   const eyePupil = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), darkMetalMat);
-  eyePupil.position.set(2.58, 0.47, 8.24);
+  eyePupil.position.set(2.74, 0.47, porchZStart + 1.16);
   frontWing.add(eyePupil);
 
-  // Recessed dark vertical-slat patio door with grey vertical blinds, wooden entry step & copper pipe loop tucked behind freezer (v3_50s.jpg!)
+  // Recessed dark vertical-slat patio door with grey vertical blinds, wooden entry step & copper pipe loop tucked beside freezer (v3_35s.jpg, v3_50s.jpg!)
   const screenDoorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.02, 0.05), trimMat);
-  screenDoorTrim.position.set(-0.36, 1.08, 7.22);
+  screenDoorTrim.position.set(-0.08, 1.08, porchZStart + 0.02);
   frontWing.add(screenDoorTrim);
   const screenDoorPane = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.92, 0.06), new THREE.MeshStandardMaterial({ color: 0x353940, roughness: 0.78 }));
-  screenDoorPane.position.set(-0.36, 1.06, 7.23);
+  screenDoorPane.position.set(-0.08, 1.06, porchZStart + 0.03);
   frontWing.add(screenDoorPane);
   const blindMat = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.82 });
   for (let bl = 0; bl < 8; bl++) {
     const slat = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.88, 0.022), blindMat);
-    slat.position.set(-0.68 + bl * 0.09, 1.06, 7.265);
+    slat.position.set(-0.4 + bl * 0.09, 1.06, porchZStart + 0.065);
     slat.rotation.y = 0.25;
     frontWing.add(slat);
   }
   const doorWoodStep = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.14, 0.34), woodPostMat));
-  doorWoodStep.position.set(-0.36, 0.12, 7.42);
+  doorWoodStep.position.set(-0.08, 0.12, porchZStart + 0.22);
   frontWing.add(doorWoodStep);
   const porchPipe = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.76, 1.15, 7.92),
-    new THREE.Vector3(-0.72, 1.56, 7.92),
-    new THREE.Vector3(-0.72, 1.56, 7.72),
+    new THREE.Vector3(porchBackX + 0.08, 1.15, porchZStart + 1.1),
+    new THREE.Vector3(porchBackX + 0.12, 1.56, porchZStart + 1.1),
+    new THREE.Vector3(porchBackX + 0.12, 1.56, porchZStart + 0.92),
   ]), 10, 0.012, 6, false), copperMat);
   frontWing.add(porchPipe);
 
-  // White upright refrigerator/freezer + tall brown shipping box + blue Kirkland bottled-water pack in back-right corner (v3_25s.jpg!)
+  // White upright refrigerator/freezer + tall brown shipping box + blue Kirkland bottled-water pack in back-right corner (v3_25s.jpg, v3_35s.jpg, v3_50s.jpg!)
   const fridgeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ea, roughness: 0.36, metalness: 0.08 });
-  const fridgeBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.68, 0.68), fridgeMat));
-  fridgeBody.position.set(-0.36, 0.9, 7.58);
+  const fridgeBody = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.68, 0.7), fridgeMat));
+  fridgeBody.position.set(-0.02, 0.9, porchZStart + 0.52);
   frontWing.add(fridgeBody);
-  const fridgeSeam = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 0.69), darkMetalMat);
-  fridgeSeam.position.set(-0.015, 1.24, 7.58);
+  const fridgeSeam = new THREE.Mesh(new THREE.BoxGeometry(0.73, 0.016, 0.02), darkMetalMat);
+  fridgeSeam.position.set(-0.02, 1.24, porchZStart + 0.875);
   frontWing.add(fridgeSeam);
   const porchBoxMat = new THREE.MeshStandardMaterial({ color: 0x9b8870, roughness: 0.9 });
-  const tallPorchBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.08, 0.36), porchBoxMat));
-  tallPorchBox.position.set(-0.48, 0.6, 8.04);
+  const tallPorchBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.1, 0.38), porchBoxMat));
+  tallPorchBox.position.set(porchBackX + 0.28, 0.61, porchZStart + 1.24);
   frontWing.add(tallPorchBox);
+  const waterStand = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.48), trimMat));
+  waterStand.position.set(0.46, 0.29, porchZStart + 0.56);
+  frontWing.add(waterStand);
   const waterCase = addShadow(new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 0.24, 0.42),
+    new THREE.BoxGeometry(0.32, 0.24, 0.44),
     new THREE.MeshStandardMaterial({ color: 0x5c88c4, roughness: 0.32, transparent: true, opacity: 0.85 })
   ));
-  waterCase.position.set(0.08, 0.62, 7.58);
+  waterCase.position.set(0.46, 0.64, porchZStart + 0.56);
   frontWing.add(waterCase);
 
-  // Row of 5 neat upside-down dark-grey upholstered dining chairs lined cleanly against the "gather" back wall (v3_25s.jpg!)
+  // Row of 5 realistic full-size upside-down dark-grey upholstered dining chairs centered cleanly under "gather" (v3_25s.jpg!)
   const foldChairMat = new THREE.MeshStandardMaterial({ color: 0x4b5159, roughness: 0.86 });
   for (let fc = 0; fc < 5; fc++) {
-    const chZ = 8.32 + fc * 0.25;
-    const fch = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.23), foldChairMat));
-    fch.position.set(-0.54, 0.32, chZ);
+    const chZ = 8.92 + fc * 0.44;
+    const fch = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.4), foldChairMat));
+    fch.position.set(porchBackX + 0.3, 0.32, chZ);
     frontWing.add(fch);
-    // Inverted dark-steel chair legs sticking up above each stacked dining chair (v3_25s.jpg!)
-    for (const lx of [-0.13, 0.13]) {
-      for (const lz of [-0.08, 0.08]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 5), darkMetalMat);
-        leg.position.set(-0.54 + lx, 0.72, chZ + lz);
+    for (const lx of [-0.15, 0.15]) {
+      for (const lz of [-0.14, 0.14]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.34, 5), darkMetalMat);
+        leg.position.set(porchBackX + 0.3 + lx, 0.73, chZ + lz);
         frontWing.add(leg);
       }
     }
   }
-  // Leaning tall brown box, white panel board & black-and-white contractor yard sign ("831-252-0377") left of chairs (v3_25s.jpg, v3_60s!)
-  const leftPorchBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.32, 0.34), porchBoxMat));
-  leftPorchBox.position.set(-0.56, 0.72, 9.58);
+  // Leaning tall brown box, white panel board & black-and-white contractor yard sign ("831-252-0377") in back-left corner (v3_25s.jpg!)
+  const leftPorchBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.32, 0.36), porchBoxMat));
+  leftPorchBox.position.set(porchBackX + 0.26, 0.72, porchZEnd - 0.32);
   frontWing.add(leftPorchBox);
   const leanWhitePanel = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.18, 0.38), trimMat));
-  leanWhitePanel.position.set(-0.38, 0.65, 9.56);
+  leanWhitePanel.position.set(porchBackX + 0.44, 0.65, porchZEnd - 0.34);
   leanWhitePanel.rotation.z = 0.08;
   frontWing.add(leanWhitePanel);
   const signC = document.createElement('canvas');
@@ -3827,10 +3844,10 @@ export function buildHomeScene(scene) {
   const signTex = new THREE.CanvasTexture(signC);
   signTex.colorSpace = THREE.SRGBColorSpace;
   const yardSign = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.3, 0.36), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 }));
-  yardSign.position.set(-0.39, 1.56, 9.58);
+  yardSign.position.set(porchBackX + 0.43, 1.56, porchZEnd - 0.32);
   frontWing.add(yardSign);
 
-  // Sculpted Hanging Woven Rattan Basket with 3 Chains & Wispy Cascading Fern Fronds + Tubular Wind Chime (fe_18_254s.jpg, fe_22_264s.jpg!)
+  // Sculpted Hanging Woven Rattan Basket & Tubular Wind Chime on right side of porch opening (v3_05s.jpg!)
   const wickerBasketMat = new THREE.MeshStandardMaterial({
     map: createWickerTexture('#846a4d', 3, 2),
     roughness: 0.9,
@@ -3842,8 +3859,7 @@ export function buildHomeScene(scene) {
   basketRim.rotation.x = Math.PI / 2;
   basketRim.position.y = 0.1;
   basketGroup.add(basketRim);
-  // 3 slim hanging chains converging cleanly to a ceiling hook
-  const hookY = 1.05;
+  const hookY = 0.88;
   for (let c = 0; c < 3; c++) {
     const ang = (c / 3) * Math.PI * 2;
     const p0 = new THREE.Vector3(Math.cos(ang) * 0.185, 0.1, Math.sin(ang) * 0.185);
@@ -3854,7 +3870,6 @@ export function buildHomeScene(scene) {
     ch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
     basketGroup.add(ch);
   }
-  // Delicate feathery cascading fern tendrils spilling naturally over the wicker rim
   for (let f = 0; f < 14; f++) {
     const a = (f / 14) * Math.PI * 2 + (f % 2) * 0.15;
     const frond = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.34), fernMat);
@@ -3863,29 +3878,28 @@ export function buildHomeScene(scene) {
     frond.rotation.x = 0.72 + (f % 3) * 0.22;
     basketGroup.add(frond);
   }
-  basketGroup.position.set(2.48, 2.08, 7.66);
+  basketGroup.position.set(3.1, 2.12, porchZStart + 1.05);
   frontWing.add(basketGroup);
 
   const chimeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.035, 10), woodPostMat);
-  chimeTop.position.set(2.08, 2.52, 8.95);
+  chimeTop.position.set(2.92, 2.48, porchZStart + 1.42);
   frontWing.add(chimeTop);
-  const chimeCord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.85, 5), darkMetalMat);
-  chimeCord.position.set(2.08, 2.95, 8.95);
+  const chimeCord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.62, 5), darkMetalMat);
+  chimeCord.position.set(2.92, 2.79, porchZStart + 1.42);
   frontWing.add(chimeCord);
   for (let ct = 0; ct < 5; ct++) {
     const a = (ct / 5) * Math.PI * 2;
     const len = 0.32 + ct * 0.045;
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, len, 6), silverMetalMat);
-    tube.position.set(2.08 + Math.cos(a) * 0.052, 2.48 - len / 2, 8.95 + Math.sin(a) * 0.052);
+    tube.position.set(2.92 + Math.cos(a) * 0.052, 2.44 - len / 2, porchZStart + 1.42 + Math.sin(a) * 0.052);
     frontWing.add(tube);
   }
 
-  // Sculpted Open-Top Blue & Yellow Toddler Bucket Swing on Yellow Chains in Covered Porch Opening (fe_28_276s.jpg!)
+  // Sculpted Open-Top Blue & Yellow Toddler Bucket Swing on Yellow Chains tucked beside left garage opening post (v3_05s.jpg!)
   const swingGroup = new THREE.Group();
   const swingBlue = new THREE.MeshStandardMaterial({ color: 0x425ec4, roughness: 0.48 });
   const swingYellow = new THREE.MeshStandardMaterial({ color: 0xe6bc38, roughness: 0.52 });
   const swingCoral = new THREE.MeshStandardMaterial({ color: 0xd15848, roughness: 0.56 });
-  // Molded hollow open bucket seat (base, curved high backrest, twin sculpted side bolsters)
   const swBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.36), swingBlue));
   swBase.position.y = 0.72;
   swingGroup.add(swBase);
@@ -3904,35 +3918,34 @@ export function buildHomeScene(scene) {
   const swTBar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.22, 0.075), swingCoral);
   swTBar.position.set(0.16, 0.82, 0);
   swingGroup.add(swTBar);
-  // Two bright yellow plastic-coated swing chains rising cleanly up to the ceiling rafter!
   for (const sz of [-0.175, 0.175]) {
     const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 2.25, 6), swingYellow);
     ch.position.set(0.02, 2.04, sz);
     swingGroup.add(ch);
   }
-  swingGroup.position.set(2.05, 0, 9.05);
+  swingGroup.position.set(2.55, 0, porchZEnd - 0.62);
   frontWing.add(swingGroup);
 
-  // Row of 5-gallon blue water jugs lined up along the right garage wall walkway (fe_29_278s.jpg, fe_30_280s.jpg!)
+  // Row of 3 Blue 5-gallon water jugs lined flush against the stepped-out right garage exterior wall (v3_05s.jpg!)
   const waterJugMat = new THREE.MeshPhysicalMaterial({
     color: 0x4c8ad0, roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.72,
   });
   for (let wj = 0; wj < 3; wj++) {
     const jug = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.44, 12), waterJugMat));
-    jug.position.set(3.84, 0.24, 10.65 + wj * 0.34);
+    jug.position.set(garStepMaxX + 0.22, 0.24, 14.9 + wj * 0.34);
     frontWing.add(jug);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, 0.08, 8), trimMat);
-    cap.position.set(3.84, 0.49, 10.65 + wj * 0.34);
+    cap.position.set(garStepMaxX + 0.22, 0.49, 14.9 + wj * 0.34);
     frontWing.add(cap);
   }
 
-  // Porch beam & Connected Copper Rain Chain into Terracotta Pot
-  const porchBeam = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 2.7), trimMat));
-  porchBeam.position.set(3.52, garH - 0.11, 8.5);
+  // Porch Opening Header Beam & Connected Copper Rain Chain cleanly inside right corner beside popcorn pallet (v3_05s.jpg, v3_21s.jpg!)
+  const porchBeam = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, porchW + 0.08), trimMat));
+  porchBeam.position.set(3.52, garH - 0.11, porchCz);
   frontWing.add(porchBeam);
 
-  const rcX = 3.78;
-  const rcZ = 7.45;
+  const rcX = 3.55;
+  const rcZ = porchZStart + 0.56;
   const chainRod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 2.38, 6), copperMat);
   chainRod.position.set(rcX, 1.42, rcZ);
   frontWing.add(chainRod);
@@ -3943,54 +3956,52 @@ export function buildHomeScene(scene) {
     frontWing.add(cup);
   }
   const rcPot = addShadow(new THREE.Mesh(
-    new THREE.CylinderGeometry(0.19, 0.14, 0.26, 12),
+    new THREE.CylinderGeometry(0.18, 0.13, 0.24, 12),
     new THREE.MeshStandardMaterial({ color: 0x9c553b, roughness: 0.85 })
   ));
-  rcPot.position.set(rcX, 0.15, rcZ);
+  rcPot.position.set(rcX, 0.14, rcZ);
   frontWing.add(rcPot);
 
-  // Flush Recessed Skylight & Spinning 6-Blade Ceiling Fan mounted on the Vaulted Cathedral Ceiling
-  const skyTrimFrame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.08, 1.12), trimMat);
-  skyTrimFrame.position.set(0.95, garH + (3.6 - 0.95) * (garRise / (garW / 2)) - 0.05, 8.22);
+  // Flush Recessed Skylight & Spinning 7-Blade Ceiling Fan centered on the 4.5m Vaulted Cathedral Ceiling (v3_35s.jpg, aerial_grid.png!)
+  const skyTrimFrame = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 1.24), trimMat);
+  skyTrimFrame.position.set(1.05, garH + (3.6 - 1.05) * slopeTan - 0.05, porchCz);
   skyTrimFrame.rotation.z = -porchSlopeAngle;
   frontWing.add(skyTrimFrame);
   const skyPaneInner = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.84, 0.98),
+    new THREE.PlaneGeometry(0.88, 1.1),
     new THREE.MeshStandardMaterial({ color: 0xeaf4ff, emissive: 0xd6eaff, emissiveIntensity: 0.92, roughness: 0.2 })
   );
   skyPaneInner.rotation.x = Math.PI / 2;
   skyPaneInner.rotation.y = porchSlopeAngle;
-  skyPaneInner.position.set(0.95, garH + (3.6 - 0.95) * (garRise / (garW / 2)) - 0.095, 8.22);
+  skyPaneInner.position.set(1.05, garH + (3.6 - 1.05) * slopeTan - 0.095, porchCz);
   frontWing.add(skyPaneInner);
 
   const fanGroup = new THREE.Group();
   fanGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 12), darkMetalMat));
-  for (let b = 0; b < 6; b++) {
-    const ang = (b / 6) * Math.PI * 2;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.018, 0.1), darkMetalMat);
-    blade.position.set(Math.cos(ang) * 0.33, 0, Math.sin(ang) * 0.33);
+  for (let b = 0; b < 7; b++) {
+    const ang = (b / 7) * Math.PI * 2;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.018, 0.095), darkMetalMat);
+    blade.position.set(Math.cos(ang) * 0.36, 0, Math.sin(ang) * 0.36);
     blade.rotation.y = -ang;
     fanGroup.add(blade);
   }
-  const fanRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 8), darkMetalMat);
-  fanRod.position.y = 0.36;
+  const fanRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.44, 8), darkMetalMat);
+  fanRod.position.y = 0.22;
   fanGroup.add(fanRod);
-  fanGroup.position.set(1.55, 2.95, 8.5);
+  fanGroup.position.set(1.52, 2.98, porchCz);
   frontWing.add(fanGroup);
   animatedFans.push(fanGroup);
 
-  // Real Weathered Slatted Wood-Pallet L-Sectional Sofa along Sunroom Wall (z=7.68) + Open Porch Edge (x=2.76) & Corner Popcorn Popper Stand (t_025s.jpg, t_040s.jpg!)
+  // Real Weathered Slatted Wood-Pallet L-Sectional Sofa + Stacked Wood-Pallet Popcorn Corner Table (v3_21s.jpg, v3_25s.jpg, v3_40s.jpg!)
   const palletMat = new THREE.MeshStandardMaterial({ color: 0x9c8e7d, roughness: 0.92 });
   const cushionMat = new THREE.MeshStandardMaterial({ color: 0x525d6d, roughness: 0.88 });
   function createPalletSofaWing(len, cushions) {
     const wing = new THREE.Group();
-    // Base stacked pallet tiers
     for (let ly = 0; ly < 2; ly++) {
       const base = addShadow(new THREE.Mesh(new THREE.BoxGeometry(len, 0.085, 0.72), palletMat));
       base.position.y = 0.08 + ly * 0.16;
       wing.add(base);
     }
-    // Exposed vertical wood pallet stringers & horizontal backrest slats on rear side (-Z)
     for (let s = 0; s < 4; s++) {
       const slat = addShadow(new THREE.Mesh(new THREE.BoxGeometry(len, 0.11, 0.045), palletMat));
       slat.position.set(0, 0.36 + s * 0.145, -0.32 - s * 0.025);
@@ -4005,7 +4016,6 @@ export function buildHomeScene(scene) {
       post.rotation.x = -0.16;
       wing.add(post);
     }
-    // Thick slate-blue seat & tufted backrest cushions
     const seatC = addShadow(new THREE.Mesh(new THREE.BoxGeometry(len - 0.04, 0.14, 0.64), cushionMat));
     seatC.position.set(0, 0.34, 0.02);
     wing.add(seatC);
@@ -4019,124 +4029,257 @@ export function buildHomeScene(scene) {
     }
     return wing;
   }
-  // Wing 1 along sunroom-window wall (x=0.35..2.35, z=7.68, facing +Z toward the TV!)
-  const palletWing1 = createPalletSofaWing(1.96, 3);
-  palletWing1.position.set(1.36, 0.06, 7.68);
+  // Wing 1 along sunroom-window wall (x = 0.65..2.67, z = 7.70, facing +Z toward the TV!)
+  const palletWing1 = createPalletSofaWing(2.02, 3);
+  palletWing1.position.set(1.66, 0.06, porchZStart + 0.5);
   frontWing.add(palletWing1);
-  // Wing 2 along open porch front-right edge (x=2.76, z=8.48..9.66, facing -X toward "gather"!)
-  const palletWing2 = createPalletSofaWing(1.22, 2);
+  // Wing 2 along open porch front-right edge (x = 3.04, z = 8.20..9.84, leaving 1.86m wide-open walk-in space from z=9.84..11.7!)
+  const palletWing2 = createPalletSofaWing(1.64, 2);
   palletWing2.rotation.y = -Math.PI / 2;
-  palletWing2.position.set(2.76, 0.06, 9.06);
+  palletWing2.position.set(3.04, 0.06, 9.02);
   frontWing.add(palletWing2);
 
-  // Red-roofed glass tabletop popcorn machine on slim white frame stand in the front-right corner beside the copper rain chain (t_025s.jpg, t_040s.jpg!)
-  const popStand = new THREE.Group();
-  for (const px of [-0.18, 0.18]) {
-    for (const pz of [-0.16, 0.16]) {
-      const sLeg = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.64, 6), trimMat));
-      sLeg.position.set(px, 0.32, pz);
-      popStand.add(sLeg);
+  // Stacked wooden pallet corner table supporting the red-roofed glass popcorn popper (v3_21s.jpg!)
+  const popPalletTable = new THREE.Group();
+  for (let ly = 0; ly < 2; ly++) {
+    const pSlab = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.09, 0.72), palletMat));
+    pSlab.position.y = 0.08 + ly * 0.17;
+    popPalletTable.add(pSlab);
+    for (const bx of [-0.32, 0, 0.32]) {
+      const pBlock = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.68), palletMat));
+      pBlock.position.set(bx, 0.165 + ly * 0.14, 0);
+      popPalletTable.add(pBlock);
     }
   }
-  const sTop = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.38), trimMat));
-  sTop.position.y = 0.64;
-  popStand.add(sTop);
-  const popBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.32), new THREE.MeshStandardMaterial({ color: 0xcc4638, roughness: 0.44 })));
-  popBase.position.y = 0.68;
+  popPalletTable.position.set(3.1, 0.06, porchZStart + 0.5);
+  frontWing.add(popPalletTable);
+
+  // Red-roofed glass tabletop popcorn machine seated directly atop the stacked wood pallets (v3_21s.jpg, v3_25s.jpg!)
+  const popStand = new THREE.Group();
+  const popBase = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.055, 0.34), new THREE.MeshStandardMaterial({ color: 0xcc4638, roughness: 0.44 })));
+  popBase.position.y = 0.03;
   popStand.add(popBase);
   const popGlass = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.36, 0.28),
+    new THREE.BoxGeometry(0.34, 0.38, 0.3),
     new THREE.MeshPhysicalMaterial({ color: 0xf4f7fb, roughness: 0.08, transparent: true, opacity: 0.38 })
   );
-  popGlass.position.y = 0.88;
+  popGlass.position.y = 0.24;
   popStand.add(popGlass);
-  for (const px of [-0.155, 0.155]) {
-    for (const pz of [-0.135, 0.135]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.38, 6), new THREE.MeshStandardMaterial({ color: 0xc9a354, roughness: 0.35, metalness: 0.65 }));
-      post.position.set(px, 0.88, pz);
+  for (const px of [-0.165, 0.165]) {
+    for (const pz of [-0.145, 0.145]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.4, 6), new THREE.MeshStandardMaterial({ color: 0xc9a354, roughness: 0.35, metalness: 0.65 }));
+      post.position.set(px, 0.24, pz);
       popStand.add(post);
     }
   }
   const popKettle = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.09, 10), silverMetalMat);
-  popKettle.position.y = 0.91;
+  popKettle.position.y = 0.27;
   popStand.add(popKettle);
   const popTop = addShadow(new THREE.Mesh(
-    new THREE.CylinderGeometry(0.15, 0.26, 0.14, 4),
+    new THREE.CylinderGeometry(0.16, 0.27, 0.14, 4),
     new THREE.MeshStandardMaterial({ color: 0xcc4638, roughness: 0.42 })
   ));
   popTop.rotation.y = Math.PI / 4;
-  popTop.position.y = 1.13;
+  popTop.position.y = 0.49;
   popStand.add(popTop);
-  // Gold filigree fascia accent, LIGHT/POP toggle switches & draped black power cord on popcorn roof (v3_25s.jpg!)
-  const popGoldBand = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.028, 0.33), new THREE.MeshStandardMaterial({ color: 0xd2ac52, roughness: 0.35, metalness: 0.65 }));
-  popGoldBand.position.y = 1.075;
+  const popGoldBand = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.028, 0.35), new THREE.MeshStandardMaterial({ color: 0xd2ac52, roughness: 0.35, metalness: 0.65 }));
+  popGoldBand.position.y = 0.435;
   popStand.add(popGoldBand);
   for (const sx of [-0.07, 0.07]) {
     const sw = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.022, 0.022), darkMetalMat);
-    sw.position.set(sx, 1.07, 0.175);
+    sw.position.set(sx, 0.43, 0.185);
     popStand.add(sw);
   }
   const popCord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.08, 1.19, 0.02),
-    new THREE.Vector3(0.16, 1.14, 0.14),
-    new THREE.Vector3(0.17, 0.98, 0.18),
+    new THREE.Vector3(0.08, 0.55, 0.02),
+    new THREE.Vector3(0.16, 0.5, 0.14),
+    new THREE.Vector3(0.17, 0.34, 0.18),
   ]), 10, 0.006, 5, false), darkMetalMat);
   popStand.add(popCord);
-  popStand.position.set(3.12, 0.06, 7.64);
+  popStand.position.set(3.18, 0.37, porchZStart + 0.52);
   frontWing.add(popStand);
-  // White 5-gallon round bucket outside right garage corner & weathered sage-green planter pot on right gravel shoulder (v3_5s.jpg, v3_75s!)
+
+  // Small autumn pumpkins clustered on pavers beside the pallet corner & copper rain chain (v3_02s.jpg, v3_21s.jpg!)
+  for (const [px, pz, pr, col] of [
+    [3.56, porchZStart + 0.22, 0.14, 0xd88836],
+    [3.62, porchZStart + 0.42, 0.1, 0xc76d2e],
+    [3.58, porchZStart + 0.78, 0.13, 0xe4dcc8],
+  ]) {
+    const pk = addShadow(new THREE.Mesh(new THREE.SphereGeometry(pr, 10, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 })));
+    pk.scale.set(1.12, 0.76, 1.12);
+    pk.position.set(px, 0.05 + pr * 0.72, pz);
+    frontWing.add(pk);
+  }
+
+  // White 5-gallon round bucket tucked outside the stepped-out garage corner & sage-green planter pot on right gravel shoulder (v3_05s.jpg!)
   const walkWhiteBucket = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.135, 0.34, 12), trimMat));
-  walkWhiteBucket.position.set(3.84, 0.17, 10.02);
+  walkWhiteBucket.position.set(4.04, 0.17, porchZEnd - 0.22);
   frontWing.add(walkWhiteBucket);
   const gravelSagePot = addShadow(new THREE.Mesh(
     new THREE.CylinderGeometry(0.24, 0.18, 0.34, 14),
     new THREE.MeshStandardMaterial({ color: 0x6f7c6c, roughness: 0.84 })
   ));
-  gravelSagePot.position.set(6.92, 0.14, 11.45);
+  gravelSagePot.position.set(6.92, 0.14, 13.8);
   exportRoot.add(gravelSagePot);
 
-  const porchLight = new THREE.PointLight(0xfff0d4, 0.72, 12, 1.4);
-  porchLight.position.set(1.4, 2.75, 8.5);
+  const porchLight = new THREE.PointLight(0xfff0d4, 0.78, 14, 1.4);
+  porchLight.position.set(1.4, 2.85, porchCz);
   frontWing.add(porchLight);
-  eveningPointLights.push({ light: porchLight, maxIntensity: 3.2 });
+  eveningPointLights.push({ light: porchLight, maxIntensity: 3.4 });
 
-  // D) Enclosed Front Garage Volume (z = 9.8 .. 13.4, full width x = -4.8 .. +3.6)
-  const encGarDepth = wingZEnd - 9.8;
-  const encGarZ = 9.8 + encGarDepth / 2;
+  // D) Enclosed Front Garage Volume (z = 11.7 .. 16.5 [4.8m deep], x = -4.8 .. +4.45 with real +0.85m North step-out!)
+  const encGarDepth = wingZEnd - porchZEnd; // 4.80m
+  const encGarZ = porchZEnd + encGarDepth / 2; // 14.10
   const garageBox = createWorldTiledBox(garW, garH, encGarDepth, sidingMat, 2.35, 2.35);
   garageBox.position.set(garCx, garH / 2, encGarZ);
   frontWing.add(garageBox);
-  addCollider(-4.8, 3.6, 9.8, wingZEnd, 6);
-  minimapFeatures.push({ type: 'garage', x: garCx, z: encGarZ, w: garW, d: encGarDepth });
+  // Real stepped-out North (+X) garage bay (x = +3.60 .. +4.45) with sloped top matching the continuous 17.3° roof pitch (v3_05s.jpg!)
+  const stepBayShape = new THREE.Shape();
+  stepBayShape.moveTo(3.58, 0);
+  stepBayShape.lineTo(garStepMaxX, 0);
+  stepBayShape.lineTo(garStepMaxX, garStepEaveH);
+  stepBayShape.lineTo(3.58, garH);
+  stepBayShape.closePath();
+  const stepBayGeo = new THREE.ExtrudeGeometry(stepBayShape, { depth: encGarDepth, bevelEnabled: false });
+  const sbPos = stepBayGeo.attributes.position;
+  const sbNrm = stepBayGeo.attributes.normal;
+  const sbUv = stepBayGeo.attributes.uv;
+  for (let i = 0; i < sbPos.count; i++) {
+    const vx = sbPos.getX(i), vy = sbPos.getY(i), vz = sbPos.getZ(i);
+    const nx = Math.abs(sbNrm.getX(i));
+    sbUv.setXY(i, (nx > 0.5 ? vz : vx) / 2.35, vy / 2.35);
+  }
+  sbUv.needsUpdate = true;
+  const stepBayMesh = addShadow(new THREE.Mesh(stepBayGeo, sidingMat));
+  stepBayMesh.position.z = porchZEnd;
+  frontWing.add(stepBayMesh);
+  // Crisp white corner trim boards framing the garage step-out & front corners (v3_05s.jpg!)
+  for (const [cx, cz, ch] of [
+    [3.6, porchZEnd, garH],
+    [garStepMaxX, porchZEnd, garStepEaveH],
+    [garStepMaxX, wingZEnd, garStepEaveH],
+    [-4.8, wingZEnd, garH],
+  ]) {
+    const cTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, ch, 0.11), trimMat));
+    cTrim.position.set(cx, ch / 2, cz);
+    frontWing.add(cTrim);
+  }
+  addCollider(-4.8, garStepMaxX, porchZEnd, wingZEnd, 6);
+  minimapFeatures.push({ type: 'garage', x: (-4.8 + garStepMaxX) / 2, z: encGarZ, w: garW + garStepOut, d: encGarDepth });
 
-  // E) Front Gable Triangle & Continuous Gable Roof over Sunroom + Lounge + Garage
+  // E) Front Gable Triangle & Seamless Split-Eave Continuous-Slope Gable Roof over Sunroom + Covered Porch + Stepped-Out Garage (v3_05s.jpg, aerial_grid.png!)
   const frontGable = createGablePrism(garW, garRise, 0.24, sidingMat, 2.35, 2.35);
   frontGable.position.set(garCx, garH, wingZEnd - 0.12);
   frontWing.add(frontGable);
 
-  const frontRoof = createGableRoof({
-    span: garW,
-    length: wingLen + 0.2,
-    rise: garRise,
-    eaveOverhang: 0.48,
-    gableOverhang: 0.54,
-    thickness: 0.18,
-    roofMat,
-    trimMat,
-    soffitMat,
-    gutterMat,
-    addGutters: true,
-    exposedRafters: true,
-    rafterSpacing: 0.6,
-  });
-  frontRoof.position.set(garCx, garH, wingZStart + wingLen / 2 - 0.1);
+  const frontRoof = new THREE.Group();
+  const rThick = 0.18;
+  const rEaveOv = 0.48;
+  const rGableOvFront = 0.54;
+  const rZ0 = wingZStart - 0.1; // 3.80
+  const rZMid = porchZEnd; // 11.70 (exact garage step-out seam!)
+  const rZ1 = wingZEnd + rGableOvFront; // 17.04
+  const rFullLen = rZ1 - rZ0; // 13.24
+  const rFullCz = (rZ0 + rZ1) / 2;
+  const rDripMat = new THREE.MeshStandardMaterial({ color: 0x2c3037, roughness: 0.55, metalness: 0.35 });
+
+  function addWingRoofSlope({ side, halfRun, zStart, zEnd, wallEdge, rafterSpace = 0.62, addFrontRake = false, addStepRake = false }) {
+    const segLen = zEnd - zStart;
+    const segCz = (zStart + zEnd) / 2;
+    const drop = (halfRun - garW / 2) * slopeTan;
+    const totalRise = garRise + drop;
+    const slopeLen = Math.hypot(halfRun, totalRise);
+    const midX = garCx + side * (halfRun / 2);
+    const midY = garH + garRise - totalRise / 2;
+
+    const slab = createWorldTiledBox(slopeLen, rThick, segLen, roofMat, 1.85, 1.85);
+    slab.position.set(midX, midY + rThick / 2, segCz);
+    slab.rotation.z = -side * porchSlopeAngle;
+    frontRoof.add(slab);
+
+    const underDeck = addShadow(
+      new THREE.Mesh(new THREE.BoxGeometry(slopeLen - 0.04, 0.035, segLen - 0.04), soffitMat || trimMat),
+      false,
+      true
+    );
+    underDeck.position.set(midX, midY - 0.015, segCz);
+    underDeck.rotation.z = -side * porchSlopeAngle;
+    frontRoof.add(underDeck);
+
+    // Exposed white painted rafter tails under eave overhang
+    const tailCount = Math.max(3, Math.floor(segLen / rafterSpace));
+    const tailLen = rEaveOv + 0.18;
+    const tailGeo = new THREE.BoxGeometry(tailLen, 0.12, 0.055);
+    const eaveY = garH + garRise - halfRun * slopeTan;
+    const wallY = garH + garRise - wallEdge * slopeTan;
+    for (let i = 0; i <= tailCount; i++) {
+      const rz = zStart + 0.18 + ((segLen - 0.36) * i) / tailCount;
+      const tail = new THREE.Mesh(tailGeo, trimMat);
+      tail.position.set(garCx + side * (wallEdge + rEaveOv * 0.48), (wallY + eaveY) / 2 - 0.07, rz);
+      tail.rotation.z = -side * porchSlopeAngle;
+      frontRoof.add(tail);
+    }
+
+    // Crisp outer white eave fascia, dark drip flashing & aluminum rain gutter
+    const fascia = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.19, segLen + 0.04), trimMat));
+    fascia.position.set(garCx + side * (halfRun + 0.01), eaveY - 0.01, segCz);
+    frontRoof.add(fascia);
+    const eaveDrip = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.032, segLen + 0.06), rDripMat);
+    eaveDrip.position.set(garCx + side * (halfRun + 0.014), eaveY + 0.088, segCz);
+    frontRoof.add(eaveDrip);
+    const gutter = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, segLen + 0.06), gutterMat));
+    gutter.position.set(garCx + side * (halfRun + 0.085), eaveY - 0.01, segCz);
+    frontRoof.add(gutter);
+    for (const ez of [zStart - 0.03, zEnd + 0.03]) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.112, 0.025), gutterMat);
+      cap.position.set(garCx + side * (halfRun + 0.085), eaveY - 0.01, ez);
+      frontRoof.add(cap);
+    }
+
+    if (addFrontRake) {
+      const rake = addShadow(new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.06, 0.18, 0.055), trimMat));
+      rake.position.set(midX, midY + 0.01, zEnd + 0.01);
+      rake.rotation.z = -side * porchSlopeAngle;
+      frontRoof.add(rake);
+      const rDrip = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.08, 0.032, 0.065), rDripMat);
+      rDrip.position.set(midX, midY + 0.105, zEnd + 0.015);
+      rDrip.rotation.z = -side * porchSlopeAngle;
+      frontRoof.add(rDrip);
+    }
+    if (addStepRake) {
+      // Crisp exposed white rake bargeboard where garage roof steps out +0.85m past the porch eave (v3_05s.jpg!)
+      const stepSpan = garStepOut;
+      const stepSlopeLen = Math.hypot(stepSpan, stepSpan * slopeTan);
+      const stepMidX = 3.6 + rEaveOv + stepSpan / 2;
+      const stepMidY = garH + garRise - (stepMidX - garCx) * slopeTan;
+      const stepRake = addShadow(new THREE.Mesh(new THREE.BoxGeometry(stepSlopeLen + 0.06, 0.18, 0.055), trimMat));
+      stepRake.position.set(stepMidX, stepMidY + 0.01, zStart - 0.01);
+      stepRake.rotation.z = -porchSlopeAngle;
+      frontRoof.add(stepRake);
+      const stepDrip = new THREE.Mesh(new THREE.BoxGeometry(stepSlopeLen + 0.08, 0.032, 0.065), rDripMat);
+      stepDrip.position.set(stepMidX, stepMidY + 0.105, zStart - 0.015);
+      stepDrip.rotation.z = -porchSlopeAngle;
+      frontRoof.add(stepDrip);
+    }
+  }
+
+  // 1) Continuous South (-X) roof slope all the way from sunroom to front garage gable
+  addWingRoofSlope({ side: -1, halfRun: garW / 2 + rEaveOv, zStart: rZ0, zEnd: rZ1, wallEdge: garW / 2, addFrontRake: true });
+  // 2) North (+X) Sunroom & Covered Porch roof slope (z = 3.80 .. 11.70)
+  addWingRoofSlope({ side: 1, halfRun: garW / 2 + rEaveOv, zStart: rZ0, zEnd: rZMid, wallEdge: garW / 2 });
+  // 3) North (+X) Stepped-Out Garage roof slope extending +0.85m further at exact same pitch (z = 11.70 .. 17.04)
+  addWingRoofSlope({ side: 1, halfRun: garW / 2 + garStepOut + rEaveOv, zStart: rZMid, zEnd: rZ1, wallEdge: garW / 2 + garStepOut, addFrontRake: true, addStepRake: true });
+  // Continuous ridge cap spanning the entire 1-story wing
+  const wingRidgeCap = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, rFullLen + 0.06), roofMat));
+  wingRidgeCap.position.set(garCx, garH + garRise + rThick * 0.55, rFullCz);
+  frontRoof.add(wingRidgeCap);
   frontWing.add(frontRoof);
 
-  // Twin Bubble-Dome Skylights straddling the front wing roof ridge (f_13_119s.jpg, hr_585s.jpg & satellite view!)
+  // Twin Bubble-Dome Skylights straddling the 1-story wing ridge directly over the spacious Covered Lounge Porch (aerial_grid.png!)
   const skylightDomeMat = new THREE.MeshPhysicalMaterial({ color: 0xecf3f9, roughness: 0.14, metalness: 0.06, transparent: true, opacity: 0.88 });
   const skylightSpecs = [
-    { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * (garRise / (garW / 2)) + 0.14, z: 9.1, rz: porchSlopeAngle },
-    { x: 0.95, y: garH + (3.6 - 0.95) * (garRise / (garW / 2)) + 0.14, z: 8.22, rz: -porchSlopeAngle },
+    { x: garCx - 1.9, y: garH + (garW / 2 - 1.9) * slopeTan + 0.14, z: porchCz, rz: porchSlopeAngle },
+    { x: 1.05, y: garH + (3.6 - 1.05) * slopeTan + 0.14, z: porchCz, rz: -porchSlopeAngle },
   ];
   for (const sk of skylightSpecs) {
     const skGrp = new THREE.Group();
@@ -4150,28 +4293,29 @@ export function buildHomeScene(scene) {
     frontWing.add(skGrp);
   }
 
-  // Sunroom-corner white downspout elbowing off the sunroom eave gutter down the post between covered porch & 3 sunroom windows (f_001.jpg!)
+  // Sunroom-corner white downspout elbowing off the sunroom eave gutter down the post between covered porch & 3 sunroom windows (v3_02s.jpg, v3_21s.jpg!)
   const sunDsElbow = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.08), gutterMat));
-  sunDsElbow.position.set(3.86, garH - 0.18, 7.22);
+  sunDsElbow.position.set(3.86, garH - 0.18, porchZStart + 0.02);
   sunDsElbow.rotation.z = 0.42;
   frontWing.add(sunDsElbow);
   const sunDsPipe = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.55, 0.08), gutterMat));
-  sunDsPipe.position.set(3.66, 1.32, 7.22);
+  sunDsPipe.position.set(3.66, 1.32, porchZStart + 0.02);
   frontWing.add(sunDsPipe);
 
   const chimney = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.08, 12), darkMetalMat));
-  chimney.position.set(garCx + 0.65, garH + garRise + 0.34, 5.3);
+  chimney.position.set(garCx + 0.65, garH + garRise + 0.34, 5.4);
   frontWing.add(chimney);
   const chimneyCap = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12), darkMetalMat));
-  chimneyCap.position.set(garCx + 0.65, garH + garRise + 0.88, 5.3);
+  chimneyCap.position.set(garCx + 0.65, garH + garRise + 0.88, 5.4);
   frontWing.add(chimneyCap);
-  for (const [vx, vz] of [[-2.5, 5.2], [-2.1, 8.2]]) {
+  for (const [vx, vz] of [[-2.5, 5.2], [-2.1, 8.8]]) {
     const ventPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.55, 8), darkMetalMat);
     ventPipe.position.set(vx, garH + 1.0, vz);
     frontWing.add(ventPipe);
   }
 
-  // --- FRONT GARAGE FACADE DETAILS (z = wingZEnd = 13.4, f_04_038s.jpg!) ---
+  // --- FRONT GARAGE FACADE DETAILS (z = wingZEnd = 16.5, centered nicely across the stepped-out garage face!) ---
+  const garDoorCx = -0.25;
   const garageDoor = createGarageDoor({
     width: 4.88,
     height: 2.15,
@@ -4180,7 +4324,7 @@ export function buildHomeScene(scene) {
     glassMat,
     glowMat: windowGlowMat,
   });
-  garageDoor.position.set(garCx, 0, wingZEnd + 0.01);
+  garageDoor.position.set(garDoorCx, 0, wingZEnd + 0.01);
   frontWing.add(garageDoor);
 
   const plaqueTex = texLoader.load('assets/textures/roses_plaque.jpg');
@@ -4189,21 +4333,21 @@ export function buildHomeScene(scene) {
     new THREE.BoxGeometry(1.16, 0.29, 0.045),
     new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.65 })
   ));
-  signPlaque.position.set(garCx, 2.48, wingZEnd + 0.04);
+  signPlaque.position.set(garDoorCx, 2.48, wingZEnd + 0.04);
   frontWing.add(signPlaque);
 
   const wreathPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.56, 0.56),
     new THREE.MeshStandardMaterial({ map: createHeartWreathTexture(), transparent: true, alphaTest: 0.25, roughness: 0.88 })
   );
-  wreathPlane.position.set(garCx - 3.25, 1.78, wingZEnd + 0.035);
+  wreathPlane.position.set(-3.72, 1.78, wingZEnd + 0.035);
   frontWing.add(wreathPlane);
 
   const dragonflyPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(0.62, 0.62),
     new THREE.MeshStandardMaterial({ map: createDragonflyTexture(), transparent: true, alphaTest: 0.2, roughness: 0.45, metalness: 0.5 })
   );
-  dragonflyPlane.position.set(garCx + 3.15, 1.82, wingZEnd + 0.035);
+  dragonflyPlane.position.set(3.2, 1.82, wingZEnd + 0.035);
   frontWing.add(dragonflyPlane);
 
   const numCanvas = document.createElement('canvas');
@@ -4225,30 +4369,28 @@ export function buildHomeScene(scene) {
     new THREE.BoxGeometry(0.18, 0.56, 0.03),
     new THREE.MeshStandardMaterial({ map: numTex, roughness: 0.5 })
   );
-  // Vertical "1 2 0" numbers mounted cleanly on the front-right corner trim (visible in both f_04_038s.jpg & 630s!)
-  numPlaque.position.set(garCx + garW / 2 - 0.11, 1.72, wingZEnd + 0.035);
+  // Vertical "1 2 0" numbers mounted cleanly on the front-right stepped-out corner trim!
+  numPlaque.position.set(garStepMaxX - 0.14, 1.68, wingZEnd + 0.035);
   frontWing.add(numPlaque);
 
   const charger = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.36, 0.11), powerwallSideMat));
-  charger.position.set(garCx + 3.35, 1.15, wingZEnd + 0.06);
+  charger.position.set(3.35, 1.15, wingZEnd + 0.06);
   frontWing.add(charger);
-  // White exterior GFCI outlet box & slim leaning white driveway marker rod beside Tesla Wall Connector (f_04_038s.jpg!)
   const extOutlet = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.07), trimMat));
-  extOutlet.position.set(garCx + 2.95, 1.18, wingZEnd + 0.04);
+  extOutlet.position.set(2.92, 1.18, wingZEnd + 0.04);
   frontWing.add(extOutlet);
   const garRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.18, 6), trimMat);
-  garRod.position.set(garCx + 3.74, 0.58, wingZEnd + 0.16);
+  garRod.position.set(3.98, 0.58, wingZEnd + 0.16);
   garRod.rotation.z = 0.14;
   frontWing.add(garRod);
-  // Black wireless garage door keypad & left-side black EV wall charger below the heart wreath (hr_620s.jpg!)
   const garKeypad = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.05), darkMetalMat));
-  garKeypad.position.set(garCx - 2.75, 1.48, wingZEnd + 0.03);
+  garKeypad.position.set(-2.95, 1.48, wingZEnd + 0.03);
   frontWing.add(garKeypad);
   const leftEvCharger = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.12), darkMetalMat));
-  leftEvCharger.position.set(garCx - 3.12, 1.24, wingZEnd + 0.06);
+  leftEvCharger.position.set(-3.58, 1.24, wingZEnd + 0.06);
   frontWing.add(leftEvCharger);
   const leftEvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.1), new THREE.MeshStandardMaterial({ color: 0x3ea85a, emissive: 0x226634, emissiveIntensity: 0.4 }));
-  leftEvScreen.position.set(garCx - 3.12, 1.29, wingZEnd + 0.125);
+  leftEvScreen.position.set(-3.58, 1.29, wingZEnd + 0.125);
   frontWing.add(leftEvScreen);
   // Blue wheeled curbside recycling tote parked beside the left front garage corner with lid propped open by tall cardboard slab (v3_100s.jpg!)
   const recycleBin = new THREE.Group();
@@ -4273,10 +4415,10 @@ export function buildHomeScene(scene) {
     rWhl.position.set(wx, 0.1, -0.22);
     recycleBin.add(rWhl);
   }
-  recycleBin.position.set(garCx - 3.62, 0, wingZEnd + 0.42);
+  recycleBin.position.set(-4.22, 0, wingZEnd + 0.42);
   frontWing.add(recycleBin);
-  addCollider(garCx - 3.95, garCx - 3.28, wingZEnd + 0.08, wingZEnd + 0.78, 1.1);
-  // Twin-head white motion-sensor floodlight centered under front garage gable peak (f_04_038s.jpg!)
+  addCollider(-4.55, -3.88, wingZEnd + 0.08, wingZEnd + 0.78, 1.1);
+  // Twin-head white motion-sensor floodlight centered under front garage gable peak
   const floodBase = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10), trimMat));
   floodBase.rotation.x = Math.PI / 2;
   floodBase.position.set(garCx, 3.82, wingZEnd + 0.03);
@@ -4288,40 +4430,40 @@ export function buildHomeScene(scene) {
     fHead.position.set(garCx + fx, 3.82, wingZEnd + 0.09);
     frontWing.add(fHead);
   }
-  // White security camera tucked under far-left front garage eave + rear-left corner camera (f_04_038s.jpg, f_16_146s.jpg!)
+  // White security camera tucked under far-left front garage eave + rear-left corner camera
   const frontCam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.11, 8), trimMat);
   frontCam.rotation.x = Math.PI / 2 + 0.25;
-  frontCam.position.set(garCx - garW / 2 - 0.18, 2.74, wingZEnd + 0.16);
+  frontCam.position.set(-4.98, 2.74, wingZEnd + 0.16);
   frontWing.add(frontCam);
   const rearCam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.11, 8), trimMat);
   rearCam.rotation.x = Math.PI / 2 - 0.25;
   rearCam.position.set(-4.92, 2.55, -mainD / 2 - 0.1);
   houseGroup.add(rearCam);
-  // White curved right-front garage downspout angled from outer eave onto right corner beside "1 2 0" with mounting straps & splash shoe (f_04_038s.jpg!)
+  // White curved right-front garage downspout angled from stepped-out eave gutter onto right corner beside "1 2 0"
   const garDsUpper = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.62, 0.075), gutterMat));
-  garDsUpper.position.set(garCx + garW / 2 + 0.18, 2.58, wingZEnd + 0.04);
+  garDsUpper.position.set(garStepMaxX + 0.22, garStepEaveH - 0.24, wingZEnd + 0.04);
   garDsUpper.rotation.z = -0.78;
   frontWing.add(garDsUpper);
-  const garDsVert = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.075, 2.38, 0.075), gutterMat));
-  garDsVert.position.set(garCx + garW / 2 + 0.02, 1.21, wingZEnd + 0.04);
+  const garDsVert = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.075, 2.15, 0.075), gutterMat));
+  garDsVert.position.set(garStepMaxX + 0.02, 1.1, wingZEnd + 0.04);
   frontWing.add(garDsVert);
-  for (const sy of [0.52, 1.38, 2.18]) {
+  for (const sy of [0.48, 1.24, 1.96]) {
     const strap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.1), gutterMat);
-    strap.position.set(garCx + garW / 2 + 0.02, sy, wingZEnd + 0.04);
+    strap.position.set(garStepMaxX + 0.02, sy, wingZEnd + 0.04);
     frontWing.add(strap);
   }
   const garDsShoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.085), gutterMat);
-  garDsShoe.position.set(garCx + garW / 2 + 0.12, 0.08, wingZEnd + 0.04);
+  garDsShoe.position.set(garStepMaxX + 0.12, 0.08, wingZEnd + 0.04);
   garDsShoe.rotation.z = -0.28;
   frontWing.add(garDsShoe);
 
-  // Tesla charging cable snaking across the pavers and plugging straight into the left-rear taillight port (f_32_290s.jpg!)
+  // Tesla charging cable snaking across the pavers and plugging straight into the left-rear taillight port
   const cableCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(garCx + 3.35, 0.98, wingZEnd + 0.08),
-    new THREE.Vector3(garCx + 3.05, 0.08, wingZEnd + 0.72),
-    new THREE.Vector3(2.05, 0.035, 14.12),
-    new THREE.Vector3(1.66, 0.14, 14.52),
-    new THREE.Vector3(1.52, 0.85, 14.74),
+    new THREE.Vector3(3.35, 0.98, wingZEnd + 0.08),
+    new THREE.Vector3(3.02, 0.08, wingZEnd + 0.65),
+    new THREE.Vector3(2.3, 0.035, 17.15),
+    new THREE.Vector3(1.9, 0.14, 17.46),
+    new THREE.Vector3(1.77, 0.85, 17.64),
   ]);
   exportRoot.add(new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 24, 0.018, 6, false), darkMetalMat));
 
@@ -4330,12 +4472,12 @@ export function buildHomeScene(scene) {
   frontWing.add(frontLight);
   eveningPointLights.push({ light: frontLight, maxIntensity: 3.6 });
 
-  // Garage Side Windows (Left -X and Right +X — sharpened to f_37_335s.jpg!)
+  // Garage Side Windows (Left -X and stepped-out Right +X wall at x = 4.46, v3_05s.jpg!)
   placeWindow(frontWing, { w: 1.65, h: 0.62, cols: 2, rows: 1 }, -4.81, 2.28, 5.4, -Math.PI / 2);
-  placeWindow(frontWing, { w: 0.68, h: 1.02, cols: 2, rows: 1 }, -4.81, 1.86, 8.0, -Math.PI / 2);
-  placeWindow(frontWing, { w: 1.42, h: 0.96, cols: 2, rows: 1 }, -4.81, 1.82, 11.4, -Math.PI / 2);
-  placeWindow(frontWing, { w: 1.35, h: 0.92, cols: 2, rows: 1 }, 3.61, 1.82, 11.5, Math.PI / 2);
-  // Left-wing corner white downspout elbowing from South eave gutter (-5.26) onto left garage corner (-4.84, z=4.08 — f_37_335s.jpg!)
+  placeWindow(frontWing, { w: 0.68, h: 1.02, cols: 2, rows: 1 }, -4.81, 1.86, 9.4, -Math.PI / 2);
+  placeWindow(frontWing, { w: 1.42, h: 0.96, cols: 2, rows: 1 }, -4.81, 1.82, 14.1, -Math.PI / 2);
+  placeWindow(frontWing, { w: 1.35, h: 0.92, cols: 2, rows: 1 }, garStepMaxX + 0.01, 1.66, 14.1, Math.PI / 2);
+  // Left-wing corner white downspout elbowing from South eave gutter (-5.26) onto left garage corner (-4.84, z=4.08)
   const leftWingDsElbow = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.08), gutterMat));
   leftWingDsElbow.position.set(-5.05, garH - 0.16, 4.08);
   leftWingDsElbow.rotation.z = -0.38;
@@ -4344,7 +4486,7 @@ export function buildHomeScene(scene) {
   leftWingDsPipe.position.set(-4.84, 1.26, 4.08);
   frontWing.add(leftWingDsPipe);
 
-  // Cafe String Lights with realistic black drop-cord stems & Edison bulb sockets cleanly anchored along eaves, front deck & fences (v3_5s.jpg, v3_100s.jpg!)
+  // Cafe String Lights with realistic black drop-cord stems & Edison bulb sockets cleanly following the stepped-out garage eave (v3_05s.jpg!)
   const socketMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.78 });
   function addStringLightLine(p1, p2, count = 9, sag = 0.18) {
     const pts = [];
@@ -4374,9 +4516,10 @@ export function buildHomeScene(scene) {
   }
 
   addStringLightLine([-5.35, 2.6, wingZEnd + 0.54], [garCx, 4.22, wingZEnd + 0.54], 8, 0.05);
-  addStringLightLine([garCx, 4.22, wingZEnd + 0.54], [4.15, 2.6, wingZEnd + 0.54], 8, 0.05);
-  addStringLightLine([-5.38, 2.58, 4.0], [-5.38, 2.58, wingZEnd + 0.4], 12, 0.04);
-  addStringLightLine([4.15, 2.62, 4.0], [4.15, 2.62, wingZEnd + 0.4], 12, 0.04);
+  addStringLightLine([garCx, 4.22, wingZEnd + 0.54], [garStepMaxX + 0.5, 2.38, wingZEnd + 0.54], 9, 0.05);
+  addStringLightLine([-5.38, 2.58, 4.0], [-5.38, 2.58, wingZEnd + 0.4], 15, 0.04);
+  addStringLightLine([4.12, 2.62, 4.0], [4.12, 2.62, porchZEnd], 10, 0.04);
+  addStringLightLine([garStepMaxX + 0.5, 2.38, porchZEnd], [garStepMaxX + 0.5, 2.38, wingZEnd + 0.4], 7, 0.04);
   addStringLightLine([-4.8, 2.62, 6.2], [-8.58, 2.15, 4.2], 6, 0.22);
   addStringLightLine([-5.6, 2.95, 1.5], [-8.58, 2.45, -1.5], 6, 0.22);
 
@@ -4685,18 +4828,18 @@ export function buildHomeScene(scene) {
   }
 
   const tesla = createSculptedCar({ color: 0x751a24, isSUV: false, plateText: '8FRZ710' });
-  tesla.position.set(0.7, 0.01, 16.8);
+  tesla.position.set(0.95, 0.01, 19.7);
   tesla.rotation.y = 0.08;
   exportRoot.add(tesla);
-  addContactShadow(0.7, 0.025, 16.8, 2.35, 5.1);
-  addCollider(-0.35, 1.75, 14.4, 19.2, 2.0);
+  addContactShadow(0.95, 0.025, 19.7, 2.35, 5.1);
+  addCollider(-0.1, 2.0, 17.3, 22.1, 2.0);
 
   const nissan = createSculptedCar({ color: 0x30353d, isSUV: true, plateText: '7MMA279' });
-  nissan.position.set(-2.75, 0.01, 16.85);
+  nissan.position.set(-2.55, 0.01, 19.75);
   nissan.rotation.y = Math.PI - 0.03;
   exportRoot.add(nissan);
-  addContactShadow(-2.75, 0.025, 16.85, 2.35, 5.0);
-  addCollider(-3.8, -1.7, 14.5, 19.3, 2.0);
+  addContactShadow(-2.55, 0.025, 19.75, 2.35, 5.0);
+  addCollider(-3.6, -1.5, 17.4, 22.2, 2.0);
 
   // 3 GreenWaste wheeled bins (green compost, blue recycle, grey trash) with hinged lids, rear wheels & white "greenwaste" decal (f_00_002s.jpg, d_03_043s.jpg!)
   const gwCanvas = document.createElement('canvas');
@@ -4721,7 +4864,7 @@ export function buildHomeScene(scene) {
 
   const binColors = [0x3d6d48, 0x365b84, 0x5c636b];
   for (let i = 0; i < 3; i++) {
-    const bz = 20.6 + i * 0.95;
+    const bz = 22.15 + i * 0.95;
     const binGroup = new THREE.Group();
     const binMat = new THREE.MeshStandardMaterial({ color: binColors[i], roughness: 0.68 });
     const body = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.94, 0.62), binMat));
@@ -4756,11 +4899,11 @@ export function buildHomeScene(scene) {
     new THREE.BoxGeometry(0.04, 0.72, 0.34),
     new THREE.MeshStandardMaterial({ color: 0xd6c848, roughness: 0.65 })
   ));
-  binYellowBoard.position.set(-6.34, 0.38, 20.18);
+  binYellowBoard.position.set(-6.34, 0.38, 21.72);
   binYellowBoard.rotation.z = -0.1;
   exportRoot.add(binYellowBoard);
   const gateNotice = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.24), trimMat);
-  gateNotice.position.set(-7.32, 1.18, 13.48);
+  gateNotice.position.set(-7.32, 1.18, 16.58);
   gateNotice.rotation.z = 0.42;
   exportRoot.add(gateNotice);
 
@@ -4776,16 +4919,16 @@ export function buildHomeScene(scene) {
     step.position.set(0, 0.18 + rung * 0.24, 0.03);
     stepLadder.add(step);
   }
-  stepLadder.position.set(-6.45, 0.02, 19.8);
+  stepLadder.position.set(-6.45, 0.02, 21.25);
   stepLadder.rotation.y = Math.PI / 2;
   stepLadder.rotation.z = -0.14;
   exportRoot.add(stepLadder);
   const wallPlaque = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.54), new THREE.MeshStandardMaterial({ color: 0xb7b2a6, roughness: 0.82 })));
-  wallPlaque.position.set(-6.58, 1.28, 19.8);
+  wallPlaque.position.set(-6.58, 1.28, 21.25);
   exportRoot.add(wallPlaque);
   const mushDomeMat = new THREE.MeshStandardMaterial({ color: 0xdce2e8, emissive: 0xfff0c8, emissiveIntensity: 0.35, roughness: 0.35 });
   for (let m = 0; m < 8; m++) {
-    const mz = 14.15 + (m % 4) * 0.36;
+    const mz = 17.25 + (m % 4) * 0.36;
     const mx = -6.32 + Math.floor(m / 4) * 0.24;
     const mh = 0.55 + (m % 3) * 0.22;
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, mh, 6), silverMetalMat);
@@ -4794,13 +4937,6 @@ export function buildHomeScene(scene) {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mushDomeMat);
     dome.position.set(mx, mh, mz);
     exportRoot.add(dome);
-  }
-
-  // Row of 4 Blue 5-Gallon Water Jugs along Right Garage Exterior Wall (fe_30_280s.jpg!)
-  for (let j = 0; j < 4; j++) {
-    const jug = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.45, 12), jugMat));
-    jug.position.set(3.86, 0.225, 11.8 + j * 0.34);
-    exportRoot.add(jug);
   }
 
   // =========================================================================
@@ -5103,11 +5239,11 @@ export function buildHomeScene(scene) {
   malletHead.rotation.x = Math.PI / 2;
   malletHead.position.set(-0.19, 0.045, 1.78);
   shipGroup.add(malletHead);
-  shipGroup.position.set(6.75, 0.01, 21.0);
+  shipGroup.position.set(6.75, 0.01, 22.2);
   shipGroup.rotation.y = 0.04;
   exportRoot.add(shipGroup);
-  addContactShadow(6.75, 0.025, 21.0, 1.2, 2.4);
-  addCollider(6.28, 7.28, 19.85, 22.25, 1.2);
+  addContactShadow(6.75, 0.025, 22.2, 1.2, 2.4);
+  addCollider(6.28, 7.28, 21.05, 23.45, 1.2);
 
   // 3) Cheerful 3-Piece Inflatable Snowmen Family (red-vest top-hat snowman w/ green mittens, green-sweater snowkid & red tumbling elf-snowman — hr_145s.jpg, 140s!)
   const carrotMat = new THREE.MeshStandardMaterial({ color: 0xe27228, roughness: 0.55 });
@@ -5192,10 +5328,10 @@ export function buildHomeScene(scene) {
   // =========================================================================
   // Shed alley wall (x = -8.75) + stepped driveway retaining wall right beside the 3 GreenWaste bins (x = -6.75, d_03_043s.jpg!)
   const retSections = [
-    { x: -6.75, z1: 23.0, z2: 27.6, h: 0.68 },
-    { x: -6.75, z1: 18.6, z2: 23.0, h: 1.18 },
-    { x: -6.75, z1: 13.8, z2: 18.6, h: 1.65 },
-    { x: -8.75, z1: 4.0, z2: 13.8, h: 2.0 },
+    { x: -6.75, z1: 23.8, z2: 27.6, h: 0.68 },
+    { x: -6.75, z1: 20.3, z2: 23.8, h: 1.18 },
+    { x: -6.75, z1: 16.9, z2: 20.3, h: 1.65 },
+    { x: -8.75, z1: 4.0, z2: 16.9, h: 2.0 },
     { x: -8.75, z1: -3.5, z2: 4.0, h: 2.35 },
     { x: -8.75, z1: -10.0, z2: -3.5, h: 1.9 },
   ];
@@ -5205,7 +5341,7 @@ export function buildHomeScene(scene) {
     const wall = createWorldTiledBox(0.28, sec.h, len, retainingMat, 2.2, 2.0);
     wall.position.set(sec.x, sec.h / 2, zc);
     exportRoot.add(wall);
-    if (sec.z1 >= 13.5) {
+    if (sec.z1 >= 16.5) {
       const curb = addShadow(new THREE.Mesh(
         new THREE.BoxGeometry(0.18, 0.14, len + 0.04),
         new THREE.MeshStandardMaterial({ color: 0x8a877f, roughness: 0.94 })
@@ -5221,18 +5357,18 @@ export function buildHomeScene(scene) {
       exportRoot.add(post);
     }
   }
-  addCollider(-9.2, -8.4, -10.5, 13.8, 4);
-  addCollider(-7.1, -6.5, 13.8, 27.6, 3);
-  minimapFeatures.push({ type: 'fence', x1: -8.75, z1: -10.0, x2: -8.75, z2: 13.8 });
-  minimapFeatures.push({ type: 'fence', x1: -6.75, z1: 13.8, x2: -6.75, z2: 27.6 });
+  addCollider(-9.2, -8.4, -10.5, 16.9, 4);
+  addCollider(-7.1, -6.5, 16.9, 27.6, 3);
+  minimapFeatures.push({ type: 'fence', x1: -8.75, z1: -10.0, x2: -8.75, z2: 16.9 });
+  minimapFeatures.push({ type: 'fence', x1: -6.75, z1: 16.9, x2: -6.75, z2: 27.6 });
 
-  exportRoot.add(createFenceRun({ x1: -8.6, z1: 13.4, x2: -6.9, z2: 13.4, height: 1.85, fenceMat, postMat: woodPostMat }));
-  exportRoot.add(createFenceRun({ x1: -6.9, z1: 13.4, x2: -6.9, z2: 12.0, height: 1.85, fenceMat, postMat: woodPostMat }));
+  exportRoot.add(createFenceRun({ x1: -8.6, z1: 16.5, x2: -6.9, z2: 16.5, height: 1.85, fenceMat, postMat: woodPostMat }));
+  exportRoot.add(createFenceRun({ x1: -6.9, z1: 16.5, x2: -6.9, z2: 15.1, height: 1.85, fenceMat, postMat: woodPostMat }));
 
   // Subtly sagged cream fabric triangular shade sail over the shed gate (sheet_2.jpg 299s, 317s!)
-  const pA = new THREE.Vector3(-8.45, 2.38, 13.45);
-  const pB = new THREE.Vector3(-4.95, 2.58, 13.25);
-  const pC = new THREE.Vector3(-7.75, 2.42, 10.65);
+  const pA = new THREE.Vector3(-8.45, 2.38, 16.55);
+  const pB = new THREE.Vector3(-4.95, 2.58, 16.35);
+  const pC = new THREE.Vector3(-7.75, 2.42, 13.75);
   const pM = pA.clone().add(pB).add(pC).multiplyScalar(1 / 3);
   pM.y -= 0.16; // gentle realistic cloth catenary sag
   const pAB = pA.clone().add(pB).multiplyScalar(0.5); pAB.y -= 0.08;
@@ -5270,9 +5406,9 @@ export function buildHomeScene(scene) {
   ));
   // Stainless corner turnbuckles & tension guy cords anchoring all 3 shade-sail vertices + black gate T-latch (f_33_299s.jpg, f_35_317s.jpg!)
   for (const [sp, ap] of [
-    [pA, new THREE.Vector3(-8.75, 2.48, 13.55)],
-    [pB, new THREE.Vector3(-4.82, 2.72, 13.32)],
-    [pC, new THREE.Vector3(-8.68, 2.46, 10.52)],
+    [pA, new THREE.Vector3(-8.75, 2.48, 16.65)],
+    [pB, new THREE.Vector3(-4.82, 2.72, 16.42)],
+    [pC, new THREE.Vector3(-8.68, 2.46, 13.62)],
   ]) {
     const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(sp, ap), 4, 0.008, 5, false), silverMetalMat);
     exportRoot.add(cord);
@@ -5281,7 +5417,7 @@ export function buildHomeScene(scene) {
     exportRoot.add(ring);
   }
   const alleyGateLatch = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.07), darkMetalMat);
-  alleyGateLatch.position.set(-7.74, 1.38, 13.43);
+  alleyGateLatch.position.set(-7.74, 1.38, 16.53);
   exportRoot.add(alleyGateLatch);
 
   // Stacked black & clear storage bins, leaning clear lid, chair rack, white 5-gal bucket & pumpkin tucked inside shed-alley gate (f_35_317s.jpg!)
@@ -5289,35 +5425,35 @@ export function buildHomeScene(scene) {
     new THREE.BoxGeometry(0.62, 0.36, 0.44),
     new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.65 })
   ));
-  blackTote.position.set(-7.65, 0.2, 12.75);
+  blackTote.position.set(-7.65, 0.2, 15.85);
   exportRoot.add(blackTote);
   const clearToteMat = new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.35, transparent: true, opacity: 0.72 });
   const clearTote1 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.34), clearToteMat));
-  clearTote1.position.set(-7.7, 0.52, 12.78);
+  clearTote1.position.set(-7.7, 0.52, 15.88);
   clearTote1.rotation.y = 0.14;
   exportRoot.add(clearTote1);
   const clearTote2 = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.3), clearToteMat));
-  clearTote2.position.set(-7.22, 0.14, 12.55);
+  clearTote2.position.set(-7.22, 0.14, 15.65);
   exportRoot.add(clearTote2);
   const leanLid = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.42, 0.03), clearToteMat);
-  leanLid.position.set(-7.65, 0.34, 13.18);
+  leanLid.position.set(-7.65, 0.34, 16.28);
   leanLid.rotation.x = -0.18;
   exportRoot.add(leanLid);
   // Wall-mounted black folding chair rack just inside the retaining wall beside "GRAB YOUR GEAR" (f_35_317s.jpg!)
   for (let fc = 0; fc < 3; fc++) {
     const foldChair = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.78, 0.46), darkMetalMat));
-    foldChair.position.set(-8.52 + fc * 0.065, 0.85, 12.35);
+    foldChair.position.set(-8.52 + fc * 0.065, 0.85, 15.45);
     exportRoot.add(foldChair);
   }
   const whiteBucket = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.34, 12), trimMat));
-  whiteBucket.position.set(-7.95, 0.17, 12.15);
+  whiteBucket.position.set(-7.95, 0.17, 15.25);
   exportRoot.add(whiteBucket);
   const gatePumpkin = addShadow(new THREE.Mesh(
     new THREE.SphereGeometry(0.16, 10, 8),
     new THREE.MeshStandardMaterial({ color: 0xc97b38, roughness: 0.78 })
   ));
   gatePumpkin.scale.set(1.08, 0.86, 1.08);
-  gatePumpkin.position.set(-7.05, 0.16, 12.92);
+  gatePumpkin.position.set(-7.05, 0.16, 16.02);
   exportRoot.add(gatePumpkin);
   // Rustic wooden "GRAB YOUR GEAR" plaque mounted on left fence post just inside the shed-alley gate (vid1 sheet_2.jpg 317s!)
   const gearC = document.createElement('canvas');
@@ -5331,13 +5467,13 @@ export function buildHomeScene(scene) {
   const gearTex = new THREE.CanvasTexture(gearC);
   gearTex.colorSpace = THREE.SRGBColorSpace;
   const gearSign = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.4), new THREE.MeshStandardMaterial({ map: gearTex, roughness: 0.85 })));
-  gearSign.position.set(-8.58, 1.06, 12.95);
+  gearSign.position.set(-8.58, 1.06, 16.05);
   exportRoot.add(gearSign);
   // 3 slender holiday candy-cane garden stakes lined outside the left shed-alley wooden gate (vid1 sheet_2.jpg 299s!)
   const gateStakeCols = [candyRedMat, candyWhiteMat, candyGreenMat];
   for (let s = 0; s < 3; s++) {
     const sx = -8.15 + s * 0.42;
-    const sz = 14.12 + s * 0.08;
+    const sz = 17.22 + s * 0.08;
     for (let seg = 0; seg < 5; seg++) {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.22, 6), gateStakeCols[(seg + s) % 3]);
       st.position.set(sx, 0.12 + seg * 0.22, sz);
@@ -5349,7 +5485,7 @@ export function buildHomeScene(scene) {
   }
 
   const alleyLight = new THREE.PointLight(0xffcb82, 0.0, 12, 1.6);
-  alleyLight.position.set(-6.6, 2.5, 2.5);
+  alleyLight.position.set(-6.6, 2.5, 4.5);
   exportRoot.add(alleyLight);
   eveningPointLights.push({ light: alleyLight, maxIntensity: 2.2 });
 
@@ -5358,10 +5494,10 @@ export function buildHomeScene(scene) {
     roughness: 0.62,
   });
   const shedLayout = [
-    { z: 9.0, pitched: true, sw: 1.02, sh: 1.98, sd: 1.48, hasSolar: true },
-    { z: 7.38, pitched: true, sw: 1.02, sh: 1.98, sd: 1.48, hasSolar: false },
-    { z: 5.55, pitched: false, sw: 0.96, sh: 1.82, sd: 1.56, hasSolar: false },
-    { z: 3.88, pitched: false, sw: 0.96, sh: 1.82, sd: 1.56, hasSolar: false },
+    { z: 10.8, pitched: true, sw: 1.02, sh: 1.98, sd: 1.48, hasSolar: true },
+    { z: 9.18, pitched: true, sw: 1.02, sh: 1.98, sd: 1.48, hasSolar: false },
+    { z: 7.35, pitched: false, sw: 0.96, sh: 1.82, sd: 1.56, hasSolar: false },
+    { z: 5.68, pitched: false, sw: 0.96, sh: 1.82, sd: 1.56, hasSolar: false },
   ];
   for (const spec of shedLayout) {
     const shed = new THREE.Group();
@@ -5429,27 +5565,27 @@ export function buildHomeScene(scene) {
   }
   // Small wooden beam block, pale yellow ball & leaning wood plank tucked on the alley pavers between sheds 2 & 3 (f_37_335s.jpg!)
   const alleyBlock = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.34), woodPostMat));
-  alleyBlock.position.set(-7.32, 0.09, 6.46);
+  alleyBlock.position.set(-7.32, 0.09, 8.26);
   alleyBlock.rotation.y = 0.24;
   exportRoot.add(alleyBlock);
   const alleyBall = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe6e0a8, roughness: 0.62 })));
-  alleyBall.position.set(-7.22, 0.105, 6.22);
+  alleyBall.position.set(-7.22, 0.105, 8.02);
   exportRoot.add(alleyBall);
   const alleyPlank = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.48, 0.16), fenceMat));
-  alleyPlank.position.set(-7.42, 0.74, 6.52);
+  alleyPlank.position.set(-7.42, 0.74, 8.32);
   alleyPlank.rotation.z = 0.08;
   exportRoot.add(alleyPlank);
   // Leaning black folded canopy bag, purple tarp bundle & stacked white foam boards past the last cabinet (f_38_344s.jpg!)
   const alleyTarpBlack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.32, 0.62), new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.85 })));
-  alleyTarpBlack.position.set(-8.12, 0.64, 2.55);
+  alleyTarpBlack.position.set(-8.12, 0.64, 4.35);
   alleyTarpBlack.rotation.z = -0.14;
   exportRoot.add(alleyTarpBlack);
   const alleyTarpPurple = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.96, 0.56), new THREE.MeshStandardMaterial({ color: 0x5c476e, roughness: 0.86 })));
-  alleyTarpPurple.position.set(-8.08, 0.48, 1.92);
+  alleyTarpPurple.position.set(-8.08, 0.48, 3.72);
   alleyTarpPurple.rotation.z = -0.1;
   exportRoot.add(alleyTarpPurple);
   const foamStack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.78, 0.46), trimMat));
-  foamStack.position.set(-8.18, 0.39, 1.38);
+  foamStack.position.set(-8.18, 0.39, 3.18);
   foamStack.rotation.z = -0.16;
   exportRoot.add(foamStack);
   // Black coiled garden hose mounted on rear-left corner of main house wall (f_38_344s.jpg!)
@@ -5463,7 +5599,7 @@ export function buildHomeScene(scene) {
     coil.position.set(-5.67 - h * 0.024, 0.98, -3.35);
     exportRoot.add(coil);
   }
-  addCollider(-8.55, -7.35, 1.1, 9.8, 2.5);
+  addCollider(-8.55, -7.35, 2.9, 11.6, 2.5);
 
   // =========================================================================
   // 9. BACKYARD WOOD DECK, PATIO, HOT TUB, GRILL & PLAY LAWN
@@ -7253,8 +7389,8 @@ export function buildHomeScene(scene) {
     if (x >= -4.65 && x <= 6.2 && z >= -9.55 && z <= -3.85) {
       return 0.14;
     }
-    // Covered lounge porch floor
-    if (x >= -0.8 && x <= 3.6 && z >= 7.2 && z <= 9.8) {
+    // Covered lounge porch floor (rescaled to true LiDAR/video 4.7m x 4.5m dimensions!)
+    if (x >= -1.1 && x <= 3.6 && z >= 7.2 && z <= 11.7) {
       return 0.06;
     }
     // Continuous walkable Northridge Dr & Glenwood Dr road network (smoothly joins flat driveway at y = 0!)
@@ -7265,7 +7401,7 @@ export function buildHomeScene(scene) {
     }
     if (rInfo.dist <= roadHalfW + 0.8) {
       // Flat stamped concrete driveway apron stays level up to the road shoulder
-      if (x >= -6.6 && x <= 4.0 && z >= 13.4 && z <= 31.2) return 0;
+      if (x >= -6.6 && x <= 4.0 && z >= 16.5 && z <= 31.2) return 0;
       return rInfo.y;
     }
     // Walkable sloped North ravine / back trail outside the main flat pad
@@ -7295,10 +7431,10 @@ export function buildHomeScene(scene) {
       return x < -9.5 ? 'Northridge Dr — Uphill Overlook' : 'Northridge Dr';
     }
     if (x >= 3.5 && x <= 9.6 && z >= 23.5) return 'Front Driveway — Trailer & Holiday Display';
-    if (z > 13.4) return 'Front Driveway & Garage';
+    if (z > 16.5) return 'Front Driveway & Garage';
     if (x >= fdMinX - 0.1 && x <= fdMaxX + 0.1 && z >= fdMinZ && z <= fdMaxZ + 1.2) return 'Front Entry Deck & Front Door';
-    if (x >= -0.8 && x <= 5.6 && z >= 7.0 && z <= 10.2) return 'Covered Lounge Porch';
-    if (x >= 3.6 && z > 10.2 && z <= 13.4) return 'Right Side Walkway';
+    if (x >= -1.1 && x <= 5.6 && z >= 7.0 && z <= 11.8) return 'Covered Lounge Porch';
+    if (x >= 4.4 && z > 11.8 && z <= 16.5) return 'Right Side Walkway';
     if (x > 5.6 && z > -4.0) return 'Right Side Stepping-Stone Path';
     if (x < -4.6 && z > -4.0) return 'Left Shed Walkway';
     if (z <= -3.8 && z >= -9.6) return 'Backyard Deck & Hot Tub';
@@ -7311,7 +7447,7 @@ export function buildHomeScene(scene) {
       label: 'Front Driveway',
       refImg: 'assets/refs/front.jpg',
       pos: [-1.0, 0, 29.8],
-      lookAt: [-0.4, 2.5, 13.4],
+      lookAt: [-0.4, 2.5, 16.5],
     },
     {
       label: 'Front Door & Deck',
@@ -7322,8 +7458,8 @@ export function buildHomeScene(scene) {
     {
       label: 'Covered Porch',
       refImg: 'assets/refs/porch.jpg',
-      pos: [4.8, 0, 8.6],
-      lookAt: [0.4, 1.75, 8.5],
+      pos: [5.6, 0, 9.7],
+      lookAt: [0.0, 1.62, 9.45],
     },
     {
       label: 'Backyard Deck',
@@ -7340,7 +7476,7 @@ export function buildHomeScene(scene) {
     {
       label: 'Left Shed Alley',
       refImg: 'assets/refs/sheds.jpg',
-      pos: [-6.1, 0, 11.6],
+      pos: [-6.1, 0, 14.6],
       lookAt: [-6.1, 1.9, 1.0],
     },
     {
@@ -7365,15 +7501,15 @@ export function buildHomeScene(scene) {
       label: 'Aerial Drone',
       refImg: 'assets/refs/aerial.jpg',
       mode: 'drone',
-      target: [0.0, 3.6, 6.2],
-      radius: 30.0,
+      target: [0.0, 3.6, 7.6],
+      radius: 31.0,
       theta: -0.45,
       phi: 0.72,
     },
     {
       label: 'Trailer & Santa',
       refImg: 'assets/refs/trailer_santa.jpg',
-      pos: [4.75, 0, 14.2],
+      pos: [5.4, 0, 17.5],
       lookAt: [6.6, 1.35, 29.5],
     },
   ];

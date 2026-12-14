@@ -531,26 +531,29 @@ export function createContactShadowTexture() {
  * Covered Lounge Porch back wall art: "gather" cursive + warm sunbursts & butterflies (f_28_254s.jpg).
  */
 export function createPorchGatherWallTexture() {
-  const c = makeCanvas(512, 384);
+  const c = makeCanvas(768, 384);
   const ctx = c.getContext('2d');
-  // Soft light blue-grey vertical T1-11 siding backdrop matching interior porch wall
+  // Soft light blue-grey vertical T1-11 siding backdrop matching interior porch wall (~8" groove spacing across 4.5m)
   ctx.fillStyle = '#aeb9c8';
-  ctx.fillRect(0, 0, 512, 384);
-  for (let x = 0; x < 512; x += 36) {
+  ctx.fillRect(0, 0, 768, 384);
+  for (let x = 0; x < 768; x += 34) {
     ctx.fillStyle = 'rgba(32,40,54,0.22)';
     ctx.fillRect(x, 0, 2.5, 384);
   }
+  // Horizontal mid-wall conduit/trim rail visible behind the dining chairs (v3_25s.jpg, v3_35s.jpg)
+  ctx.fillStyle = 'rgba(72,82,96,0.28)';
+  ctx.fillRect(0, 258, 768, 5);
 
-  // Delicate woven floral / wreath wall medallions
+  // Delicate woven floral / wreath wall medallions centered cleanly above the 5 chairs (offset slightly left of fridge alcove)
+  const cx = 360;
   const discs = [
-    [122, 198, 25, '#a4544c', '#e6c878'],
-    [206, 266, 23, '#cfa852', '#f3e5c2'],
-    [304, 262, 24, '#9b5a52', '#e8d0b8'],
-    [392, 224, 25, '#c99e4b', '#f2e4bd'],
-    [146, 258, 17, '#70877a', '#dce5de'],
+    [cx - 154, 182, 27, '#a4544c', '#e6c878'],
+    [cx - 56, 224, 26, '#cfa852', '#f3e5c2'],
+    [cx + 48, 220, 26, '#9b5a52', '#e8d0b8'],
+    [cx + 150, 186, 27, '#c99e4b', '#f2e4bd'],
+    [cx - 98, 240, 16, '#b88f58', '#e6d3ad'],
   ];
   for (const [dx, dy, dr, col, innerCol] of discs) {
-    // Petals around medallion
     ctx.fillStyle = col;
     for (let p = 0; p < 10; p++) {
       const a = (p / 10) * Math.PI * 2;
@@ -568,19 +571,19 @@ export function createPorchGatherWallTexture() {
     ctx.fill();
   }
 
-  // Cursive "gather" wooden script lettering
+  // Cursive "gather" wooden script lettering centered cleanly above the chairs
   ctx.fillStyle = '#2d333d';
-  ctx.font = 'italic 600 66px Georgia, serif';
+  ctx.font = 'italic 600 64px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('gather', 260, 174);
+  ctx.fillText('gather', cx - 2, 152);
 
-  // Authentic 4-wing butterflies above "gather"
+  // Authentic 4-wing butterflies perched above "gather" (v3_35s.jpg!)
   const butterflies = [
-    [186, 108, 1.0, '#463f3a', -0.18],
-    [282, 86, 0.9, '#c9a14a', 0.12],
-    [378, 118, 1.05, '#524b45', 0.22],
-    [232, 126, 0.72, '#8b574e', -0.1],
+    [cx - 160, 108, 1.05, '#c9a14a', -0.18],
+    [cx - 64, 102, 0.92, '#4e544a', -0.06],
+    [cx + 42, 88, 1.0, '#c49844', 0.14],
+    [cx + 152, 112, 1.05, '#525a48', 0.22],
   ];
   for (const [bx, by, sc, col, rot] of butterflies) {
     ctx.save();
@@ -588,17 +591,14 @@ export function createPorchGatherWallTexture() {
     ctx.rotate(rot);
     ctx.scale(sc, sc);
     ctx.fillStyle = col;
-    // Upper forewings (larger, angled upward)
     ctx.beginPath();
-    ctx.ellipse(-11, -5, 11, 7, -0.55, 0, Math.PI * 2);
-    ctx.ellipse(11, -5, 11, 7, 0.55, 0, Math.PI * 2);
+    ctx.ellipse(-12, -5, 12, 7.5, -0.55, 0, Math.PI * 2);
+    ctx.ellipse(12, -5, 12, 7.5, 0.55, 0, Math.PI * 2);
     ctx.fill();
-    // Lower hindwings (smaller, angled downward)
     ctx.beginPath();
-    ctx.ellipse(-8, 6, 7, 5, 0.45, 0, Math.PI * 2);
-    ctx.ellipse(8, 6, 7, 5, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(-8.5, 6.5, 7.5, 5.2, 0.45, 0, Math.PI * 2);
+    ctx.ellipse(8.5, 6.5, 7.5, 5.2, -0.45, 0, Math.PI * 2);
     ctx.fill();
-    // Slender body & antennae
     ctx.fillStyle = '#25211e';
     ctx.fillRect(-1.5, -9, 3, 18);
     ctx.strokeStyle = '#25211e';
