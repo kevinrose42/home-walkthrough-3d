@@ -63195,30 +63195,6 @@ void main() {
 	}
 
 	/**
-	 * Weathered reddish-brown brick masonry texture for the Victorian neighbor chimney (road_sheet_0.jpg 10s-12s).
-	 */
-	function createBrickTexture(repeatX = 2, repeatY = 8) {
-	  const c = makeCanvas(256, 256);
-	  const ctx = c.getContext('2d');
-	  const rng = seededRandom(8102);
-	  ctx.fillStyle = '#a8a092'; // mortar
-	  ctx.fillRect(0, 0, 256, 256);
-	  const cols = 4;
-	  const rows = 10;
-	  const bw = 256 / cols;
-	  const bh = 256 / rows;
-	  const bricks = ['#945242', '#864839', '#a05d4c', '#7c4235', '#995747'];
-	  for (let r = 0; r < rows; r++) {
-	    const off = (r % 2) * (bw * 0.5);
-	    for (let col = -1; col <= cols; col++) {
-	      ctx.fillStyle = bricks[Math.floor(rng() * bricks.length)];
-	      ctx.fillRect(col * bw + off + 2.5, r * bh + 2.5, bw - 5, bh - 5);
-	    }
-	  }
-	  return finalizeTexture(c, repeatX, repeatY, true);
-	}
-
-	/**
 	 * Weathered grey-brown horizontal front entry deck planks (fe_20_260s.jpg).
 	 */
 	function createFrontDeckWoodPBR(repeatX = 2, repeatY = 4) {
@@ -64151,7 +64127,7 @@ void main() {
 	        y = (lr.y - 0.04) * zFade + upDx * 0.24;
 	      }
 	    }
-	    // Front (+Z) hillside across the road rises smoothly up toward the wooded neighbor cabin
+	    // Front (+Z) wooded hillside across Northridge Dr rises smoothly into the redwood slope
 	    if (z > 34.5) {
 	      const dz = Math.min(28, z - 34.5);
 	      y = Math.max(y, -0.04 + dz * 0.26);
@@ -65395,22 +65371,25 @@ void main() {
 	  }
 
 	  // =========================================================================
-	  // NEIGHBOR HOUSE NEXT DOOR: VICTORIAN / CRAFTSMAN HOME ACROSS THE LEFT (-X) ROAD!
-	  // Verified in r_05_010s.jpg, 12s, and 291s (seen directly across the uphill road to the LEFT of the driveway & Tesla!)
+	  // SINGLE NEIGHBOR HOUSE ACROSS NORTHRIDGE DR: TERRACOTTA-RED VICTORIAN HOME
+	  // Verified against 200m satellite ortho, USGS LiDAR clearing, v3_135s, v3_158s, v3_160s, v3_595s & f_01_011s!
+	  // One unified home perched high on the SE wooded bank across Northridge Dr: main 2-story Victorian body with
+	  // wrap-around cream veranda, rounded right corner turret, glowing ceiling globes, upper gable dormer & twin tall
+	  // terracotta-clapboard chimneys, seamlessly joined to its cantilevered NE (+X) twin-window gable wing!
 	  // =========================================================================
 	  const neighborHouse = new Group();
-	  const nbBrownMat = new MeshStandardMaterial({ map: createClapboardTexture('#6e473b', 4, 3), roughness: 0.86 });
-	  const nbFoundMat = new MeshStandardMaterial({ color: 0x563930, roughness: 0.92 });
-	  const nbCreamMat = new MeshStandardMaterial({ color: 0xe6e1cf, roughness: 0.72 });
-	  new MeshStandardMaterial({ map: createBrickTexture(2, 9), roughness: 0.88 });
-	  // Deep hillside brick/stone foundation extending into the sloped left bank under house AND porch!
-	  const nbFound = addShadow(new Mesh(new BoxGeometry(11.6, 4.4, 10.6), nbFoundMat));
-	  nbFound.position.set(0, -1.2, -1.1);
+	  const nbBrownMat = new MeshStandardMaterial({ map: createClapboardTexture('#865246', 4, 3), roughness: 0.85 });
+	  const nbFoundMat = new MeshStandardMaterial({ color: 0x5c3c33, roughness: 0.92 });
+	  const nbCreamMat = new MeshStandardMaterial({ color: 0xebe7da, roughness: 0.7 });
+	  const nbSoffitMat = new MeshStandardMaterial({ color: 0xd9d3c3, roughness: 0.84 });
+	  // Deep terracotta-clapboard under-porch skirt & hillside foundation sitting flush beneath the veranda into the steep SE bank (v3_160s.jpg, v3_595s.jpg!)
+	  const nbFound = addShadow(new Mesh(new BoxGeometry(11.8, 5.2, 12.0), nbBrownMat));
+	  nbFound.position.set(0.05, -0.95, -0.1);
 	  neighborHouse.add(nbFound);
 	  const nbBody = addShadow(new Mesh(new BoxGeometry(11.4, 6.2, 8.0), nbBrownMat));
 	  nbBody.position.y = 3.1;
 	  neighborHouse.add(nbBody);
-	  // Warm glowing cream-lit multi-pane windows along the porch-facing facade (v3_595s_vic.jpg!)
+	  // Warm glowing cream-lit multi-pane windows along the porch-facing facade (v3_595s.jpg!)
 	  for (const wx of [-3.4, -0.6, 2.2]) {
 	    const nw = new Mesh(new BoxGeometry(1.45, 1.45, 0.08), nbCreamMat);
 	    nw.position.set(wx, 2.75, -4.02);
@@ -65425,40 +65404,43 @@ void main() {
 	    mh.position.set(wx, 2.75, -4.035);
 	    neighborHouse.add(mh);
 	  }
-	  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Decorative Brackets, Under-Porch Piers & Vertical Spindle Balusters (v3_595s_vic.jpg!)
-	  const nbPorchFloor = addShadow(new Mesh(new BoxGeometry(12.0, 0.22, 2.4), nbCreamMat));
-	  nbPorchFloor.position.set(0, 1.65, -5.1);
+	  // Iconic Cream Wrap-Around Victorian Veranda with Turned Columns, Ornate Brackets, Under-Porch Piers & Vertical Spindle Balusters (v3_595s.jpg, v3_160s.jpg!)
+	  const nbPorchFloor = addShadow(new Mesh(new BoxGeometry(12.2, 0.22, 2.5), nbCreamMat));
+	  nbPorchFloor.position.set(0.1, 1.65, -5.15);
 	  neighborHouse.add(nbPorchFloor);
-	  const nbPorchRoof = addShadow(new Mesh(new BoxGeometry(12.4, 0.24, 2.7), nbCreamMat));
-	  nbPorchRoof.position.set(0, 4.25, -5.15);
+	  const nbPorchRoof = addShadow(new Mesh(new BoxGeometry(12.6, 0.24, 2.8), nbCreamMat));
+	  nbPorchRoof.position.set(0.1, 4.25, -5.2);
 	  neighborHouse.add(nbPorchRoof);
-	  // Curved corner turret veranda bay on the right (-Z) uphill end (r_05_010s.jpg!)
-	  const nbTurretRoof = addShadow(new Mesh(new CylinderGeometry(1.45, 1.55, 0.24, 14), nbCreamMat));
+	  // Curved corner turret veranda bay on the uphill (-X) right end (v3_158s.jpg, f_01_011s.jpg!)
+	  const nbTurretFloor = addShadow(new Mesh(new CylinderGeometry(1.42, 1.42, 0.22, 14), nbCreamMat));
+	  nbTurretFloor.position.set(-5.4, 1.65, -4.6);
+	  neighborHouse.add(nbTurretFloor);
+	  const nbTurretRoof = addShadow(new Mesh(new CylinderGeometry(1.52, 1.62, 0.24, 14), nbCreamMat));
 	  nbTurretRoof.position.set(-5.4, 4.25, -4.6);
 	  neighborHouse.add(nbTurretRoof);
-	  for (let p = -5.6; p <= 5.6; p += 1.86) {
+	  for (let p = -5.6; p <= 5.8; p += 1.9) {
 	    const col = new Mesh(new CylinderGeometry(0.075, 0.09, 2.6, 8), nbCreamMat);
-	    col.position.set(p, 2.95, -6.15);
+	    col.position.set(p, 2.95, -6.2);
 	    neighborHouse.add(col);
-	    // Decorative Victorian angled corbel brackets at the top of each porch column (v3_595s_vic.jpg!)
+	    // Decorative Victorian angled corbel brackets at the top of each porch column (v3_595s.jpg!)
 	    for (const side of [-1, 1]) {
 	      const br = new Mesh(new BoxGeometry(0.32, 0.06, 0.06), nbCreamMat);
-	      br.position.set(p + side * 0.18, 4.02, -6.15);
+	      br.position.set(p + side * 0.18, 4.02, -6.2);
 	      br.rotation.z = side * 0.62;
 	      neighborHouse.add(br);
 	    }
 	    // Grounded under-porch foundation piers reaching solidly into the hillside slope!
-	    const pier = addShadow(new Mesh(new BoxGeometry(0.24, 4.0, 0.24), nbFoundMat));
-	    pier.position.set(p, -0.35, -6.05);
+	    const pier = addShadow(new Mesh(new BoxGeometry(0.24, 4.8, 0.24), nbFoundMat));
+	    pier.position.set(p, -0.75, -6.1);
 	    neighborHouse.add(pier);
 	  }
 	  neighborHouse.add(createBalusterRailing({
-	    x1: -5.8, z1: -6.15, x2: 5.8, z2: -6.15,
+	    x1: -5.8, z1: -6.2, x2: 5.9, z2: -6.2,
 	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
 	  }));
-	  // Side wrap-around veranda railing return & glowing warm recessed porch ceiling downlights (v3_595s_vic.jpg!)
+	  // Side wrap-around veranda railing return meeting the cantilevered NE wing + glowing warm recessed porch ceiling globe lights (v3_595s.jpg!)
 	  neighborHouse.add(createBalusterRailing({
-	    x1: 5.8, z1: -6.15, x2: 5.8, z2: -4,
+	    x1: 5.9, z1: -6.2, x2: 5.9, z2: -3.6,
 	    baseY: 1.76, height: 0.92, woodMat: nbCreamMat,
 	  }));
 	  const nbCanMat = new MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffd480, emissiveIntensity: 1.45, roughness: 0.25 });
@@ -65467,7 +65449,57 @@ void main() {
 	    canLight.position.set(lx, 4.11, -5.25);
 	    neighborHouse.add(canLight);
 	  }
-	  // Upper gable roof + proper gable dormer with glowing mullioned windows + TWIN tall terracotta-clapboard exterior chimneys (v3_595s_vic.jpg!)
+
+	  // Attached Cantilevered Left/NE Twin-Window Gable Wing seamlessly joined to the +X side of the Victorian house (v3_135s.jpg, v3_160s.jpg!)
+	  const nbWing = new Group();
+	  const nbWingBody = addShadow(new Mesh(new BoxGeometry(4.4, 3.05, 5.4), nbBrownMat));
+	  nbWingBody.position.set(0, 3.32, 0);
+	  nbWing.add(nbWingBody);
+	  const nbWingSoffit = new Mesh(new BoxGeometry(4.44, 0.08, 5.44), nbSoffitMat);
+	  nbWingSoffit.position.set(0, 1.78, 0);
+	  nbWing.add(nbWingSoffit);
+	  // Recessed dark under-cantilever crawlspace wall supporting the wing on the steep hillside
+	  const nbWingSupport = addShadow(new Mesh(new BoxGeometry(3.4, 4.8, 4.2), nbFoundMat));
+	  nbWingSupport.position.set(-0.4, -0.65, 0.5);
+	  nbWing.add(nbWingSupport);
+	  const nbWingRoof = createGableRoof({
+	    span: 5.6, length: 4.7, rise: 1.65, eaveOverhang: 0.42, gableOverhang: 0.35,
+	    roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
+	  });
+	  nbWingRoof.rotation.y = Math.PI / 2;
+	  nbWingRoof.position.set(0.1, 4.82, 0);
+	  nbWing.add(nbWingRoof);
+	  // Twin side-by-side white-trimmed multi-pane double-hung windows facing the driveway & trailer (v3_135s.jpg, v3_160s.jpg!)
+	  for (const wx of [-0.92, 0.92]) {
+	    const wf = new Mesh(new BoxGeometry(1.38, 1.46, 0.08), nbCreamMat);
+	    wf.position.set(wx, 3.35, -2.72);
+	    nbWing.add(wf);
+	    const wg = new Mesh(new BoxGeometry(1.18, 1.26, 0.1), windowGlowMat);
+	    wg.position.set(wx, 3.35, -2.73);
+	    nbWing.add(wg);
+	    const mv = new Mesh(new BoxGeometry(0.045, 1.26, 0.12), nbCreamMat);
+	    mv.position.set(wx, 3.35, -2.735);
+	    nbWing.add(mv);
+	    const mh = new Mesh(new BoxGeometry(1.18, 0.045, 0.12), nbCreamMat);
+	    mh.position.set(wx, 3.35, -2.735);
+	    nbWing.add(mh);
+	  }
+	  // Short far-left white vertical-baluster deck railing tucked beside the cantilevered gable end (v3_135s.jpg, v3_160s.jpg!)
+	  const nbSideDeck = addShadow(new Mesh(new BoxGeometry(1.6, 0.16, 3.6), nbFoundMat));
+	  nbSideDeck.position.set(2.9, 1.85, 0.2);
+	  nbWing.add(nbSideDeck);
+	  nbWing.add(createBalusterRailing({
+	    x1: 2.2, z1: -1.55, x2: 3.65, z2: -1.55,
+	    baseY: 1.93, height: 0.9, woodMat: nbCreamMat,
+	  }));
+	  nbWing.add(createBalusterRailing({
+	    x1: 3.65, z1: -1.55, x2: 3.65, z2: 1.9,
+	    baseY: 1.93, height: 0.9, woodMat: nbCreamMat,
+	  }));
+	  nbWing.position.set(7.6, 0, -0.8);
+	  neighborHouse.add(nbWing);
+
+	  // Upper gable roof + front cross-gable dormer with mullioned windows + TWIN tall terracotta-clapboard exterior chimneys (v3_595s.jpg, f_01_011s.jpg!)
 	  const nbRoof = createGableRoof({
 	    span: 8.2, length: 11.6, rise: 2.5, eaveOverhang: 0.5, gableOverhang: 0.4,
 	    roofMat, trimMat: nbCreamMat, addGutters: false, exposedRafters: false,
@@ -65494,72 +65526,25 @@ void main() {
 	    dg.position.set(dx, 0.72, -1.23);
 	    nbDormerGroup.add(dg);
 	  }
-	  nbDormerGroup.position.set(1.2, 5.75, -2.9);
+	  nbDormerGroup.position.set(0.6, 5.75, -2.9);
 	  neighborHouse.add(nbDormerGroup);
 
-	  for (const [cx, cw, cd] of [[-4.3, 1.05, 0.95], [4.45, 1.25, 1.05]]) {
-	    const nbChim = addShadow(new Mesh(new BoxGeometry(cw, 9.8, cd), nbBrownMat));
-	    nbChim.position.set(cx, 4.7, -4.1);
+	  for (const [cx, cw, cd] of [[-4.4, 1.05, 0.95], [4.45, 1.25, 1.05]]) {
+	    const nbChim = addShadow(new Mesh(new BoxGeometry(cw, 10.2, cd), nbBrownMat));
+	    nbChim.position.set(cx, 4.9, -4.1);
 	    neighborHouse.add(nbChim);
 	    const nbCap = new Mesh(new BoxGeometry(cw + 0.18, 0.18, cd + 0.18), nbFoundMat);
-	    nbCap.position.set(cx, 9.62, -4.1);
+	    nbCap.position.set(cx, 10.02, -4.1);
 	    neighborHouse.add(nbCap);
 	    const nbFlue = new Mesh(new CylinderGeometry(0.14, 0.16, 0.45, 8), darkMetalMat);
-	    nbFlue.position.set(cx, 9.9, -4.1);
+	    nbFlue.position.set(cx, 10.3, -4.1);
 	    neighborHouse.add(nbFlue);
 	  }
-	  // Positioned across the uphill mountain road on the LEFT (-X) hillside facing +X toward your driveway & Tesla!
-	  neighborHouse.position.set(-23.2, 2.75, 21.0);
-	  neighborHouse.rotation.y = -Math.PI / 2 + 0.14;
+	  // Seated in its true SE hillside clearing across Northridge Dr (esri_200m.png, v3_135s, v3_160s, v3_595s!) facing NW toward 120's mailbox & driveway
+	  const nbGroundY = computeSceneGroundY(-23.8, 38.8) - 1.55;
+	  neighborHouse.position.set(-23.8, nbGroundY, 38.8);
+	  neighborHouse.rotation.y = -0.9;
 	  exportRoot.add(neighborHouse);
-
-	  // Second smaller wooded neighbor cabin perched on the hillside across the front (+Z) bend of the road (road_sheet_0.jpg 14s!)
-	  const frontCabin = new Group();
-	  const fcFound = addShadow(new Mesh(new BoxGeometry(8.25, 5.2, 6.05), nbFoundMat));
-	  fcFound.position.y = -2.4;
-	  frontCabin.add(fcFound);
-	  const fcBody = addShadow(new Mesh(new BoxGeometry(8.2, 4.6, 6.0), nbBrownMat));
-	  fcBody.position.y = 2.3;
-	  frontCabin.add(fcBody);
-	  // Crisp white corner trim boards & fascia matching mountain cabin style
-	  for (const cx of [-4.08, 4.08]) {
-	    for (const cz of [-2.98, 2.98]) {
-	      const corner = new Mesh(new BoxGeometry(0.16, 4.64, 0.16), trimMat);
-	      corner.position.set(cx, 2.32, cz);
-	      frontCabin.add(corner);
-	    }
-	  }
-	  const fcRoof = createGableRoof({
-	    span: 6.0, length: 8.2, rise: 1.8, eaveOverhang: 0.45, gableOverhang: 0.35,
-	    roofMat, trimMat, addGutters: false, exposedRafters: false,
-	  });
-	  fcRoof.rotation.y = Math.PI / 2;
-	  fcRoof.position.y = 4.6;
-	  frontCabin.add(fcRoof);
-	  // Triple white-trimmed windows with cross-muntins facing your driveway
-	  for (const wx of [-1.45, 0, 1.45]) {
-	    const fw = new Mesh(new BoxGeometry(1.08, 1.18, 0.08), trimMat);
-	    fw.position.set(wx, 2.68, -3.02);
-	    frontCabin.add(fw);
-	    const fg = new Mesh(new BoxGeometry(0.92, 1.02, 0.1), windowGlowMat);
-	    fg.position.set(wx, 2.68, -3.03);
-	    frontCabin.add(fg);
-	    const mv = new Mesh(new BoxGeometry(0.04, 1.02, 0.11), trimMat);
-	    mv.position.set(wx, 2.68, -3.03);
-	    frontCabin.add(mv);
-	    const mh = new Mesh(new BoxGeometry(0.92, 0.04, 0.11), trimMat);
-	    mh.position.set(wx, 2.68, -3.03);
-	    frontCabin.add(mh);
-	  }
-	  // White front deck & baluster railing visible on the left side of the cabin (14s!)
-	  const fcDeck = addShadow(new Mesh(new BoxGeometry(4.4, 0.18, 1.8), nbFoundMat));
-	  fcDeck.position.set(-2, 0.85, -3.85);
-	  frontCabin.add(fcDeck);
-	  frontCabin.add(createBalusterRailing({
-	    x1: -4.1, z1: -4.7, x2: 0.1, z2: -4.7, baseY: 0.94, height: 0.88}));
-	  frontCabin.position.set(-2, 1.35, 44.5);
-	  frontCabin.rotation.y = 0.08;
-	  exportRoot.add(frontCabin);
 
 	  // Third Neighbor House ("3333"): Mid-Century Modern Asymmetric Shed/Saltbox House across Glenwood Dr (hr_370s.jpg, 355s, 365s!)
 	  const rightNeighbor = new Group();
@@ -70757,7 +70742,7 @@ void main() {
 	  const shrubPositions = [
 	    [-10.2, -8.5, 0], [-10.2, -2.5, 0], [9.8, -3.5, 0], [9.9, -9.8, 0],
 	    [-4.5, -18.8, 0], [1.5, -19, 0], [5.8, -18.6, 0],
-	    // Lush forested hillside shrubs around front neighbor cabin, Victorian neighbor & right ravine
+	    // Lush forested hillside shrubs across Northridge Dr, beside the Victorian neighbor & right ravine
 	    [-8.5, 38.5, 1.0], [-4.8, 39.2, 1.2], [2.4, 38.6, 1.0], [6.8, 39.0, 1.1],
 	    [11.5, 36.2, 0.4], [-16.2, 26.5, 1.2], [-17.5, 18.0, 2.4], [14.5, 14.5, -0.9],
 	    [15.2, 4.5, -1], [16.0, -4.5, -1.2],
